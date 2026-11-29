@@ -1,49 +1,106 @@
 /**
- * FA 4 IT — liaison avec le Google Sheets du coach (Google Apps Script)
+ * FA 4 IT — liaison avec votre Google Sheets (Google Apps Script) — version 2 (app v20)
  *
- * Ce script n'est pas utilisé par l'app sur GitHub : il se colle dans un projet
- * Apps Script (script.google.com) créé avec VOTRE compte Google, qui a les droits
- * de modification sur le classeur du coach. Publié en « application Web », il
- * reçoit les résultats envoyés par l'app et les écrit dans le classeur.
+ * Ce script n'est pas utilisé par l'app sur GitHub : chaque athlète en colle une copie
+ * dans un projet Apps Script (script.google.com) créé avec SON compte Google, celui qui
+ * peut modifier son classeur. Publié en « application Web », il :
+ *   - donne le nom du classeur et de ses onglets (test de la liaison) ;
+ *   - lit un onglet (pour mettre le programme à jour dans l'app, sans fichier CSV) ;
+ *   - écrit les résultats envoyés par l'app.
+ * Mode d'emploi pas à pas : https://deepwr.github.io/fa4it/liaison.html
  *
- * Ce qu'il écrit : seulement des nombres, seulement dans les colonnes de
- * l'athlète (RPE RESSENTI, MVBT, POIDS), seulement dans des cases vides ou qui
- * contiennent déjà un nombre. Il ne touche jamais à la programmation du coach.
+ * Ce qu'il écrit : seulement des nombres, seulement dans les colonnes de l'athlète
+ * (RPE RESSENTI, MVBT, POIDS, ou ATHLÈTES / POIDS dans le modèle d'origine du coach),
+ * seulement dans des cases vides ou qui contiennent déjà un nombre. Il ne touche
+ * jamais à la programmation du coach, ni à ce que vous avez écrit en toutes lettres.
  *
  * Avant d'écrire sur une ligne, il vérifie qu'elle n'a pas bougé depuis l'import
- * du CSV (mêmes exercice, variante, séries, répétitions et intensité). Si le coach
- * a inséré ou modifié des lignes, il refuse et l'app vous demande de réimporter.
+ * (mêmes exercice, variante, séries, répétitions et intensité). Si le coach a inséré
+ * ou modifié des lignes, il refuse et l'app vous demande de mettre le programme à jour.
  *
- * IMPORTANT : le dépôt GitHub est public. Ne remplacez CODE_SECRET que dans
- * l'éditeur Apps Script, jamais dans la copie de ce fichier sur votre Mac.
+ * Le code secret n'est écrit nulle part dans ce fichier : la fonction « installer »
+ * le crée et le garde dans les propriétés du script (Paramètres du projet).
+ * IMPORTANT : le dépôt GitHub est public. N'y mettez jamais de code secret.
  */
 
-const ID_CLASSEUR = '16Nvj_jSEe6QeRa_vQncfTuNXS1JnL0bpZaIiUZhohCM';   // le classeur « Djelyssa »
-const CODE_SECRET = 'A_REMPLACER';   // votre code (12 caractères ou plus), le même que dans l'app
+const VERSION = 2;
+
+// Ancienne façon (scripts d'avant la v20) : un code écrit ici. S'il est remplacé, il reste accepté.
+const CODE_SECRET = 'A_REMPLACER';
 
 // Titres des colonnes de l'athlète, les seules où le script a le droit d'écrire
-// (selon les jours, le coach les titre « RPE RESSENTI », « MVBT », « POIDS » ou « ATHLÈTES »).
+// (selon les classeurs : « RPE RESSENTI », « MVBT », « POIDS », ou « ATHLÈTES » puis « POIDS »).
 const COLONNES_AUTORISEES = /^(RPE RESSENTI|MVBT|VITESSE|POIDS|ATHLETES?)\b/;
 
-/** À lancer une fois depuis l'éditeur (bouton « Exécuter ») pour autoriser l'accès au classeur. */
-function verifier() {
-  const classeur = SpreadsheetApp.openById(ID_CLASSEUR);
-  Logger.log('Accès autorisé au classeur « ' + classeur.getName() + ' ».');
+// Titres des colonnes du coach : une case sous l'un d'eux n'est jamais modifiée.
+const COLONNES_DU_COACH = /^(EXERCICES?|VARIATIONS?|SETS|REPS|INTENSITE|REPOS|INDICATIONS?)\b/;
+
+/* --------------------------------------------------------------------------
+   À lancer une fois depuis l'éditeur : choisir « installer », puis ▷ Exécuter
+   -------------------------------------------------------------------------- */
+
+/** Crée votre code (s'il n'existe pas encore) et demande l'autorisation d'accéder à vos classeurs. */
+function installer() {
+  const proprietes = PropertiesService.getScriptProperties();
+  let code = proprietes.getProperty('CODE');
+  if (!code) {
+    code = nouveauCode();
+    proprietes.setProperty('CODE', code);
+  }
+  // Cette ligne fait demander par Google l'accès à vos classeurs (au premier lancement).
+  SpreadsheetApp.getActiveSpreadsheet();
+  Logger.log('Votre code FA 4 IT : ' + code);
+  Logger.log('Étape suivante : Déployer › Nouveau déploiement › Application Web ; exécuter en tant que : moi ; qui a accès : tout le monde.');
+  return code;
 }
 
-/** Test de connexion depuis l'app : renvoie le nom du classeur et de ses onglets. */
+/** Pour changer de code (si vous l'avez donné par erreur) : choisir « nouveauCodeSecret », puis ▷ Exécuter. */
+function nouveauCodeSecret() {
+  PropertiesService.getScriptProperties().setProperty('CODE', nouveauCode());
+  return installer();
+}
+
+/** Seize caractères au hasard, en quatre groupes : « 3F2B-8C1E-90AD-77E4 ». */
+function nouveauCode() {
+  const brut = Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase();
+  return brut.match(/.{4}/g).join('-');
+}
+
+/* --------------------------------------------------------------------------
+   Ce que l'app demande
+   -------------------------------------------------------------------------- */
+
+/**
+ * Lecture. Paramètres : cle, classeur (identifiant tiré du lien), action, onglet.
+ *   action absente ou « tester » → { ok, version, classeur, onglets }
+ *   action « lire »              → { ok, version, onglet, valeurs } (cases telles qu'affichées)
+ */
 function doGet(e) {
-  if (!codeValide(e)) return repondre({ ok: false, erreur: 'Code secret incorrect.' });
-  const classeur = SpreadsheetApp.openById(ID_CLASSEUR);
-  return repondre({ ok: true, classeur: classeur.getName(), onglets: classeur.getSheets().map((f) => f.getName()) });
+  const droit = acces(e);
+  if (!droit) return repondre({ ok: false, erreur: 'Code secret incorrect.' });
+  const ouverture = ouvrirClasseur(droit, e.parameter.classeur);
+  if (ouverture.erreur) return repondre({ ok: false, erreur: ouverture.erreur });
+  const classeur = ouverture.classeur;
+
+  const action = e.parameter.action || 'tester';
+  if (action === 'tester') {
+    return repondre({ ok: true, version: VERSION, classeur: classeur.getName(), onglets: classeur.getSheets().map((f) => f.getName()) });
+  }
+  if (action === 'lire') {
+    const feuille = trouverOnglet(classeur, e.parameter.onglet || '');
+    if (!feuille) return repondre({ ok: false, erreur: 'Onglet « ' + (e.parameter.onglet || '') + ' » introuvable dans le classeur.' });
+    return repondre({ ok: true, version: VERSION, onglet: feuille.getName(), valeurs: feuille.getDataRange().getDisplayValues() });
+  }
+  return repondre({ ok: false, erreur: 'Demande inconnue : « ' + action + ' ».' });
 }
 
 /**
  * Écriture des résultats. Demande reçue (numéros de ligne et de colonne à partir de 1) :
- * { onglet, lignes: [{ ligne, controle: [{ colonne, texte }], valeurs: [{ colonne, valeur }] }] }
+ * { classeur, onglet, lignes: [{ ligne, controle: [{ colonne, texte }], valeurs: [{ colonne, valeur }] }] }
  */
 function doPost(e) {
-  if (!codeValide(e)) return repondre({ ok: false, erreur: 'Code secret incorrect.' });
+  const droit = acces(e);
+  if (!droit) return repondre({ ok: false, erreur: 'Code secret incorrect.' });
 
   let demande;
   try {
@@ -51,11 +108,13 @@ function doPost(e) {
   } catch (erreur) {
     return repondre({ ok: false, erreur: 'Demande illisible.' });
   }
+  const ouverture = ouvrirClasseur(droit, demande.classeur || e.parameter.classeur);
+  if (ouverture.erreur) return repondre({ ok: false, erreur: ouverture.erreur });
 
   const verrou = LockService.getScriptLock();
   verrou.waitLock(20000);
   try {
-    const feuille = trouverOnglet(SpreadsheetApp.openById(ID_CLASSEUR), demande.onglet);
+    const feuille = trouverOnglet(ouverture.classeur, demande.onglet);
     if (!feuille) return repondre({ ok: false, erreur: 'Onglet « ' + demande.onglet + ' » introuvable dans le classeur.' });
 
     const derniereLigne = Math.max(feuille.getLastRow(), 1);
@@ -81,7 +140,7 @@ function doPost(e) {
       const aChange = (ligne.controle || []).some((c) =>
         !Number.isInteger(c.colonne) || c.colonne < 1 || texteNet(lireColonne(c.colonne)[n - 1]) !== texteNet(c.texte));
       if (aChange) {
-        refusees.push({ ligne: n, raison: 'la ligne a changé depuis l’import : réimportez le CSV du coach' });
+        refusees.push({ ligne: n, raison: 'la ligne a changé depuis l’import : mettez le programme à jour dans l’app' });
         continue;
       }
 
@@ -104,20 +163,56 @@ function doPost(e) {
       }
     }
 
-    return repondre({ ok: true, ecrites: ecrites, refusees: refusees });
+    return repondre({ ok: true, version: VERSION, ecrites: ecrites, refusees: refusees });
   } finally {
     verrou.releaseLock();
   }
 }
 
 /* --------------------------------------------------------------------------
-   Petits outils
+   Accès
    -------------------------------------------------------------------------- */
 
-function codeValide(e) {
-  return CODE_SECRET !== 'A_REMPLACER' && CODE_SECRET.length >= 12
-    && Boolean(e && e.parameter) && e.parameter.cle === CODE_SECRET;
+/**
+ * Ce que le code donné par l'app permet : '*' (tous les classeurs que ce compte peut
+ * modifier), l'identifiant d'UN classeur, ou null (code refusé).
+ * Pour un script partagé par plusieurs athlètes, la propriété du script « ACCES »
+ * peut contenir {"code de l'athlète": "identifiant de son classeur", …}.
+ */
+function acces(e) {
+  const cle = e && e.parameter && e.parameter.cle;
+  if (!cle) return null;
+  const proprietes = PropertiesService.getScriptProperties();
+  const table = proprietes.getProperty('ACCES');
+  if (table) {
+    try {
+      const parCode = JSON.parse(table);
+      if (parCode && typeof parCode[cle] === 'string') return parCode[cle];
+    } catch (erreur) {
+      /* propriété mal écrite : ignorée */
+    }
+  }
+  const code = proprietes.getProperty('CODE');
+  if (code && cle === code) return '*';
+  if (CODE_SECRET !== 'A_REMPLACER' && CODE_SECRET.length >= 12 && cle === CODE_SECRET) return '*';
+  return null;
 }
+
+/** Ouvre le classeur demandé : { classeur } ou { erreur }. */
+function ouvrirClasseur(droit, demande) {
+  const id = String(demande || (droit !== '*' ? droit : '')).trim();
+  if (!id) return { erreur: 'Classeur manquant : collez le lien de votre classeur dans la liaison de l’app (Sauvegarde › Google Sheets du coach).' };
+  if (droit !== '*' && id !== droit) return { erreur: 'Ce code ne donne pas accès à ce classeur.' };
+  try {
+    return { classeur: SpreadsheetApp.openById(id) };
+  } catch (erreur) {
+    return { erreur: 'Classeur introuvable : vérifiez son lien, et que ce compte Google peut le modifier.' };
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Petits outils
+   -------------------------------------------------------------------------- */
 
 function repondre(objet) {
   return ContentService.createTextOutput(JSON.stringify(objet)).setMimeType(ContentService.MimeType.JSON);
@@ -143,12 +238,16 @@ function estNombre(texte) {
   return /^-?\d+([.,]\d+)?$/.test(String(texte).replace(/\s/g, ''));
 }
 
-/** Titre de la colonne pour la ligne n : premier texte (non chiffré) en remontant. */
+/**
+ * Titre de la colonne pour la ligne n, en remontant : le premier titre connu (de l'athlète
+ * ou du coach). Les cases vides, les nombres et ce que l'athlète a écrit en toutes lettres
+ * (« 30/30 », « 2*120/1*130 »…) sont sautés.
+ */
 function titreAuDessus(colonne, n) {
   for (let i = n - 2; i >= 0; i -= 1) {
-    const valeur = colonne[i];
+    const valeur = sansAccents(colonne[i]);
     if (valeur === '' || estNombre(valeur)) continue;
-    return sansAccents(valeur);
+    if (COLONNES_AUTORISEES.test(valeur) || COLONNES_DU_COACH.test(valeur)) return valeur;
   }
   return '';
 }
