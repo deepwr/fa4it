@@ -15,6 +15,8 @@ import { ecransHistorique, changementsHistorique } from './historique.js';
 import { ecransVitesse, boutonsVitesse, changementsVitesse } from './vitesse.js';
 import { ecranSauvegarde, boutonsSauvegarde, changementsSauvegarde } from './sauvegarde.js';
 import { ecransAccueil } from './accueil.js';
+import { ecransSheets } from './sheets.js';
+import { ecransBienvenue, boutonsBienvenue, adresseDeDepart } from './bienvenue.js';
 import {
   demarrerPile, noterChangementAdresse, noterTitre, restaurerPositionCourante, jouerTransition,
   preparerBoutonRetour, configurerNavigation, attendreFinGeste, sansAnimation,
@@ -39,6 +41,8 @@ const ecrans = {
   // qu'à la première mesure, pas à l'ouverture de l'app (v18).
   vbt: { onglet: 'seance', afficher: async (parametres) => (await charger('./labo-vbt.js')).ecransLabo.vbt.afficher(parametres) },
   ...ecransVitesse,         // détail d'une série et vitesse à charge égale (voir vitesse.js)
+  ...ecransSheets,          // liaison avec le Google Sheets, mise à jour du programme (v20, voir sheets.js)
+  ...ecransBienvenue,       // premier lancement : installer, jours, programme, sauvegardes (v20, voir bienvenue.js)
 
   sauvegarde: {
     onglet: 'sauvegarde',
@@ -77,6 +81,7 @@ function allumerPage(nomPage) {
   }
   const surAccueil = nomPage === 'accueil';
   document.body.classList.toggle('page-accueil', surAccueil);
+  document.body.classList.toggle('page-bienvenue', nomPage === 'bienvenue');   // v20 : sans la barre ⌂ ☰
   document.getElementById('bouton-accueil').hidden = surAccueil;
   document.getElementById('marque').hidden = !surAccueil;
 }
@@ -243,6 +248,7 @@ const actionsBoutons = {
   ...boutonsLabo,
   ...boutonsVitesse,
   ...boutonsSauvegarde,
+  ...boutonsBienvenue,
 };
 
 const actionsChangements = {
@@ -299,14 +305,6 @@ window.addEventListener('hashchange', afficherEcran);
 window.addEventListener('donnees-modifiees', afficherEcran);
 window.addEventListener('adresse-remplacee', afficherEcran);
 
-// Au lancement, l'app s'ouvre sur l'accueil. L'iPhone ouvre l'adresse enregistrée
-// à l'installation (« #/seance ») : on la remplace, sans créer d'étape « retour ».
-if (['', '#', '#/', '#/seance'].includes(location.hash)) {
-  history.replaceState(null, '', '#/accueil');
-}
-
-// La pile des écrans (v19) et ce dont le geste de retour a besoin
-demarrerPile();
 configurerNavigation({
   preparerVue,
   appliquerVue,
@@ -314,8 +312,25 @@ configurerNavigation({
   gesteAutorise: () => !location.hash.startsWith('#/vbt/'),   // pas pendant une mesure vidéo
 });
 
+async function demarrer() {
+  // Au lancement, l'app s'ouvre sur l'accueil. L'iPhone ouvre l'adresse enregistrée
+  // à l'installation (« #/seance ») : on la remplace, sans créer d'étape « retour ».
+  // v20 : une première fois (app vide), c'est la bienvenue qui s'ouvre.
+  if (['', '#', '#/', '#/seance'].includes(location.hash)) {
+    let depart = '#/accueil';
+    try {
+      depart = (await adresseDeDepart()) ?? '#/accueil';
+    } catch (erreur) {
+      console.warn('Bienvenue :', erreur);
+    }
+    history.replaceState(null, '', depart);
+  }
+  demarrerPile();   // la pile des écrans (v19)
+  await afficherEcran();
+}
+
 // Premier affichage au lancement de l'app
-afficherEcran();
+demarrer();
 
 // On demande à iOS de protéger les données contre l'effacement automatique.
 demanderStockagePersistant().catch((erreur) => console.warn('Protection du stockage :', erreur));

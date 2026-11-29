@@ -59,7 +59,7 @@ export function estFormatCompetition(nom, mouvement) {
 /** Propose un mouvement de référence d'après le nom (modifiable ensuite). */
 export function devinerMouvement(nom) {
   const texte = String(nom ?? '').toLowerCase();
-  if (texte.includes('squat')) return 'squat';
+  if (texte.includes('squat') || texte.includes('zercher')) return 'squat';   // v20 : le Zercher est une variation de squat
   if (/bench|couché|couche/.test(texte)) return 'bench';
   if (/deadlift|soulevé|souleve|terre/.test(texte)) return 'deadlift';
   return 'autre';

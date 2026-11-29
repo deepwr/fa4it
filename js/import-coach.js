@@ -19,14 +19,23 @@
 // - les jours déjà commencés ou faits ne sont JAMAIS modifiés ;
 // - avant de toucher aux données, l'app montre ce qui va changer et demande confirmation.
 
-import { lireBlocs, lireBloc, enregistrerBloc, modifierBloc, garderCopieDeSecours } from './db.js';
+import { lireBlocs, lireBloc, enregistrerBloc, modifierBloc, garderCopieDeSecours, lireReglage } from './db.js';
 import { nouvelId, nouveauBloc, devinerMouvement, estFormatCompetition } from './modele.js';
 import { formaterNombre, pluriel, afficherMessage } from './ui.js';
 
-// Jours d'entraînement : 1er jour du programme = lundi, 2e = mardi, 3e = jeudi, 4e = samedi.
+// Jours d'entraînement (v20 : réglables, dans Sauvegarde › Vos réglages) :
+// le 1er jour coché est le J1 du programme, le 2e le J2, etc.
 // (0 = lundi, 1 = mardi, 2 = mercredi, 3 = jeudi, 4 = vendredi, 5 = samedi, 6 = dimanche)
-// Au-delà (5e jour…), pas de date automatique.
-const JOURS_D_ENTRAINEMENT = [0, 1, 3, 5];
+// Un jour du programme au-delà des jours cochés n'a pas de date automatique.
+// Par défaut (ancien réglage) : lundi, mardi, jeudi, samedi.
+export const JOURS_PAR_DEFAUT = [0, 1, 3, 5];
+export const CLE_JOURS = 'joursEntrainement';
+
+/** Les jours d'entraînement réglés (liste triée de 0 à 6). */
+export async function joursEntrainement() {
+  const jours = await lireReglage(CLE_JOURS);
+  return Array.isArray(jours) ? [...jours].sort((a, b) => a - b) : JOURS_PAR_DEFAUT;
+}
 
 /* ==========================================================================
    1. Lire le fichier CSV (texte → tableau de lignes et de cellules)
@@ -134,6 +143,7 @@ function arrondirAuQuartInferieur(charge) {
  *   « @6[130/140]kg »                      → RPE 6, charge max 140 (la plus haute)
  *   « 125kg »                              → charge max 125, sans RPE
  *   « @6 »                                 → RPE 6, sans charge
+ *   « @7 min=75 »                          → RPE 7, charge minimum 75 kg (consigne, v20)
  *   « RIR=2 »                              → RPE 8 (RPE = 10 − RIR)
  *   « -17% »                               → charge max = 17 % de moins que la ligne du dessus
  */
@@ -169,6 +179,9 @@ export function lireIntensite(texte, chargeDuDessus = null) {
     if ((r = reste.match(new RegExp(`^max=?${NOMBRE}(?:kg)?$`)))) {
       return { rpe, charge: Number(r[1]) };
     }
+    if ((r = reste.match(new RegExp(`^min=?${NOMBRE}(?:kg)?$`)))) {
+      return { rpe, charge: null, consigne: `Charge minimum : ${formaterNombre(Number(r[1]))} kg` };
+    }
     if ((r = reste.match(new RegExp(`^\\[${NOMBRE}/${NOMBRE}\\](?:kg)?$`)))) {
       const a = Number(r[1]);
       const b = Number(r[2]);
@@ -194,7 +207,7 @@ function lireRepetitions(texte) {
  * Transforme le tableau du CSV en programme :
  * { semaines: [{ numero, titre, jours: [{ creneau, nom, datePrevue, exercices }] }], problemes }
  */
-export function lireProgrammeCoach(tableau) {
+export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
   const problemes = [];
 
   // Les lignes d'en-tête (« EXERCICE ») délimitent les jours ; leurs colonnes délimitent les semaines.
@@ -261,7 +274,7 @@ export function lireProgrammeCoach(tableau) {
       const premiere = simplifier(tableau[l][debut]);
       if (premiere === 'EXERCICE') {
         const creneau = lignesEntete.indexOf(l) + 1;
-        const decalage = JOURS_D_ENTRAINEMENT[creneau - 1];
+        const decalage = joursCoches[creneau - 1];
         jour = {
           creneau,
           datePrevue: lundi && decalage !== undefined ? dateIso(ajouterJours(lundi, decalage)) : null,
@@ -576,15 +589,24 @@ async function importerCsvCoach(champ) {
   const fichier = champ.files?.[0];
   champ.value = '';   // permet de choisir à nouveau le même fichier plus tard
   if (!fichier) return;
+  const idBloc = blocVise;
+  await importerTableau(lireCsv(await fichier.text()), nomOngletDepuisFichier(fichier.name), { idBloc, origine: 'le CSV' });
+}
 
-  const programme = lireProgrammeCoach(lireCsv(await fichier.text()));
+/**
+ * Importe (ou met à jour) un bloc depuis un onglet du programme du coach, déjà lu en
+ * tableau (lignes de cellules) : depuis un fichier CSV, ou depuis le Sheets (v20).
+ * Montre d'abord ce qui va changer et demande confirmation.
+ * Renvoie le bloc créé ou mis à jour, ou null si rien n'a été fait.
+ */
+export async function importerTableau(tableau, nomOnglet, { idBloc = null, origine = 'le Sheets' } = {}) {
+  const programme = lireProgrammeCoach(tableau, await joursEntrainement());
   if (programme.semaines.length === 0) {
-    throw new Error('Aucune semaine trouvée. Ce fichier est-il bien un onglet du programme du coach, exporté en CSV ?');
+    throw new Error(`Aucune semaine trouvée dans « ${nomOnglet} ». Est-ce bien un onglet du programme du coach ?`);
   }
 
-  const nomOnglet = nomOngletDepuisFichier(fichier.name);
-  const existant = blocVise
-    ? await lireBloc(blocVise)
+  const existant = idBloc
+    ? await lireBloc(idBloc)
     : (await lireBlocs()).find((b) => b.source === nomOnglet || b.nom === nomOnglet);
 
   // 1. Essai à blanc sur une copie : on montre ce qui va changer AVANT de toucher aux données.
@@ -600,16 +622,17 @@ async function importerCsvCoach(champ) {
         fusionner(b, programme);
       });
     }
-    window.alert([`Le bloc « ${existant.nom} » est déjà à jour : rien de nouveau dans ce fichier.`, ...(details.length > 0 ? ['', ...details] : [])].join('\n'));
-    return;
+    window.alert([`Le bloc « ${existant.nom} » est déjà à jour : rien de nouveau dans « ${nomOnglet} ».`, ...(details.length > 0 ? ['', ...details] : [])].join('\n'));
+    await allerApresImport(existant);
+    return existant;
   }
   const question = existant
     ? [`Mettre à jour le bloc « ${existant.nom} » ?`, '', ...details, '', 'Les séances déjà commencées ne sont jamais modifiées.']
     : [`Créer le bloc « ${nomOnglet} » ?`, '', ...details];
-  if (!window.confirm(question.join('\n'))) return;
+  if (!window.confirm(question.join('\n'))) return null;
 
   // 2. Application pour de vrai, après une copie de secours de toutes les données.
-  await garderCopieDeSecours(`l’import du CSV « ${nomOnglet} »`);
+  await garderCopieDeSecours(origine === 'le CSV' ? `l’import du CSV « ${nomOnglet} »` : `l’import de l’onglet « ${nomOnglet} » du Sheets`);
   let bloc;
   if (existant) {
     await modifierBloc(existant.id, (b) => {
@@ -628,7 +651,13 @@ async function importerCsvCoach(champ) {
   }
 
   afficherMessage(existant ? 'Bloc mis à jour' : 'Bloc créé');
-  const adresse = `#/bloc/${bloc.id}`;
+  await allerApresImport(bloc);
+  return bloc;
+}
+
+/** Après un import : l'écran du bloc, ou la suite de la bienvenue si on est en train de la faire. */
+async function allerApresImport(bloc) {
+  const adresse = (await lireReglage('bienvenue')) === 'en-cours' ? '#/bienvenue/3' : `#/bloc/${bloc.id}`;
   if (location.hash === adresse) {
     window.dispatchEvent(new CustomEvent('donnees-modifiees', { detail: { cible: null } }));
   } else {

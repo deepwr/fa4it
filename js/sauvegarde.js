@@ -12,6 +12,7 @@ import {
 } from './db.js';
 import { compter, construireSauvegarde, lireSauvegarde } from './modele.js';
 import { carteReglageSheets, boutonsSheets, changementsSheets } from './sheets.js';
+import { carteJours } from './bienvenue.js';
 import { afficherMessage, pluriel, formaterDateHeure, formaterTaille } from './ui.js';
 
 const JOURS_AVANT_RAPPEL = 7;   // au-delà, l'app vous rappelle d'exporter
@@ -171,6 +172,11 @@ export async function ecranSauvegarde() {
       </p>
     </section>
 
+    <h2 class="titre-section">Vos réglages</h2>
+    ${await carteJours({ note: 'Sert à dater les séances des prochains imports ; les séances déjà datées ne bougent pas.' })}
+    ${await carteReglageSheets()}
+
+    <h2 class="titre-section">Vos sauvegardes</h2>
     <section class="carte">
       <h2>Exporter</h2>
       <p class="texte-secondaire">Crée un fichier .json avec toutes vos données. Sur iPhone, choisissez « Enregistrer dans Fichiers », puis iCloud Drive › FA 4 IT : le fichier est alors aussi à l’abri hors de l’iPhone.</p>
@@ -185,8 +191,6 @@ export async function ecranSauvegarde() {
     </section>
 
     ${carteCopieDeSecours(copie)}
-
-    ${await carteReglageSheets()}
 
     <section class="carte">
       <h2>Application</h2>

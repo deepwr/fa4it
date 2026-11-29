@@ -20,6 +20,7 @@ import {
   MOUVEMENTS, OBJECTIFS, compter, lireNombre, devinerMouvement, estFormatCompetition, nouvelExercice,
 } from './modele.js';
 import { boutonsImportCoach, changementsImportCoach } from './import-coach.js';
+import { lectureSheetsPossible } from './sheets.js';
 import { allerA as allerVers } from './navigation.js';
 import {
   echapper, carteVide, afficherMessage, pluriel, formaterDate,
@@ -306,7 +307,9 @@ function carteExercice(idsJour, exercice, position, nombre) {
  * Sur l'écran Programme : le bloc est retrouvé (ou créé) d'après le nom du fichier.
  * Sur l'écran d'un bloc importé (bloc fourni) : c'est ce bloc qui est mis à jour.
  */
-function carteImportCoach(bloc = null) {
+function carteImportCoach(bloc = null, lie = false) {
+  // v20 : avec la liaison (script version 2), le programme se met à jour directement depuis le Sheets
+  const depuisSheets = lie ? '<a class="bouton bouton-large" href="#/mise-a-jour">Mettre à jour depuis le Sheets</a>' : '';
   const texte = bloc
     ? `Le coach a ajouté ou modifié des semaines dans l’onglet « ${echapper(bloc.source)} » ? Importez à nouveau son CSV : ce bloc est mis à jour, les séances déjà commencées ne sont jamais modifiées.`
     : 'Exportez l’onglet du bloc depuis le Google Sheets du coach au format CSV, puis importez le fichier ici. Réimportez-le chaque fois que le coach ajoute une semaine : les séances déjà commencées ne sont jamais modifiées.';
@@ -314,7 +317,8 @@ function carteImportCoach(bloc = null) {
     <section class="carte">
       <h2>Programme du coach</h2>
       <p class="texte-secondaire">${texte}</p>
-      <button class="bouton bouton-secondaire bouton-large" type="button" data-action="choisir-csv-coach"${bloc ? ` data-bloc="${echapper(bloc.id)}"` : ''}>${bloc ? 'Mettre à jour avec un CSV…' : 'Importer un CSV…'}</button>
+      ${depuisSheets}
+      <button class="bouton bouton-secondaire bouton-large" type="button" data-action="choisir-csv-coach"${bloc ? ` data-bloc="${echapper(bloc.id)}"` : ''}>${lie ? 'Ou importer un CSV…' : bloc ? 'Mettre à jour avec un CSV…' : 'Importer un CSV…'}</button>
       ${bloc ? `<button class="bouton bouton-secondaire bouton-large" type="button" data-action="envoyer-bloc-sheets" data-bloc="${echapper(bloc.id)}">Envoyer les séances faites au Sheets</button>` : ''}
       <input id="fichier-coach" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" data-changement="importer-csv-coach" hidden>
     </section>
@@ -328,7 +332,7 @@ async function ecranProgramme() {
     : carteVide('Aucun bloc pour l’instant', 'Importez le programme du coach avec le bouton ci-dessous.');
   return {
     titre: 'Programme',
-    html: liste + carteImportCoach(),
+    html: liste + carteImportCoach(null, await lectureSheetsPossible()),
   };
 }
 
@@ -355,7 +359,7 @@ async function ecranBloc([idBloc]) {
       <h2 class="titre-section">Semaines</h2>
       ${semaines}
 
-      ${bloc.source ? carteImportCoach(bloc) : ''}
+      ${bloc.source ? carteImportCoach(bloc, await lectureSheetsPossible()) : ''}
 
       <div class="zone-danger">
         <button class="bouton bouton-alerte bouton-large" type="button" data-action="supprimer-bloc" ${attributsCible(ids)}>Supprimer ce bloc</button>
