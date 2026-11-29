@@ -45,6 +45,17 @@
   white-space: pre-line;
 }
 
+/* Texte noté par l'athlète dans le Sheets, repris à l'import (v21) : fond neutre, filet gris */
+.note-sheets {
+  padding: var(--espace-s) var(--espace-m);
+  border-left: 4px solid var(--bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--fond);
+  color: var(--texte);
+  font-size: var(--taille-petite);
+  line-height: 1.4;
+}
+
 /* --------------------------------------------------------------------------
    Échauffement (ramp-up) : bloc repliable au-dessus des séries de travail
    -------------------------------------------------------------------------- */

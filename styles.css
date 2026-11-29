@@ -1004,3 +1004,21 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
 .ligne-onglet input { width: 22px; height: 22px; margin: 0; accent-color: var(--bleu-presse); }
 .ligne-onglet-nom { flex: 1; }
 .ligne-onglet-note { font-size: 13px; color: var(--texte-secondaire); }
+
+/* --------------------------------------------------------------------------
+   v21 : petite fenêtre qui demande une date (onglet du coach sans dates)
+   -------------------------------------------------------------------------- */
+.boite-dialogue {
+  width: min(calc(100vw - 2 * var(--espace-l)), 420px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--arrondi-carte);
+  background: var(--carte);
+  color: var(--texte);
+  box-shadow: var(--ombre-forte);
+}
+.boite-dialogue::backdrop { background: var(--voile-menu); }
+.boite-contenu { display: flex; flex-direction: column; gap: var(--espace-m); padding: var(--espace-l); }
+.boite-contenu h2, .boite-contenu p { margin: 0; }
+.boite-actions { display: flex; gap: var(--espace-s); }
+.boite-actions .bouton { flex: 1; }
