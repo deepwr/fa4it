@@ -453,7 +453,9 @@ async function envoyerSeance(bouton) {
 
 async function envoyerBloc(bouton) {
   const bloc = await lireBloc(bouton.dataset.bloc);
+  // Les séances reprises du Sheets (v21) y sont déjà : elles ne repartent qu'avec « Renvoyer » sur la séance.
   const jours = bloc.semaines.flatMap((semaine) => semaine.jours)
+    .filter((jour) => !(jour.repriseSheets && !jour.envoiSheets))
     .filter((jour) => jour.exercices.some((exercice) => exercice.series.some((serie) => serie.faite)));
   if (jours.length === 0) {
     afficherMessage('Aucune séance faite dans ce bloc');

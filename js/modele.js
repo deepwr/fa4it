@@ -9,6 +9,7 @@
 //       └─ jours : [ Jour ]
 //            ├─ nom, datePrevue, dateRealisee
 //            ├─ envoiSheets : date et heure du dernier envoi au Google Sheets du coach (ou null)
+//            ├─ repriseSheets : date et heure où la séance a été reprise du Sheets, déjà faite là-bas (v21, ou null)
 //            └─ exercices : [ Exercice ]   (l'ordre de la liste = l'ordre dans la séance)
 //                 ├─ nom, mouvement (squat, bench, deadlift ou autre)
 //                 ├─ formatCompetition : vrai si c'est le mouvement en format compétition
@@ -16,6 +17,7 @@
 //                 ├─ consignes : texte libre (repos, fourchettes, indications du coach)
 //                 ├─ prescription : { nbSeries, repetitions, rpeCible, chargeMax }
 //                 ├─ echauffement : [ Série ]   (ramp-up ; la dernière ligne = last warm-up)
+//                 ├─ noteSheets : texte noté par l'athlète dans le Sheets (« Facile »…), repris à l'import (v21)
 //                 ├─ origine : case de la ligne dans le Sheets du coach (si importé), sinon null
 //                 │            { ligne, colonnes: { rpe, vitesse, charge }, controle: [{ colonne, texte }] }
 //                 └─ series : [ Série réalisée ]   (séries de travail, une ligne par série)
@@ -238,6 +240,7 @@ function normaliserExercice(brut) {
       chargeMax: lireNombre(prescription.chargeMax),
     },
     echauffement: Array.isArray(brut?.echauffement) ? brut.echauffement.map(normaliserSerie) : [],
+    ...(lireTexte(brut?.noteSheets) ? { noteSheets: lireTexte(brut.noteSheets) } : {}),
     origine: normaliserOrigine(brut?.origine),
     series: Array.isArray(brut?.series) ? brut.series.map(normaliserSerie) : [],
   };
@@ -250,6 +253,7 @@ function normaliserJour(brut) {
     datePrevue: lireDate(brut?.datePrevue),
     dateRealisee: lireDate(brut?.dateRealisee),
     envoiSheets: lireTexte(brut?.envoiSheets) || null,
+    repriseSheets: lireTexte(brut?.repriseSheets) || null,
     exercices: Array.isArray(brut?.exercices) ? brut.exercices.map(normaliserExercice) : [],
   };
 }

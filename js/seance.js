@@ -170,7 +170,7 @@ function lignesDe(exercice, liste) {
 function carteSeance(bloc, { semaine, jour }, prochaine = false) {
   const { faites, total } = avancement(jour);
   const prevu = jour.datePrevue ? ` · prévu le ${formaterDate(jour.datePrevue)}` : '';
-  const envoyee = jour.envoiSheets ? ' · envoyée au Sheets' : '';
+  const envoyee = jour.envoiSheets ? ' · envoyée au Sheets' : (jour.repriseSheets ? ' · reprise du Sheets' : '');
   const etat = jour.dateRealisee
     ? `Faite le ${formaterDate(jour.dateRealisee)} · ${faites}/${total} séries${envoyee}`
     : (faites > 0 ? `En cours · ${faites}/${total} séries${envoyee}` : pluriel(jour.exercices.length, 'exercice'));
@@ -389,6 +389,7 @@ function carteExerciceSeance(idsJour, exercice, vitesses) {
         <h2>${echapper(exercice.nom)}</h2>
         <p class="texte-secondaire">${MOUVEMENTS[exercice.mouvement] ?? 'Autre'}${competition} · ${resumePrescription(exercice.prescription)}</p>
         ${exercice.consignes ? `<p class="consignes">${echapper(exercice.consignes)}</p>` : ''}
+        ${exercice.noteSheets ? `<p class="note-sheets">Noté dans le Sheets : « ${echapper(exercice.noteSheets)} »</p>` : ''}
       </div>
       ${sectionEchauffement(ids, exercice, vitesses)}
       ${lignes || '<p class="texte-secondaire">Aucune série prévue.</p>'}
@@ -433,7 +434,7 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
         <p class="progression" id="progression-seance">${faites}/${total} séries faites</p>
         <a class="lien" href="#/jour/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">Modifier la prescription</a>
         ${bloc.source ? `
-          <p class="texte-secondaire">${jour.envoiSheets ? `Envoyée au Sheets du coach le ${formaterDateHeure(jour.envoiSheets)}` : 'Pas encore envoyée au Sheets du coach'}</p>
+          <p class="texte-secondaire">${jour.envoiSheets ? `Envoyée au Sheets du coach le ${formaterDateHeure(jour.envoiSheets)}` : (jour.repriseSheets ? `Reprise du Sheets du coach le ${formaterDateHeure(jour.repriseSheets)} (déjà notée là-bas)` : 'Pas encore envoyée au Sheets du coach')}</p>
           <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="envoyer-seance-sheets" data-bloc="${echapper(bloc.id)}" data-jour="${echapper(jour.id)}">${jour.envoiSheets ? 'Renvoyer au Sheets' : 'Envoyer au Sheets'}</button>
         ` : ''}
       </section>

@@ -19,6 +19,40 @@ export function echapper(texte) {
 let minuteurMessage = null;
 
 /**
+ * Demande une date dans une petite fenêtre (v21). Renvoie « AAAA-MM-JJ »,
+ * ou null si la personne annule.
+ */
+export function demanderDate({ titre, texte = '', valeur = '', valider = 'Continuer' }) {
+  return new Promise((resoudre) => {
+    const boite = document.createElement('dialog');
+    boite.className = 'boite-dialogue';
+    boite.innerHTML = `
+      <form method="dialog" class="boite-contenu">
+        <h2>${echapper(titre)}</h2>
+        ${texte ? `<p>${echapper(texte)}</p>` : ''}
+        <div class="groupe">
+          <label class="etiquette" for="date-demandee">Date</label>
+          <input id="date-demandee" class="champ" type="date" value="${echapper(valeur)}" required>
+        </div>
+        <div class="boite-actions">
+          <button class="bouton bouton-secondaire" type="button" data-fermer>Annuler</button>
+          <button class="bouton" type="submit">${echapper(valider)}</button>
+        </div>
+      </form>`;
+    document.body.append(boite);
+    const champ = boite.querySelector('input');
+    let reponse = null;
+    boite.querySelector('[data-fermer]').addEventListener('click', () => boite.close());
+    boite.querySelector('form').addEventListener('submit', () => { reponse = champ.value || null; });
+    boite.addEventListener('close', () => {
+      boite.remove();
+      resoudre(reponse);
+    });
+    boite.showModal();
+  });
+}
+
+/**
  * Affiche un court message en haut de l'écran (ex. « Enregistré »),
  * qui disparaît tout seul au bout de 2,5 secondes.
  */

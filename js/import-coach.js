@@ -18,10 +18,17 @@
 // - les jours pas encore commencés sont remplacés par la version du fichier ;
 // - les jours déjà commencés ou faits ne sont JAMAIS modifiés ;
 // - avant de toucher aux données, l'app montre ce qui va changer et demande confirmation.
+//
+// v21 : ce que l'athlète a déjà noté dans le Sheets (colonnes RPE RESSENTI, MVBT, POIDS)
+// est repris : le jour (pas encore commencé dans l'app) devient « fait ». Une ligne du
+// Sheets = un exercice de l'app : POIDS sur chaque série, RPE sur la dernière série,
+// MVBT sur chaque série (pas sur les paliers d'échauffement), comme pour le renvoi.
+// Un texte (« Facile », « 200kg x2 /190kg x1 ») est gardé en note sur l'exercice.
+// Un onglet sans date de semaine (« SEMAINE 1 ») : l'app demande la date du J1 de la semaine 1.
 
 import { lireBlocs, lireBloc, enregistrerBloc, modifierBloc, garderCopieDeSecours, lireReglage } from './db.js';
-import { nouvelId, nouveauBloc, devinerMouvement, estFormatCompetition } from './modele.js';
-import { formaterNombre, pluriel, afficherMessage } from './ui.js';
+import { nouvelId, nouveauBloc, nouvelleSerie, devinerMouvement, estFormatCompetition, aujourdhui } from './modele.js';
+import { formaterNombre, pluriel, afficherMessage, demanderDate } from './ui.js';
 
 // Jours d'entraînement (v20 : réglables, dans Sauvegarde › Vos réglages) :
 // le 1er jour coché est le J1 du programme, le 2e le J2, etc.
@@ -194,9 +201,58 @@ export function lireIntensite(texte, chargeDuDessus = null) {
 /** « 4 » → { valeur: 4 } ; « 12/15 » → { valeur: 12, consigne: 'Rép. 12 à 15' }. */
 function lireRepetitions(texte) {
   const brut = String(texte ?? '').trim();
+  // « 15M » (fentes marchées sur 15 m) : une distance, pas des répétitions (v21)
+  const distance = brut.match(/^(\d+(?:[.,]\d+)?)\s*m$/i);
+  if (distance) return { valeur: null, consigne: `Distance : ${distance[1].replace('.', ',')} m` };
   const m = brut.match(/^(\d+)(?:\s*[/\-à]\s*(\d+))?$/);
   if (!m) return { valeur: null, probleme: `répétitions non comprises : « ${brut} »` };
   return { valeur: Number(m[1]), consigne: m[2] ? `Rép. ${m[1]} à ${m[2]}` : '' };
+}
+
+/** « 7 », « 6,5 », « 0.45 », « 80kg » → nombre (virgule ou point) ; sinon null. */
+function nombreDe(texte) {
+  return Number(String(texte).replace(',', '.'));
+}
+
+/**
+ * Ce que l'athlète a déjà noté sur une ligne (v21), d'après ses cases
+ * { charge?, rpe?, vitesse? } (textes non vides) :
+ * { charge, rpe, vitesse, note }, ou null si ses cases sont vides.
+ * - POIDS : un nombre (« 125 », « 62,5 », « 80kg ») → charge ; un texte avec une seule
+ *   charge en kg (« 80kg *3series ») → cette charge, et le texte en note ; sinon note seule
+ *   (« Facile », « 30/30 », « 200kg x2 /190kg x1 »).
+ * - RPE RESSENTI : un nombre de 1 à 10 (arrondi au 0,5), sinon note.
+ * - MVBT : une vitesse en m/s (2 décimales), sinon note.
+ */
+export function lireRealise(cases) {
+  const notes = [];
+  const realise = { charge: null, rpe: null, vitesse: null };
+  if (cases.charge) {
+    const texte = cases.charge;
+    const seule = texte.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i);
+    const enKg = [...texte.matchAll(/(\d+(?:[.,]\d+)?)\s*kg/gi)];
+    const valable = (v) => v > 0 && v < 1000;
+    if (seule && valable(nombreDe(seule[1]))) {
+      realise.charge = nombreDe(seule[1]);
+    } else {
+      if (enKg.length === 1 && valable(nombreDe(enKg[0][1]))) realise.charge = nombreDe(enKg[0][1]);
+      notes.push(texte);
+    }
+  }
+  if (cases.rpe) {
+    const m = cases.rpe.match(/^@?\s*(\d+(?:[.,]\d+)?)$/);
+    const valeur = m ? nombreDe(m[1]) : null;
+    if (valeur !== null && valeur >= 1 && valeur <= 10) realise.rpe = Math.round(valeur * 2) / 2;
+    else notes.push(`RPE : ${cases.rpe}`);
+  }
+  if (cases.vitesse) {
+    const m = cases.vitesse.match(/^(\d+(?:[.,]\d+)?)\s*(?:m\/s)?$/i);
+    const valeur = m ? nombreDe(m[1]) : null;
+    if (valeur !== null && valeur > 0 && valeur < 3) realise.vitesse = Math.round(valeur * 100) / 100;
+    else notes.push(`MVBT : ${cases.vitesse}`);
+  }
+  if (!cases.charge && !cases.rpe && !cases.vitesse) return null;
+  return { ...realise, note: notes.join(' · ') };
 }
 
 /* ==========================================================================
@@ -205,9 +261,13 @@ function lireRepetitions(texte) {
 
 /**
  * Transforme le tableau du CSV en programme :
- * { semaines: [{ numero, titre, jours: [{ creneau, nom, datePrevue, exercices }] }], problemes }
+ * { semaines: [{ numero, titre, lundi, jours: [{ creneau, nom, datePrevue, faitDansSheets, exercices }] }],
+ *   sansDates, problemes }
+ * Chaque exercice porte aussi « realise » : ce que l'athlète a déjà noté (ou null).
+ * lundiS1 (date) : pour un onglet dont aucune semaine n'a de date, le « lundi » de la
+ * semaine 1 (jour du J1 moins son décalage) ; les semaines suivantes ont lieu 7 jours après.
  */
-export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
+export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT, { lundiS1 = null } = {}) {
   const problemes = [];
 
   // Les lignes d'en-tête (« EXERCICE ») délimitent les jours ; leurs colonnes délimitent les semaines.
@@ -237,7 +297,8 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
         if (texte && !s.startsWith('NOTES') && !s.startsWith('JOUR')) titre = texte;
       }
     }
-    const lundi = lundiDepuisTitre(titre);
+    const dateDansTitre = lundiDepuisTitre(titre);
+    const lundi = dateDansTitre ?? (lundiS1 ? ajouterJours(lundiS1, 7 * position) : null);
 
     // Colonnes repérées par leur titre dans la ligne d'en-tête
     const colonnes = {};
@@ -323,6 +384,12 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
 
       const nomExercice = variationCourante ? `${joli(exerciceCourant)} – ${joli(variationCourante)}` : joli(exerciceCourant);
       const mouvement = devinerMouvement(exerciceCourant);
+      // Ce que l'athlète a déjà noté sur cette ligne (une case sans lettre ni chiffre, comme « / », compte pour vide)
+      const casesAthlete = {};
+      for (const [cle, c] of Object.entries(colonnesAthlete)) {
+        const texte = lire(l, c).replace(/\s*\n\s*/g, ' / ');
+        if (/[\p{L}\p{N}]/u.test(texte)) casesAthlete[cle] = texte;
+      }
       jour.exercices.push({
         id: nouvelId(),
         nom: nomExercice,
@@ -345,6 +412,7 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
           }
           : null,
         series: [],
+        realise: lireRealise(casesAthlete),
       });
       if (intensite.charge !== null && intensite.charge !== undefined) chargeDuDessus = intensite.charge;
     }
@@ -355,9 +423,10 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
       const principaux = [...new Set(j.exercices.map((e) => e.mouvement).filter((m) => m !== 'autre'))]
         .map((m) => ({ squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' })[m]);
       j.nom = principaux.length > 0 ? `J${j.creneau} – ${principaux.join('/')}` : `J${j.creneau}`;
+      j.faitDansSheets = j.exercices.some((e) => e.realise);
     }
 
-    return { numero: position + 1, titre: joli(titre) || `Semaine ${position + 1}`, lundi, jours: joursUtiles };
+    return { numero: position + 1, titre: joli(titre) || `Semaine ${position + 1}`, lundi, dateDansTitre: Boolean(dateDansTitre), jours: joursUtiles };
   }).filter((semaine) => semaine.jours.length > 0);
 
   // Deux semaines avec la même date : sans doute un titre recopié sans changer la date.
@@ -372,7 +441,8 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT) {
     }
   }
 
-  return { semaines, problemes };
+  const sansDates = semaines.length > 0 && semaines.every((s) => !s.dateDansTitre);
+  return { semaines, sansDates, lundiS1, problemes };
 }
 
 /* ==========================================================================
@@ -421,6 +491,34 @@ function memeContenu(a, b) {
   return resume(a) === resume(b);
 }
 
+/**
+ * Reprend dans un jour de l'app ce que l'athlète a déjà noté dans le Sheets (v21).
+ * realises[i] correspond à jour.exercices[i]. Les lignes sans rien de noté restent à faire.
+ * Renvoie vrai si le jour est devenu « fait ».
+ */
+function reprendreDuSheets(jour, realises, { lundi, maintenant }) {
+  let repris = false;
+  jour.exercices.forEach((exercice, i) => {
+    const r = realises[i];
+    if (!r) return;
+    const voulues = Math.max(exercice.prescription.nbSeries ?? 0, exercice.series.length, 1);
+    while (exercice.series.length < voulues) exercice.series.push(nouvelleSerie(exercice.prescription.repetitions));
+    exercice.series.forEach((serie, n) => {
+      if (r.charge !== null) serie.charge = r.charge;
+      if (r.vitesse !== null) serie.vitesse = r.vitesse;
+      if (r.rpe !== null && n === exercice.series.length - 1) serie.rpe = r.rpe;
+      serie.faite = true;
+    });
+    if (r.note) exercice.noteSheets = r.note;
+    repris = true;
+  });
+  if (repris) {
+    jour.dateRealisee = jour.datePrevue ?? lundi ?? null;
+    jour.repriseSheets = maintenant;
+  }
+  return repris;
+}
+
 /** « 2026-11-19 » → « 2026-11-16 » (le lundi de cette semaine). */
 function lundiDe(dateTexte) {
   const date = new Date(`${dateTexte}T12:00:00Z`);
@@ -466,6 +564,7 @@ export function fusionner(bloc, programme) {
   const datesFichier = programme.semaines.map((s) => (s.lundi ? dateIso(s.lundi) : null));
   const dejaPrises = new Set();
   let origines = 0;   // cases du Sheets mises à jour sur des jours gardés tels quels
+  const maintenant = new Date().toISOString();
 
   programme.semaines.forEach((importee, index) => {
     const lundi = datesFichier[index];
@@ -481,7 +580,7 @@ export function fusionner(bloc, programme) {
       if (memePlace && !(autreDate && autreDate !== lundi && fiable(autreDate))) semaine = memePlace;
     }
 
-    const ligne = { semaine, lundi, nouvelle: false, ajoutes: [], misAJour: [], conserves: [] };
+    const ligne = { semaine, lundi, nouvelle: false, ajoutes: [], misAJour: [], conserves: [], repris: [] };
     if (!semaine) {
       const numeros = bloc.semaines.map((s) => s.numero ?? 0);
       const numero = numeros.includes(importee.numero) ? Math.max(...numeros) + 1 : importee.numero;
@@ -495,22 +594,30 @@ export function fusionner(bloc, programme) {
     dejaPrises.add(semaine);
 
     for (const jourImporte of importee.jours) {
-      const nouveau = { id: nouvelId(), nom: jourImporte.nom, datePrevue: jourImporte.datePrevue, dateRealisee: null, exercices: jourImporte.exercices };
+      // « realise » sert seulement ici : il n'est pas gardé dans le bloc
+      const realises = jourImporte.exercices.map((e) => e.realise ?? null);
+      const exercices = jourImporte.exercices.map(({ realise, ...exercice }) => structuredClone(exercice));
+      const nouveau = { id: nouvelId(), nom: jourImporte.nom, datePrevue: jourImporte.datePrevue, dateRealisee: null, exercices };
       const position = semaine.jours.findIndex((j) => numeroDeJour(j.nom) === jourImporte.creneau);
       const existant = semaine.jours[position];
       const court = `J${jourImporte.creneau}`;
+      const reprendre = (jour) => jourImporte.faitDansSheets && reprendreDuSheets(jour, realises, { lundi, maintenant }) && ligne.repris.push(court);
       if (!existant) {
         semaine.jours.push(nouveau);
         ligne.ajoutes.push(court);
+        reprendre(nouveau);
       } else if (memeContenu(existant, nouveau)) {
-        // Rien à changer : le jour reste tel quel (avec ce que vous y avez déjà saisi).
+        // Programme inchangé : le jour reste tel quel (avec ce que vous y avez déjà saisi),
+        // sauf s'il n'est pas commencé dans l'app et déjà noté dans le Sheets (v21).
         origines += relierOrigines(existant, nouveau);
+        if (!jourCommence(existant)) reprendre(existant);
       } else if (jourCommence(existant)) {
         ligne.conserves.push(court);   // modifié par le coach mais déjà commencé : jamais touché
         origines += relierOrigines(existant, nouveau);
       } else {
         semaine.jours[position] = { ...nouveau, id: existant.id };
         ligne.misAJour.push(court);
+        reprendre(semaine.jours[position]);
       }
     }
     // Jours rangés par numéro (J1, J2…) ; ceux sans numéro gardent leur place relative, à la fin.
@@ -521,11 +628,15 @@ export function fusionner(bloc, programme) {
   // Les numéros des semaines existantes ne changent jamais ; une nouvelle semaine prend
   // sa place dans le fichier (1re, 2e…) si ce numéro est libre, sinon le suivant du bloc.
   bloc.semaines.sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
-  if (!bloc.dateDebut && programme.semaines[0]?.lundi) bloc.dateDebut = dateIso(programme.semaines[0].lundi);
+  const debut = programme.lundiS1 ?? programme.semaines[0]?.lundi;
+  if (!bloc.dateDebut && debut) bloc.dateDebut = dateIso(debut);
 
-  const changements = lignes.reduce((total, l) => total + (l.nouvelle ? 1 : 0) + l.ajoutes.length + l.misAJour.length, 0);
+  const changements = lignes.reduce((total, l) => total + (l.nouvelle ? 1 : 0) + l.ajoutes.length + l.misAJour.length
+    + l.repris.filter((j) => !l.ajoutes.includes(j) && !l.misAJour.includes(j)).length, 0);
+  const repris = lignes.reduce((total, l) => total + l.repris.length, 0);
   return {
     changements,
+    repris,
     origines,
     lignes: lignes.map((l) => ({ ...l, numero: l.semaine.numero })),
   };
@@ -551,14 +662,18 @@ function lignesRapport(rapport) {
   const textes = [];
   for (const l of rapport.lignes) {
     const nom = `S${l.numero}${l.lundi ? ` (${l.lundi.slice(8, 10)}/${l.lundi.slice(5, 7)})` : ''}`;
+    const dejaFaits = l.repris.length > 0
+      ? `${l.repris.length > 1 ? 'déjà faits' : 'déjà fait'}, repris du Sheets : ${l.repris.join(', ')}`
+      : '';
     if (l.nouvelle) {
-      textes.push(`• ${nom} — nouvelle semaine : ${pluriel(l.ajoutes.length, 'jour')}`);
+      textes.push(`• ${nom} — nouvelle semaine : ${pluriel(l.ajoutes.length, 'jour')}${dejaFaits ? ` · ${dejaFaits}` : ''}`);
       continue;
     }
     const morceaux = [];
     if (l.ajoutes.length > 0) morceaux.push(`${l.ajoutes.length > 1 ? 'ajoutés' : 'ajouté'} : ${l.ajoutes.join(', ')}`);
     if (l.misAJour.length > 0) morceaux.push(`mis à jour : ${l.misAJour.join(', ')}`);
     if (l.conserves.length > 0) morceaux.push(`${l.conserves.length > 1 ? 'déjà commencés, non modifiés' : 'déjà commencé, non modifié'} : ${l.conserves.join(', ')}`);
+    if (dejaFaits) morceaux.push(dejaFaits);
     if (morceaux.length > 0) textes.push(`• ${nom} : ${morceaux.join(' · ')}`);
   }
   return textes;
@@ -600,7 +715,8 @@ async function importerCsvCoach(champ) {
  * Renvoie le bloc créé ou mis à jour, ou null si rien n'a été fait.
  */
 export async function importerTableau(tableau, nomOnglet, { idBloc = null, origine = 'le Sheets' } = {}) {
-  const programme = lireProgrammeCoach(tableau, await joursEntrainement());
+  const jours = await joursEntrainement();
+  let programme = lireProgrammeCoach(tableau, jours);
   if (programme.semaines.length === 0) {
     throw new Error(`Aucune semaine trouvée dans « ${nomOnglet} ». Est-ce bien un onglet du programme du coach ?`);
   }
@@ -608,6 +724,22 @@ export async function importerTableau(tableau, nomOnglet, { idBloc = null, origi
   const existant = idBloc
     ? await lireBloc(idBloc)
     : (await lireBlocs()).find((b) => b.source === nomOnglet || b.nom === nomOnglet);
+
+  // Onglet sans aucune date de semaine (« SEMAINE 1 ») : la date du J1 de la semaine 1 est
+  // demandée une fois, puis gardée comme début du bloc pour les mises à jour suivantes (v21).
+  if (programme.sansDates) {
+    let lundiS1 = existant?.dateDebut ?? null;
+    if (!lundiS1) {
+      const j1 = await demanderDate({
+        titre: 'Début du bloc',
+        texte: `L’onglet « ${nomOnglet} » ne donne pas la date des semaines. Quel jour a eu lieu (ou aura lieu) le J1 de la semaine 1 ? Les autres séances suivent vos jours d’entraînement, une semaine après l’autre.`,
+        valeur: devinerJ1(programme, jours),
+      });
+      if (!j1) return null;
+      lundiS1 = dateIso(ajouterJours(new Date(`${j1}T12:00:00Z`), -(jours[0] ?? 0)));
+    }
+    programme = lireProgrammeCoach(tableau, jours, { lundiS1: new Date(`${lundiS1}T12:00:00Z`) });
+  }
 
   // 1. Essai à blanc sur une copie : on montre ce qui va changer AVANT de toucher aux données.
   const apercu = fusionner(existant ? structuredClone(existant) : { semaines: [] }, programme);
@@ -626,9 +758,12 @@ export async function importerTableau(tableau, nomOnglet, { idBloc = null, origi
     await allerApresImport(existant);
     return existant;
   }
+  const reprise = apercu.repris > 0
+    ? ['', 'Séances déjà notées dans le Sheets : reprises comme faites (charge sur chaque série, RPE sur la dernière, MVBT sur chaque série).']
+    : [];
   const question = existant
-    ? [`Mettre à jour le bloc « ${existant.nom} » ?`, '', ...details, '', 'Les séances déjà commencées ne sont jamais modifiées.']
-    : [`Créer le bloc « ${nomOnglet} » ?`, '', ...details];
+    ? [`Mettre à jour le bloc « ${existant.nom} » ?`, '', ...details, ...reprise, '', 'Les séances déjà commencées ne sont jamais modifiées.']
+    : [`Créer le bloc « ${nomOnglet} » ?`, '', ...details, ...reprise];
   if (!window.confirm(question.join('\n'))) return null;
 
   // 2. Application pour de vrai, après une copie de secours de toutes les données.
@@ -653,6 +788,20 @@ export async function importerTableau(tableau, nomOnglet, { idBloc = null, origi
   afficherMessage(existant ? 'Bloc mis à jour' : 'Bloc créé');
   await allerApresImport(bloc);
   return bloc;
+}
+
+/**
+ * Date proposée pour le J1 de la semaine 1 d'un onglet sans dates : la semaine en cours est
+ * la dernière où l'athlète a noté quelque chose (ou la suivante si elle est complète).
+ */
+function devinerJ1(programme, jours) {
+  const semaines = programme.semaines;
+  const derniere = semaines.findLastIndex((s) => s.jours.some((j) => j.faitDansSheets));
+  let enCours = 0;
+  if (derniere >= 0) enCours = semaines[derniere].jours.every((j) => j.faitDansSheets) ? derniere + 1 : derniere;
+  const aujourd = new Date(`${aujourdhui()}T12:00:00Z`);
+  const lundi = ajouterJours(aujourd, -((aujourd.getUTCDay() + 6) % 7));
+  return dateIso(ajouterJours(lundi, -7 * enCours + (jours[0] ?? 0)));
 }
 
 /** Après un import : l'écran du bloc, ou la suite de la bienvenue si on est en train de la faire. */
