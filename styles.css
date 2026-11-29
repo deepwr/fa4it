@@ -896,3 +896,111 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
   .menu,
   .menu-fond { transition: none; }
 }
+
+/* ==========================================================================
+   Partage avec les co-coachés (v20) : bienvenue, jours d'entraînement,
+   liaison avec le Google Sheets, mise à jour du programme
+   ========================================================================== */
+
+/* Bienvenue : plein écran, sans la barre ⌂ ☰ */
+.page-bienvenue .barre-navigation { display: none; }
+.page-bienvenue #page { padding-top: calc(var(--zone-haut) + var(--espace-l)); }
+
+.etape-bienvenue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--taille-petite);
+  color: var(--texte-secondaire);
+}
+.points-etapes { display: flex; gap: var(--espace-xs); }
+.point-etape { width: 8px; height: 8px; border-radius: var(--arrondi-pilule); background: var(--bordure); }
+.point-fait { background: var(--bleu); }
+.point-actuel { width: 24px; background: var(--bleu); }
+
+.intro-bienvenue { margin: 0; font-size: var(--taille-texte); line-height: 1.4; color: var(--texte-secondaire); }
+.logo-bienvenue { display: block; }
+
+.encart-bleu,
+.etat-liaison {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--arrondi-champ);
+  background: var(--bleu-clair);
+  font-size: var(--taille-petite);
+  line-height: 1.4;
+}
+
+.carte-conseillee { box-shadow: none; border: 2px solid var(--bleu); }
+.titre-avec-pastille { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-s); }
+.pastille-conseil {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--arrondi-pilule);
+  background: var(--bleu-clair);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Étapes numérotées (installation, guide du script) */
+.liste-etapes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.etape-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--voile);
+  line-height: 1.4;
+}
+.numero-etape {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--arrondi-pilule);
+  background: var(--bleu);
+  font-size: var(--taille-petite);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Jours d'entraînement : L Ma Me J V S D */
+/* Carte un peu moins rembourrée sur les côtés : 7 boutons d'au moins ~44 px même sur un iPhone de 390 px */
+.carte-jours { padding-inline: 12px; }
+.jours-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.jour-semaine {
+  min-height: var(--zone-tactile);
+  padding: 0;
+  border: 1.5px solid var(--bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--carte);
+  color: var(--texte);
+  font-size: var(--taille-petite);
+  font-weight: 600;
+}
+.jour-semaine[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); }
+.jours-resume {
+  margin: 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--voile);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-xs);
+}
+.jours-resume li { display: flex; justify-content: space-between; }
+.jours-resume li span { color: var(--texte-secondaire); }
+
+/* Choix de l'onglet du Sheets */
+.liste-onglets { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; }
+.ligne-onglet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--voile);
+}
+.ligne-onglet input { width: 22px; height: 22px; margin: 0; accent-color: var(--bleu-presse); }
+.ligne-onglet-nom { flex: 1; }
+.ligne-onglet-note { font-size: 13px; color: var(--texte-secondaire); }

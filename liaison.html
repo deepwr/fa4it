@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FA 4 IT : relier votre Google Sheets</title>
+  <link rel="icon" href="icons/favicon.png">
+  <style>
+    /* Mode d'emploi à ouvrir sur un ordinateur (v20). Mêmes couleurs que l'app. */
+    :root { color-scheme: light; --bleu: #89CFF0; --bleu-clair: #E3F4FC; --saumon-clair: #FFE4E9; --fond: #F2F2F7; --texte: #2C2C2E; --secondaire: #636366; --voile: rgba(0, 0, 0, 0.06); }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--fond); color: var(--texte); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+    h1 { margin: 0; font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 8px; font-size: 21px; }
+    p { margin: 0; }
+    .secondaire { color: var(--secondaire); }
+    .carte { background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px; }
+    ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; }
+    ol li { counter-increment: etape; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--voile); }
+    ol li::before { content: counter(etape); width: 30px; height: 30px; border-radius: 999px; background: var(--bleu); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .encart { padding: 12px 14px; border-radius: 14px; background: var(--bleu-clair); }
+    .attention { padding: 12px 14px; border-radius: 14px; background: var(--saumon-clair); }
+    .barre-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--bleu); color: var(--texte); font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #6BBFE6; outline-offset: 2px; }
+    pre { margin: 0; max-height: 360px; overflow: auto; padding: 16px; border-radius: 14px; background: #1C2331; color: #F2F2F7; font: 13px/1.45 ui-monospace, Menlo, monospace; }
+    code { overflow-wrap: anywhere; }
+    a { color: #1F6F99; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Relier FA 4 IT à votre Google Sheets</h1>
+  <p class="secondaire">À faire une fois, sur un ordinateur (environ 10 minutes). Le script est à vous : il tourne avec votre compte Google, lit votre programme et écrit vos résultats dans vos colonnes, rien d’autre.</p>
+
+  <section class="carte">
+    <h2>Les étapes</h2>
+    <ol>
+      <li><span>Ouvrez <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> avec le compte Google qui peut modifier votre classeur, puis <strong>Nouveau projet</strong>. Nommez-le « FA 4 IT ».</span></li>
+      <li><span>Effacez tout le texte de <strong>Code.gs</strong>, collez le code plus bas (bouton « Copier le code »), puis <strong>Enregistrez</strong> (⌘S ou Ctrl+S).</span></li>
+      <li><span>En haut, dans la liste des fonctions, choisissez <strong>installer</strong>, puis <strong>▷ Exécuter</strong>. Google demande l’autorisation : Examiner les autorisations › votre compte. Il affiche « Google n’a pas validé cette application » : <strong>Paramètres avancés › Accéder à FA 4 IT (non sécurisé) › Autoriser</strong>. C’est normal : le script est à vous et personne d’autre ne le voit. Le journal d’exécution affiche <strong>Votre code FA 4 IT : XXXX-XXXX-XXXX-XXXX</strong>.</span></li>
+      <li><span><strong>Déployer › Nouveau déploiement</strong>, roue ⚙︎ › <strong>Application Web</strong>. Exécuter en tant que : <strong>Moi</strong>. Qui a accès : <strong>Tout le monde</strong>. Déployez, puis copiez l’<strong>URL de l’application Web</strong> (elle se termine par /exec).</span></li>
+      <li><span>Envoyez-vous l’adresse et le code (Notes, mail, AirDrop). Sur l’iPhone : <strong>FA 4 IT › Sauvegarde › Google Sheets du coach</strong> : collez le lien du classeur, l’adresse et le code, puis <strong>Tester la liaison</strong>.</span></li>
+    </ol>
+    <p class="encart">« Tout le monde » veut dire que l’adresse répond sans compte Google. Elle ne fait rien sans votre code : gardez-le pour vous.</p>
+  </section>
+
+  <section class="carte">
+    <div class="barre-code">
+      <h2>Le code du script</h2>
+      <button type="button" id="copier">Copier le code</button>
+    </div>
+    <pre><code id="code">Chargement du code…</code></pre>
+    <p class="secondaire" id="etat-copie" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="carte">
+    <h2>Vous aviez déjà le script (avant la v20)</h2>
+    <p>Remplacez tout son code par celui ci-dessus et enregistrez. Lancez <strong>installer</strong> : il vous donne un nouveau code. Puis <strong>Déployer › Gérer les déploiements › ✎ › Version : Nouvelle version › Déployer</strong> : l’adresse ne change pas.</p>
+    <p>Dans l’app, remplacez le code, collez le lien du classeur, puis Tester la liaison.</p>
+  </section>
+
+  <section class="carte">
+    <h2>Questions</h2>
+    <p><strong>Qui voit mes données ?</strong> Personne : le script tourne sur votre compte Google, et le code empêche quiconque d’autre de s’en servir, même avec l’adresse.</p>
+    <p><strong>Que peut-il modifier ?</strong> Seulement des nombres, dans vos colonnes (RPE ressenti, MVBT, poids), dans des cases vides ou déjà chiffrées. Jamais la programmation du coach, ni ce que vous avez écrit en toutes lettres.</p>
+    <p class="attention"><strong>Code donné par erreur ?</strong> Dans le script, choisissez <strong>nouveauCodeSecret</strong>, puis ▷ Exécuter : l’ancien code ne marche plus. Mettez le nouveau dans l’app.</p>
+  </section>
+</main>
+<script>
+{
+  const zone = document.getElementById('code');
+  const etat = document.getElementById('etat-copie');
+  fetch('apps-script/fa4it-sheets.gs', { cache: 'no-store' })
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
+    .then((texte) => { zone.textContent = texte; })
+    .catch(() => {
+      zone.textContent = 'Le code n’a pas pu être chargé. Il est aussi ici : https://github.com/deepwr/fa4it/blob/main/apps-script/fa4it-sheets.gs';
+    });
+  document.getElementById('copier').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(zone.textContent);
+      etat.textContent = 'Code copié ✓ Collez-le dans Code.gs.';
+    } catch {
+      const plage = document.createRange();
+      plage.selectNodeContents(zone);
+      const choix = window.getSelection();
+      choix.removeAllRanges();
+      choix.addRange(plage);
+      etat.textContent = 'Le code est sélectionné : copiez-le (⌘C ou Ctrl+C).';
+    }
+  });
+}
+</script>
+</body>
+</html>
