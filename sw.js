@@ -8,7 +8,7 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v19';
+const VERSION = 'v20';
 const CACHE = `fa4it-${VERSION}`;
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
@@ -16,6 +16,7 @@ const CACHE = `fa4it-${VERSION}`;
 const FICHIERS = [
   './',
   'index.html',
+  'liaison.html',          // v20 : le guide de la liaison Google Sheets
   'manifest.webmanifest',
   'styles.css',
   'seance.css',
@@ -46,6 +47,7 @@ const FICHIERS = [
   'js/vitesse.js',
   'js/accueil.js',
   'js/navigation.js',
+  'js/bienvenue.js',
   'js/export-worker.js',
 ];
 
