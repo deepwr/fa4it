@@ -14,6 +14,8 @@
 // v18 : les blocs viennent du CSV du coach. On ne crée plus de bloc, de semaine ou
 // de jour à la main, et on ne duplique ni ne déplace plus rien ; restent les
 // modifications de champs, l'ajout et le retrait d'un exercice, la suppression d'un bloc.
+// v22 : les semaines, les jours et les exercices d'abord ; les champs à modifier se
+// déplient à la demande.
 
 import { lireBlocs, lireBloc, modifierBloc, supprimerBloc } from './db.js';
 import {
@@ -22,9 +24,10 @@ import {
 import { boutonsImportCoach, changementsImportCoach } from './import-coach.js';
 import { lectureSheetsPossible } from './sheets.js';
 import { allerA as allerVers } from './navigation.js';
+import { resumePrescription } from './seance.js';
 import {
-  echapper, carteVide, afficherMessage, pluriel, formaterDate,
-  formaterNombre, arrondirAuDemi, majusculeInitiale,
+  echapper, carteVide, afficherMessage, pluriel, formaterDateCourte,
+  formaterNombre, arrondirAuDemi, majusculeInitiale, ecrireTitre, jauge, sansCoupure,
 } from './ui.js';
 
 /* ==========================================================================
@@ -170,7 +173,7 @@ async function modifierChamp(saisie) {
   const convertir = FORMATS[format] ?? FORMATS.texte;
   let valeur = convertir(saisie.value);
 
-  await modifierBloc(idBloc, (bloc) => {
+  const exerciceModifie = await modifierBloc(idBloc, (bloc) => {
     const { semaine, jour, exercice } = localiser(bloc, idSemaine, idJour, idExercice);
     const cible = exercice ?? jour ?? semaine ?? bloc;
     if (OBLIGATOIRES.has(nom) && (valeur === null || valeur === '')) {
@@ -180,6 +183,7 @@ async function modifierChamp(saisie) {
     if (nom === 'numero') {
       bloc.semaines.sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
     }
+    return exercice;
   });
 
   // On réaffiche la valeur nettoyée (ex. « 7,3 » devient « 7,5 »).
@@ -188,7 +192,13 @@ async function modifierChamp(saisie) {
 
   // Le grand titre suit le nom (ou le numéro de semaine).
   if (saisie.dataset.titre) {
-    document.getElementById('titre').textContent = nom === 'numero' ? `Semaine ${formaterNombre(valeur)}` : valeur;
+    ecrireTitre(nom === 'numero' ? `Semaine ${formaterNombre(valeur)}` : valeur);
+  }
+  // La ligne repliée de l'exercice (nom et prescription) suit aussi (v22).
+  const ligne = exerciceModifie && document.getElementById(`exercice-${idExercice}`);
+  if (ligne) {
+    ligne.querySelector('.carte-titre').textContent = exerciceModifie.nom;
+    ligne.querySelector('.resume-prescription').textContent = resumePrescription(exerciceModifie.prescription);
   }
   afficherMessage('Enregistré ✓');
   // Changer le mouvement fait apparaître (ou disparaître) le choix « Compte dans l'e1RM ».
@@ -212,18 +222,38 @@ function boutonsBas(adresseRetour, boutonPrincipal = '') {
   `;
 }
 
-function resumeTotal(total) {
-  return `${pluriel(total.jours, 'jour')} · ${pluriel(total.exercices, 'exercice')} · ${pluriel(total.seriesFaites, 'série faite', 'séries faites')}`;
+/** Séances faites et prévues dans une liste de semaines. */
+export function avancementSeances(semaines) {
+  const jours = semaines.flatMap((semaine) => semaine.jours);
+  return { faites: jours.filter((jour) => jour.dateRealisee).length, total: jours.length };
+}
+
+/** « 9/12 séances faites » et sa jauge (v22). */
+function htmlAvancement({ faites, total }) {
+  if (total === 0) return '';
+  return `
+    <span class="texte-secondaire">${faites}/${total} séances faites</span>
+    ${jauge(faites, total)}
+  `;
+}
+
+/** Les champs d'un bloc, d'une semaine ou d'un jour : repliés, à ouvrir pour modifier (v22). */
+function repliModifier(titre, contenu) {
+  return `
+    <details class="carte repli">
+      <summary>${titre}</summary>
+      <div class="repli-contenu">${contenu}</div>
+    </details>
+  `;
 }
 
 function carteBloc(bloc) {
-  const total = compter([bloc]);
   return `
     <a class="carte carte-lien" href="${adresse.bloc(bloc.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(bloc.nom)}</strong>
-        <span class="texte-secondaire">${echapper(majusculeInitiale(bloc.objectif))} · début le ${formaterDate(bloc.dateDebut)}</span>
-        <span class="texte-secondaire">${pluriel(total.semaines, 'semaine')} · ${resumeTotal(total)}</span>
+        <span class="texte-secondaire">${echapper(majusculeInitiale(bloc.objectif))} · ${pluriel(bloc.semaines.length, 'semaine')} · ${sansCoupure(`début ${formaterDateCourte(bloc.dateDebut, { avecJour: false })}`)}</span>
+        ${htmlAvancement(avancementSeances(bloc.semaines))}
       </span>
       <span class="chevron" aria-hidden="true">›</span>
     </a>
@@ -231,14 +261,13 @@ function carteBloc(bloc) {
 }
 
 function carteSemaine(bloc, semaine) {
-  const total = compter([{ semaines: [semaine] }]);
   const notes = semaine.notes ? `<span class="texte-secondaire">${echapper(semaine.notes)}</span>` : '';
   return `
     <a class="carte carte-lien" href="${adresse.semaine(bloc.id, semaine.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">Semaine ${formaterNombre(semaine.numero)}</strong>
-        <span class="texte-secondaire">${resumeTotal(total)}</span>
         ${notes}
+        ${htmlAvancement(avancementSeances([semaine]))}
       </span>
       <span class="chevron" aria-hidden="true">›</span>
     </a>
@@ -246,14 +275,15 @@ function carteSemaine(bloc, semaine) {
 }
 
 function carteJour(bloc, semaine, jour) {
-  const prevu = jour.datePrevue ? `Prévu le ${formaterDate(jour.datePrevue)}` : 'Pas de date prévue';
-  const fait = jour.dateRealisee ? ` · fait le ${formaterDate(jour.dateRealisee)}` : '';
+  const quand = jour.dateRealisee
+    ? `✓ Fait ${formaterDateCourte(jour.dateRealisee)}`
+    : (jour.datePrevue ? `Prévu ${formaterDateCourte(jour.datePrevue)}` : 'Pas de date prévue');
   const noms = jour.exercices.map((exercice) => exercice.nom).join(', ') || 'Aucun exercice';
   return `
     <a class="carte carte-lien" href="${adresse.jour(bloc.id, semaine.id, jour.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(jour.nom)}</strong>
-        <span class="texte-secondaire">${prevu}${fait}</span>
+        <span class="texte-secondaire">${quand}</span>
         <span class="texte-secondaire">${echapper(noms)}</span>
       </span>
       <span class="chevron" aria-hidden="true">›</span>
@@ -261,13 +291,29 @@ function carteJour(bloc, semaine, jour) {
   `;
 }
 
+// Exercices dépliés dans l'écran d'un jour (v22) : gardés en mémoire le temps que l'app est ouverte.
+const exercicesOuverts = new Set();
+document.addEventListener('toggle', (evenement) => {
+  const id = evenement.target.dataset?.exerciceReplie;
+  if (!id) return;
+  if (evenement.target.open) exercicesOuverts.add(id); else exercicesOuverts.delete(id);
+}, true);
+
 function carteExercice(idsJour, exercice, position, nombre) {
   const ids = { ...idsJour, exercice: exercice.id };
   const prescription = exercice.prescription;
   const faites = exercice.series.filter((serie) => serie.faite).length;
   const optionsMouvement = Object.entries(MOUVEMENTS).map(([valeur, libelle]) => ({ valeur, libelle }));
+  // Replié : le nom et la prescription. Il reste ouvert quand l'écran est redessiné (v22).
   return `
-    <section class="carte" id="exercice-${echapper(exercice.id)}">
+    <details class="carte repli" id="exercice-${echapper(exercice.id)}" data-exercice-replie="${echapper(exercice.id)}"${exercicesOuverts.has(exercice.id) ? ' open' : ''}>
+      <summary>
+        <span class="carte-lien-texte">
+          <strong class="carte-titre">${echapper(exercice.nom)}</strong>
+          <span class="texte-secondaire resume-prescription">${resumePrescription(prescription)}</span>
+        </span>
+      </summary>
+      <div class="repli-contenu">
       <p class="etiquette">Exercice ${position + 1} sur ${nombre}</p>
       ${champ({ ids, nom: 'nom', etiquette: 'Nom', valeur: exercice.nom })}
       ${choix({ ids, nom: 'mouvement', etiquette: 'Mouvement de référence', valeur: exercice.mouvement, options: optionsMouvement })}
@@ -282,7 +328,7 @@ function carteExercice(idsJour, exercice, position, nombre) {
         ],
         format: 'booleen',
       })}
-      <div class="grille-2">
+      <div class="grille-2 grille-prescription">
         ${champ({ ids, nom: 'prescription.nbSeries', etiquette: 'Séries', valeur: prescription.nbSeries, format: 'entier', indice: 'Ex. 4' })}
         ${champ({ ids, nom: 'prescription.repetitions', etiquette: 'Répétitions', valeur: prescription.repetitions, format: 'entier', indice: 'Ex. 5' })}
         ${champ({ ids, nom: 'prescription.rpeCible', etiquette: 'RPE cible', valeur: prescription.rpeCible, format: 'rpe', indice: 'Ex. 7,5' })}
@@ -293,7 +339,8 @@ function carteExercice(idsJour, exercice, position, nombre) {
       <div class="rangee">
         <button class="bouton bouton-alerte bouton-petit" type="button" data-action="supprimer-exercice" ${attributsCible(ids)}>Supprimer</button>
       </div>
-    </section>
+      </div>
+    </details>
   `;
 }
 
@@ -328,7 +375,7 @@ function carteImportCoach(bloc = null, lie = false) {
 async function ecranProgramme() {
   const blocs = await lireBlocs();
   const liste = blocs.length > 0
-    ? blocs.map(carteBloc).join('')
+    ? `<div class="liste-cartes">${blocs.map(carteBloc).join('')}</div>`
     : carteVide('Aucun bloc pour l’instant', 'Importez le programme du coach avec le bouton ci-dessous.');
   return {
     titre: 'Programme',
@@ -342,22 +389,23 @@ async function ecranBloc([idBloc]) {
   const objectifs = [...new Set([...OBJECTIFS, bloc.objectif])]
     .map((objectif) => ({ valeur: objectif, libelle: majusculeInitiale(objectif) }));
   const semaines = bloc.semaines.length > 0
-    ? bloc.semaines.map((semaine) => carteSemaine(bloc, semaine)).join('')
+    ? `<div class="liste-cartes">${bloc.semaines.map((semaine) => carteSemaine(bloc, semaine)).join('')}</div>`
     : carteVide('Aucune semaine', 'Mettez le bloc à jour avec le CSV du coach.');
 
   return {
     titre: bloc.nom,
     html: `
       ${filAriane([{ libelle: 'Programme', adresse: adresse.programme() }])}
-      <section class="carte">
+      ${bloc.notes ? `<p class="consignes">${echapper(bloc.notes)}</p>` : ''}
+      <h2 class="titre-section">Semaines</h2>
+      ${semaines}
+
+      ${repliModifier('Modifier le bloc', `
         ${champ({ ids, nom: 'nom', etiquette: 'Nom du bloc', valeur: bloc.nom, titre: true })}
         ${choix({ ids, nom: 'objectif', etiquette: 'Objectif', valeur: bloc.objectif, options: objectifs })}
         ${champ({ ids, nom: 'dateDebut', etiquette: 'Date de début', valeur: bloc.dateDebut, format: 'date' })}
         ${champ({ ids, nom: 'notes', etiquette: 'Notes', valeur: bloc.notes, format: 'notes', indice: 'Objectif de total, contraintes…' })}
-      </section>
-
-      <h2 class="titre-section">Semaines</h2>
-      ${semaines}
+      `)}
 
       ${bloc.source ? carteImportCoach(bloc, await lectureSheetsPossible()) : ''}
 
@@ -374,7 +422,7 @@ async function ecranSemaine([idBloc, idSemaine]) {
   const { semaine } = localiser(bloc, idSemaine);
   const ids = { bloc: bloc.id, semaine: semaine.id };
   const jours = semaine.jours.length > 0
-    ? semaine.jours.map((jour) => carteJour(bloc, semaine, jour)).join('')
+    ? `<div class="liste-cartes">${semaine.jours.map((jour) => carteJour(bloc, semaine, jour)).join('')}</div>`
     : carteVide('Aucun jour', 'Mettez le bloc à jour avec le CSV du coach.');
 
   return {
@@ -384,13 +432,14 @@ async function ecranSemaine([idBloc, idSemaine]) {
         { libelle: 'Programme', adresse: adresse.programme() },
         { libelle: bloc.nom, adresse: adresse.bloc(bloc.id) },
       ])}
-      <section class="carte">
-        ${champ({ ids, nom: 'numero', etiquette: 'Numéro de la semaine', valeur: semaine.numero, format: 'entier', titre: true })}
-        ${champ({ ids, nom: 'notes', etiquette: 'Notes', valeur: semaine.notes, format: 'notes', indice: 'Ex. semaine de décharge' })}
-      </section>
-
+      ${semaine.notes ? `<p class="consignes">${echapper(semaine.notes)}</p>` : ''}
       <h2 class="titre-section">Jours</h2>
       ${jours}
+
+      ${repliModifier('Modifier la semaine', `
+        ${champ({ ids, nom: 'numero', etiquette: 'Numéro de la semaine', valeur: semaine.numero, format: 'entier', titre: true })}
+        ${champ({ ids, nom: 'notes', etiquette: 'Notes', valeur: semaine.notes, format: 'notes', indice: 'Ex. semaine de décharge' })}
+      `)}
     `,
     actions: boutonsBas(adresse.bloc(bloc.id)),
   };
@@ -413,16 +462,16 @@ async function ecranJour([idBloc, idSemaine, idJour]) {
         { libelle: bloc.nom, adresse: adresse.bloc(bloc.id) },
         { libelle: `Semaine ${formaterNombre(semaine.numero)}`, adresse: adresse.semaine(bloc.id, semaine.id) },
       ])}
-      <section class="carte">
+      <h2 class="titre-section">Exercices</h2>
+      ${exercices}
+
+      ${repliModifier('Modifier le jour', `
         ${champ({ ids, nom: 'nom', etiquette: 'Nom du jour', valeur: jour.nom, titre: true })}
-        <div class="grille-2">
+        <div class="grille-2 grille-dates">
           ${champ({ ids, nom: 'datePrevue', etiquette: 'Date prévue', valeur: jour.datePrevue, format: 'date' })}
           ${champ({ ids, nom: 'dateRealisee', etiquette: 'Date réalisée', valeur: jour.dateRealisee, format: 'date' })}
         </div>
-      </section>
-
-      <h2 class="titre-section">Exercices</h2>
-      ${exercices}
+      `)}
     `,
     actions: boutonsBas(adresse.semaine(bloc.id, semaine.id), `<button class="bouton" type="button" data-action="ajouter-exercice" ${attributsCible(ids)}>+ Exercice</button>`),
   };
@@ -457,6 +506,7 @@ async function ajouterExercice(bouton) {
     jour.exercices.push(nouveau);
     return nouveau;
   });
+  exercicesOuverts.add(exercice.id);   // déplié, prêt à remplir
   afficherMessage(`Ajouté (mouvement : ${MOUVEMENTS[exercice.mouvement]})`);
   signalerChangement(`exercice-${exercice.id}`);
 }

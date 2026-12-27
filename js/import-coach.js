@@ -615,7 +615,7 @@ export function fusionner(bloc, programme) {
         ligne.conserves.push(court);   // modifié par le coach mais déjà commencé : jamais touché
         origines += relierOrigines(existant, nouveau);
       } else {
-        semaine.jours[position] = { ...nouveau, id: existant.id };
+        semaine.jours[position] = { ...nouveau, id: existant.id, notes: existant.notes ?? '' };   // v22 : vos notes restent
         ligne.misAJour.push(court);
         reprendre(semaine.jours[position]);
       }

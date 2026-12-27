@@ -4,6 +4,8 @@
 // Chaque exercice a deux listes de lignes : « echauffement » (ramp-up, la
 // dernière ligne étant le last warm-up) et « series » (séries de travail).
 // Les boutons et champs indiquent leur liste avec data-liste.
+// v22 : minuteur de repos (repos.js), repères de la dernière fois (reperes.js), disques à
+// charger (disques.js), records battus (records.js) et notes de séance.
 //
 // Adresses utilisées :
 //   #/seance                            liste des séances (prochaine, à venir, faites)
@@ -13,14 +15,20 @@ import { carteRappelSauvegarde } from './sauvegarde.js';
 import { lireBlocs, lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
 import { MOUVEMENTS, lireNombre, nouvelleSerie, aujourdhui } from './modele.js';
 import {
-  echapper, carteVide, afficherMessage, pluriel, formaterDate, formaterDateHeure,
-  formaterNombre, arrondirAuDemi,
+  echapper, carteVide, afficherMessage, pluriel, formaterDateCourte, formaterDateHeure,
+  formaterNombre, arrondirAuDemi, jauge, partFaite, sansCoupure,
 } from './ui.js';
 import { calculerE1rm, seriesDuJour, htmlResultats, compteDansE1rm } from './e1rm.js';
 import { proposerRampUp } from './echauffement.js';
 import { proposerEnvoiApresSeance } from './sheets.js';
 import { indexDesVitesses, ligneVitesseSeance, aUneVideo } from './vitesse.js';
 import { allerA } from './navigation.js';
+import {
+  annulerReposDe, arreterRepos, boutonRepos, chargerReglagesSeance, lancerReposApres, preparerSon,
+} from './repos.js';
+import { attendUneCharge, htmlReperes, indexDesExercices, reperesExercice } from './reperes.js';
+import { formaterTonnage, recordsAvant, recordsDeLaSeance, tonnage } from './records.js';
+import { ouvrirDisques } from './disques.js';
 
 /* ==========================================================================
    1. Règles de saisie
@@ -91,7 +99,7 @@ function completerSeries(exercice) {
 }
 
 /** Nombre de séries faites et prévues pour un jour. */
-function avancement(jour) {
+export function avancement(jour) {
   let faites = 0;
   let total = 0;
   for (const exercice of jour.exercices) {
@@ -121,24 +129,24 @@ function alertesSerie(serie, prescription, liste = 'series') {
 
 /**
  * Mesure vidéo d'une ligne :
- * - pas encore filmée : bouton « Mesurer en vidéo » (Squat, Bench, Deadlift et variantes) ;
+ * - pas encore filmée : bouton « Vidéo » dans l'en-tête (Squat, Bench, Deadlift et variantes) ;
  * - filmée, ou vitesse comparable à charge égale : UNE ligne qui ouvre le détail de la série
  *   (barres des reps, perte de vitesse, comparaison, « Remesurer en vidéo ») — voir vitesse.js.
+ * Renvoie les deux morceaux : { bouton, ligne } (v22 : le bouton est à côté de « À faire »).
  */
 function zoneVideo(ids, exercice, serie, index, liste = 'series', vitesses = null) {
-  const lien = vitesses ? ligneVitesseSeance(vitesses, ids, liste, index, serie) : '';
-  if (exercice.mouvement === 'autre' || aUneVideo(serie)) return lien;
+  const ligne = vitesses ? ligneVitesseSeance(vitesses, ids, liste, index, serie) : '';
+  if (exercice.mouvement === 'autre' || aUneVideo(serie)) return { bouton: '', ligne };
   const adresse = `#/vbt/${ids.bloc}/${ids.semaine}/${ids.jour}/${ids.exercice}/${liste}/${index}`;
-  return `
-    <div class="serie-vbt">
-      <a class="bouton bouton-secondaire bouton-petit" href="${echapper(adresse)}">Mesurer en vidéo</a>
-    </div>
-    ${lien}
-  `;
+  const quoi = liste === 'series' ? `la série ${index + 1}` : 'le last warm-up';
+  const bouton = `<a class="bouton-video" href="${echapper(adresse)}" aria-label="Mesurer ${quoi} en vidéo">${ICONE_VIDEO}Vidéo</a>`;
+  return { bouton, ligne };
 }
 
+const ICONE_VIDEO = '<svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>';
+
 /** « 4 × 5 @ RPE 7 · max 112,5 kg » */
-function resumePrescription(prescription) {
+export function resumePrescription(prescription) {
   const morceaux = [`${formaterNombre(prescription.nbSeries) || '?'} × ${formaterNombre(prescription.repetitions) || '?'}`];
   if (aUneValeur(prescription.rpeCible)) morceaux[0] += ` @ RPE ${formaterNombre(prescription.rpeCible)}`;
   if (aUneValeur(prescription.chargeMax)) morceaux.push(`max ${formaterNombre(prescription.chargeMax)} kg`);
@@ -169,17 +177,20 @@ function lignesDe(exercice, liste) {
 
 function carteSeance(bloc, { semaine, jour }, prochaine = false) {
   const { faites, total } = avancement(jour);
-  const prevu = jour.datePrevue ? ` · prévu le ${formaterDate(jour.datePrevue)}` : '';
+  const prevu = jour.datePrevue ? ` · ${formaterDateCourte(jour.datePrevue)}` : '';
   const envoyee = jour.envoiSheets ? ' · envoyée au Sheets' : (jour.repriseSheets ? ' · reprise du Sheets' : '');
   const etat = jour.dateRealisee
-    ? `Faite le ${formaterDate(jour.dateRealisee)} · ${faites}/${total} séries${envoyee}`
-    : (faites > 0 ? `En cours · ${faites}/${total} séries${envoyee}` : pluriel(jour.exercices.length, 'exercice'));
+    ? `Faite ${formaterDateCourte(jour.dateRealisee)} · ${faites}/${total} séries${envoyee}`
+    : (faites > 0
+      ? `En cours · ${faites}/${total} séries${envoyee}`
+      : echapper(jour.exercices.map((exercice) => exercice.nom).join(', ')) || 'Aucun exercice');
   return `
     <a class="carte carte-lien${prochaine ? ' carte-prochaine' : ''}" href="${adresseSeance(bloc.id, semaine.id, jour.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(jour.nom)}</strong>
-        <span class="texte-secondaire">Semaine ${formaterNombre(semaine.numero)}${prevu}</span>
+        <span class="texte-secondaire">Semaine ${formaterNombre(semaine.numero)}${jour.dateRealisee ? '' : prevu}</span>
         <span class="texte-secondaire">${etat}</span>
+        ${prochaine && faites > 0 ? jauge(faites, total) : ''}
       </span>
       <span class="chevron" aria-hidden="true">›</span>
     </a>
@@ -200,16 +211,11 @@ async function ecranListe() {
   const bloc = blocs.find((b) => b.id === idChoisi) ?? blocs[0];
   const choixBloc = blocs.length > 1
     ? `
-      <section class="carte">
-        <div class="groupe">
-          <label class="etiquette" for="bloc-seance">Bloc</label>
-          <div class="choix">
-            <select id="bloc-seance" class="champ" data-changement="choisir-bloc-seance">
-              ${blocs.map((b) => `<option value="${echapper(b.id)}"${b.id === bloc.id ? ' selected' : ''}>${echapper(b.nom)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      </section>
+      <div class="choix choix-bloc">
+        <select id="bloc-seance" class="champ" data-changement="choisir-bloc-seance" aria-label="Bloc">
+          ${blocs.map((b) => `<option value="${echapper(b.id)}"${b.id === bloc.id ? ' selected' : ''}>${echapper(b.nom)}</option>`).join('')}
+        </select>
+      </div>
     `
     : '';
 
@@ -229,10 +235,10 @@ async function ecranListe() {
       ? `<h2 class="titre-section">Prochaine séance</h2>${carteSeance(bloc, prochaine, true)}`
       : carteVide('Tout est fait', 'Toutes les séances de ce bloc sont réalisées.')}
     ${suivantes.length > 0
-      ? `<h2 class="titre-section">Ensuite</h2>${suivantes.slice(0, 6).map((j) => carteSeance(bloc, j)).join('')}`
+      ? `<h2 class="titre-section">Ensuite</h2><div class="liste-cartes">${suivantes.slice(0, 6).map((j) => carteSeance(bloc, j)).join('')}</div>`
       : ''}
     ${faits.length > 0
-      ? `<h2 class="titre-section">Déjà faites</h2>${faits.map((j) => carteSeance(bloc, j)).join('')}`
+      ? `<h2 class="titre-section">Déjà faites</h2><div class="liste-cartes">${faits.map((j) => carteSeance(bloc, j)).join('')}</div>`
       : ''}
   `;
 
@@ -279,28 +285,34 @@ function champSimple({ ids, index, liste = 'series', champ, etiquette, valeur, i
   `;
 }
 
-function ligneSerie(ids, exercice, serie, index, vitesses) {
+function ligneSerie(ids, exercice, serie, index, vitesses, record = '') {
   const prescription = exercice.prescription;
   const alertes = alertesSerie(serie, prescription);
   const chargeEnAlerte = alertes.some((m) => m.startsWith('Charge'));
   const rpeEnAlerte = alertes.some((m) => m.startsWith('RPE'));
+  const video = zoneVideo(ids, exercice, serie, index, 'series', vitesses);
   return `
     <div class="serie${serie.faite ? ' faite' : ''}" id="${echapper(idLigne(exercice.id, index))}">
       <div class="serie-entete">
         <span class="serie-numero">Série ${index + 1}</span>
+        ${video.bouton}
         <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributsSerie(ids, index)} aria-pressed="${serie.faite}">${serie.faite ? '✓ Faite' : 'À faire'}</button>
       </div>
-      <div class="grille-2">
+      <div class="champs-serie">
         ${champSimple({ ids, index, champ: 'charge', etiquette: 'Charge (kg)', valeur: serie.charge, indice: 'kg', enAlerte: chargeEnAlerte })}
         ${champPasAPas({ ids, index, champ: 'repetitions', etiquette: 'Répétitions', valeur: serie.repetitions, depart: prescription.repetitions ?? 5 })}
         ${champPasAPas({ ids, index, champ: 'rpe', etiquette: 'RPE', valeur: serie.rpe, depart: prescription.rpeCible ?? 8, enAlerte: rpeEnAlerte })}
         ${champSimple({ ids, index, champ: 'vitesse', etiquette: 'Vitesse moy. (m/s)', valeur: serie.vitesse, indice: 'm/s' })}
       </div>
-      ${zoneVideo(ids, exercice, serie, index, 'series', vitesses)}
+      ${video.ligne}
+      <p class="serie-record"${record ? '' : ' hidden'}>${ICONE_RECORD}<span>${record}</span></p>
       <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.length > 0 ? `⚠︎ ${alertes.join(' · ')}` : ''}</p>
     </div>
   `;
 }
+
+const ICONE_RECORD = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg>';
+const ICONE_DISQUES = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round"><path d="M1.5 12H5M9.5 12H11M15.5 12h7"/><rect x="5" y="4" width="4.5" height="16" rx="1.5"/><rect x="11" y="7" width="4.5" height="10" rx="1.5"/></svg>';
 
 /**
  * Une ligne d'échauffement.
@@ -325,19 +337,21 @@ function ligneEchauffement(ids, exercice, serie, index, total, vitesses) {
   }
 
   const alertes = alertesSerie(serie, exercice.prescription, liste);
+  const video = zoneVideo(ids, exercice, serie, index, liste, vitesses);
   return `
     <div class="serie serie-echauffement${serie.faite ? ' faite' : ''}" id="${idHtml}">
       <div class="serie-entete">
         <span class="serie-numero">Last warm-up</span>
+        ${video.bouton}
         <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributs} aria-pressed="${serie.faite}">${serie.faite ? '✓ Faite' : 'À faire'}</button>
       </div>
-      <div class="grille-2">
+      <div class="champs-serie">
         ${champSimple({ ids, index, liste, champ: 'charge', etiquette: 'Charge (kg)', valeur: serie.charge, indice: 'kg' })}
         ${champPasAPas({ ids, index, liste, champ: 'repetitions', etiquette: 'Répétitions', valeur: serie.repetitions, depart: 1 })}
         ${champPasAPas({ ids, index, liste, champ: 'rpe', etiquette: 'RPE', valeur: serie.rpe, depart: 6 })}
         ${champSimple({ ids, index, liste, champ: 'vitesse', etiquette: 'Vitesse moy. (m/s)', valeur: serie.vitesse, indice: 'm/s' })}
       </div>
-      ${zoneVideo(ids, exercice, serie, index, liste, vitesses)}
+      ${video.ligne}
       <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.length > 0 ? `⚠︎ ${alertes.join(' · ')}` : ''}</p>
     </div>
   `;
@@ -368,38 +382,54 @@ function sectionEchauffement(ids, exercice, vitesses) {
   const ouvert = lignes.some((serie) => !serie.faite);
   return `
     <details class="echauffement" id="echauffement-${echapper(exercice.id)}"${ouvert ? ' open' : ''}>
-      <summary>Échauffement · <span id="resume-echauffement-${echapper(exercice.id)}">${resumeEchauffement(lignes)}</span></summary>
-      ${lignes.length > 1 ? '<p class="palier-legende" aria-hidden="true"><span>Palier</span><span>Charge (kg)</span><span></span><span>Rép.</span><span>Fait</span></p>' : ''}
+      <summary><span><strong>Échauffement</strong><br><span class="texte-secondaire" id="resume-echauffement-${echapper(exercice.id)}">${resumeEchauffement(lignes)}</span></span></summary>
+      ${lignes.length > 1 ? '<p class="palier-legende" aria-hidden="true"><span>N°</span><span>Charge (kg)</span><span></span><span>Rép.</span><span>Fait</span></p>' : ''}
       ${lignes.map((serie, index) => ligneEchauffement(ids, exercice, serie, index, lignes.length, vitesses)).join('')}
       <div class="rangee">
         <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="ajouter-serie" ${attributs}>+ Palier</button>
-        <button class="bouton bouton-alerte bouton-petit" type="button" data-action="retirer-serie" ${attributsSerie(ids, lignes.length - 1, 'echauffement')}>Retirer le dernier</button>
+        <button class="bouton bouton-alerte bouton-petit" type="button" data-action="retirer-serie" ${attributsSerie(ids, lignes.length - 1, 'echauffement')} aria-label="Retirer le dernier palier">− Palier</button>
       </div>
     </details>
   `;
 }
 
-function carteExerciceSeance(idsJour, exercice, vitesses) {
+function carteExerciceSeance(idsJour, exercice, { vitesses, reperes, records }) {
   const ids = { ...idsJour, exercice: exercice.id };
-  const lignes = exercice.series.map((serie, index) => ligneSerie(ids, exercice, serie, index, vitesses)).join('');
+  const lignes = exercice.series
+    .map((serie, index) => ligneSerie(ids, exercice, serie, index, vitesses, records.get(`${exercice.id}:${index}`)))
+    .join('');
   const competition = compteDansE1rm(exercice) ? ' · format compétition' : '';
   return `
-    <section class="carte" id="exercice-${echapper(exercice.id)}">
+    <section class="carte carte-exercice" id="exercice-${echapper(exercice.id)}">
       <div class="entete-exercice">
-        <h2>${echapper(exercice.nom)}</h2>
-        <p class="texte-secondaire">${MOUVEMENTS[exercice.mouvement] ?? 'Autre'}${competition} · ${resumePrescription(exercice.prescription)}</p>
+        <div class="titre-exercice">
+          <h2>${echapper(exercice.nom)}</h2>
+          ${surBarre(exercice) ? `<button class="bouton-video" type="button" data-action="ouvrir-disques" ${attributsSerie(ids, 0)} aria-label="Disques à charger, ${echapper(exercice.nom)}">${ICONE_DISQUES}Disques</button>` : ''}
+        </div>
+        <p class="prescription">${resumePrescription(exercice.prescription)}</p>
+        <p class="texte-secondaire">${MOUVEMENTS[exercice.mouvement] ?? 'Autre'}${competition}</p>
         ${exercice.consignes ? `<p class="consignes">${echapper(exercice.consignes)}</p>` : ''}
         ${exercice.noteSheets ? `<p class="note-sheets">Noté dans le Sheets : « ${echapper(exercice.noteSheets)} »</p>` : ''}
       </div>
+      ${htmlReperes(reperes, exercice, attributsSerie(ids, 0))}
       ${sectionEchauffement(ids, exercice, vitesses)}
       ${lignes || '<p class="texte-secondaire">Aucune série prévue.</p>'}
       <div class="rangee">
         <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="ajouter-serie" ${attributsSerie(ids, exercice.series.length)}>+ Série</button>
-        <button class="bouton bouton-alerte bouton-petit" type="button" data-action="retirer-serie" ${attributsSerie(ids, exercice.series.length - 1)}${exercice.series.length === 0 ? ' disabled' : ''}>Retirer la dernière</button>
+        ${boutonRepos(ids, exercice)}
+        <button class="bouton bouton-alerte bouton-petit" type="button" data-action="retirer-serie" ${attributsSerie(ids, exercice.series.length - 1)}${exercice.series.length === 0 ? ' disabled' : ''} aria-label="Retirer la dernière série">− Série</button>
       </div>
     </section>
   `;
 }
+
+/** Exercice fait avec une barre : là où « Disques » sert. */
+function surBarre(exercice) {
+  return exercice.mouvement !== 'autre' || /\bbarre\b|\bbarbell\b/i.test(exercice.nom);
+}
+
+// Records d'avant la séance affichée : une série cochée leur est comparée sans relire tous les blocs.
+let recordsPrecedents = null;
 
 async function ecranSaisie([idBloc, idSemaine, idJour]) {
   let bloc = await lireBloc(idBloc);
@@ -419,27 +449,45 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
 
   const ids = { bloc: bloc.id, semaine: semaine.id, jour: jour.id };
   const { faites, total } = avancement(jour);
-  // Toutes les vitesses de tous les blocs : pour comparer chaque série à charge égale
-  const vitesses = indexDesVitesses(await lireBlocs());
-  const prevu = jour.datePrevue ? ` · prévu le ${formaterDate(jour.datePrevue)}` : '';
+  // Tous les blocs : vitesses à charge égale, dernière fois de chaque exercice, records à battre
+  const blocs = await lireBlocs();
+  const vitesses = indexDesVitesses(blocs);
+  const dejaFaits = indexDesExercices(blocs);
+  recordsPrecedents = recordsAvant(blocs, jour);
+  const records = recordsDeLaSeance(jour, recordsPrecedents);
+  await chargerReglagesSeance();
+  const prevu = jour.datePrevue ? ` · ${formaterDateCourte(jour.datePrevue)}` : '';
   const exercices = jour.exercices.length > 0
-    ? jour.exercices.map((exercice) => carteExerciceSeance(ids, exercice, vitesses)).join('')
+    ? jour.exercices.map((exercice) => carteExerciceSeance(ids, exercice, { vitesses, records, reperes: reperesExercice(dejaFaits, jour, exercice) })).join('')
     : carteVide('Aucun exercice', 'Ajoutez des exercices à ce jour dans la page Programme.');
 
   return {
     titre: jour.nom,
+    ecranAllume: enCours(jour),   // l'iPhone ne se verrouille pas pendant la séance (voir repos.js)
     html: `
-      <section class="carte">
-        <p class="texte-secondaire">${echapper(bloc.nom)} · Semaine ${formaterNombre(semaine.numero)}${prevu}</p>
-        <p class="progression" id="progression-seance">${faites}/${total} séries faites</p>
-        <a class="lien" href="#/jour/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">Modifier la prescription</a>
+      <div class="seance">
+      <section class="carte seance-resume">
+        <p class="texte-secondaire">${echapper(bloc.nom)} · ${sansCoupure(`Semaine ${formaterNombre(semaine.numero)}`)}${prevu}</p>
+        <p class="progression" id="progression-seance" style="--part:${partFaite(faites, total)}">${faites}/${total} séries faites</p>
+        <p class="texte-secondaire" id="tonnage-seance">${texteTonnage(jour)}</p>
+        <div class="rangee">
+          <a class="bouton bouton-secondaire bouton-petit" href="#/jour/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">Modifier la prescription</a>
+          ${bloc.source ? `<button class="bouton bouton-secondaire bouton-petit" type="button" data-action="envoyer-seance-sheets" data-bloc="${echapper(bloc.id)}" data-jour="${echapper(jour.id)}">${jour.envoiSheets ? 'Renvoyer au Sheets' : 'Envoyer au Sheets'}</button>` : ''}
+        </div>
         ${bloc.source ? `
           <p class="texte-secondaire">${jour.envoiSheets ? `Envoyée au Sheets du coach le ${formaterDateHeure(jour.envoiSheets)}` : (jour.repriseSheets ? `Reprise du Sheets du coach le ${formaterDateHeure(jour.repriseSheets)} (déjà notée là-bas)` : 'Pas encore envoyée au Sheets du coach')}</p>
-          <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="envoyer-seance-sheets" data-bloc="${echapper(bloc.id)}" data-jour="${echapper(jour.id)}">${jour.envoiSheets ? 'Renvoyer au Sheets' : 'Envoyer au Sheets'}</button>
         ` : ''}
       </section>
-      ${exercices}
-      <section class="carte" id="e1rm-seance">${contenuE1rm(semaine, jour)}</section>
+      <div class="seance-exercices">
+        ${exercices}
+        <section class="carte">
+          <label class="etiquette-forte" for="notes-seance">Notes de séance</label>
+          <textarea id="notes-seance" class="champ" rows="3" placeholder="Sommeil, douleurs, sensations…" data-changement="noter-seance" data-bloc="${echapper(bloc.id)}" data-semaine="${echapper(semaine.id)}" data-jour="${echapper(jour.id)}">${echapper(jour.notes ?? '')}</textarea>
+          <p class="texte-secondaire">Gardées dans l’app et dans vos sauvegardes. Elles ne sont pas envoyées au coach.</p>
+        </section>
+      </div>
+      <section class="carte seance-e1rm" id="e1rm-seance">${contenuE1rm(semaine, jour)}</section>
+      </div>
     `,
     actions: `
       <a class="bouton bouton-secondaire bouton-retour" href="#/seance">‹ Séances</a>
@@ -487,6 +535,43 @@ function actualiserLigne(idExercice, index, serie, prescription, source = null, 
   if (!bascule.classList.contains('bascule-compacte')) bascule.textContent = serie.faite ? '✓ Faite' : 'À faire';
 }
 
+/** Séance pas encore faite, ou d'aujourd'hui (pas une ancienne séance que l'on relit). */
+function enCours(jour) {
+  return !jour.dateRealisee || jour.dateRealisee === aujourdhui();
+}
+
+function texteTonnage(jour) {
+  const kg = tonnage(jour.exercices);
+  return kg > 0 ? `Tonnage : ${formaterTonnage(kg)}` : '';
+}
+
+/** Affiche ou retire « Record » sous chaque série. Renvoie les records de la séance. */
+function actualiserRecords(jour) {
+  const battus = recordsPrecedents ? recordsDeLaSeance(jour, recordsPrecedents) : new Map();
+  for (const exercice of jour.exercices) {
+    exercice.series.forEach((_, index) => {
+      const ligne = document.getElementById(idLigne(exercice.id, index))?.querySelector('.serie-record');
+      if (!ligne) return;
+      const texte = battus.get(`${exercice.id}:${index}`) ?? '';
+      ligne.hidden = texte === '';
+      ligne.querySelector('span').textContent = texte;
+    });
+  }
+  return battus;
+}
+
+/** Tout ce qui dépend des séries, après une saisie. Renvoie les records de la séance. */
+function actualiserSeance(semaine, jour) {
+  actualiserProgression(jour);
+  actualiserE1rm(semaine, jour);
+  document.getElementById('tonnage-seance')?.replaceChildren(texteTonnage(jour));
+  for (const exercice of jour.exercices) {
+    const boutons = document.getElementById(`charges-${exercice.id}`);
+    if (boutons) boutons.hidden = !attendUneCharge(exercice);
+  }
+  return actualiserRecords(jour);
+}
+
 /** Contenu de la carte « e1RM de la séance ». */
 function contenuE1rm(semaine, jour) {
   const resultat = calculerE1rm(seriesDuJour(semaine, jour), { nonFaitesEnAttente: true });
@@ -507,6 +592,7 @@ function actualiserProgression(jour) {
   if (!zone) return;
   const { faites, total } = avancement(jour);
   zone.textContent = `${faites}/${total} séries faites`;
+  zone.style.setProperty('--part', partFaite(faites, total));   // la jauge dessous (v22)
 }
 
 /* ==========================================================================
@@ -551,8 +637,7 @@ async function enregistrerValeur(element, champ, valeur) {
     const resume = document.getElementById(`resume-echauffement-${idExercice}`);
     if (resume) resume.textContent = resumeEchauffement(exercice.echauffement);
   }
-  actualiserProgression(jour);
-  actualiserE1rm(semaine, jour);
+  actualiserSeance(semaine, jour);
 }
 
 /** Quand on quitte un champ modifié (charge, répétitions, RPE, vitesse). */
@@ -575,8 +660,19 @@ async function pasSerie(bouton) {
   await enregistrerValeur(saisie, champ, valeur);
 }
 
+/** La prochaine série à faire : la suivante de l'exercice, sinon la première qui reste. Vide si tout est fait. */
+function texteSuite(jour, exercice) {
+  const reste = (e) => e.series.findIndex((serie) => !serie.faite);
+  const place = jour.exercices.indexOf(exercice);
+  const ordre = [exercice, ...jour.exercices.slice(place + 1), ...jour.exercices.slice(0, place)];
+  const suivant = ordre.find((e) => reste(e) !== -1);
+  if (!suivant) return '';
+  return `${suivant === exercice ? '' : `${suivant.nom}, `}série ${reste(suivant) + 1}`;
+}
+
 /** Case « Faite » : coche ou décoche la série. */
 async function basculerFaite(bouton) {
+  preparerSon();   // tout de suite : l'iPhone n'autorise le son du repos que pendant l'appui
   const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
   const liste = bouton.dataset.liste ?? 'series';
   const index = Number(bouton.dataset.serie);
@@ -593,10 +689,82 @@ async function basculerFaite(bouton) {
 
   const serie = lignesDe(exercice, liste)[index];
   actualiserLigne(idExercice, index, serie, exercice.prescription, null, liste);
-  actualiserProgression(jour);
-  actualiserE1rm(semaine, jour);
+  const record = actualiserSeance(semaine, jour).get(`${idExercice}:${index}`);
   if (serie.faite && serie.charge === null) afficherMessage('Faite — pensez à noter la charge');
+  else if (serie.faite && liste === 'series' && record) afficherMessage(record);
+
+  // Repos : après une série de travail de la séance du jour, sauf la toute dernière
+  if (liste !== 'series') return;
+  const cle = `${idExercice}:${index}`;
+  const suite = texteSuite(jour, exercice);
+  if (!serie.faite) annulerReposDe(cle);
+  else if (suite === '') arreterRepos();
+  else if (enCours(jour)) {
+    lancerReposApres({ exercice, serie: cle, suite: `Ensuite : ${suite}`, adresse: adresseSeance(idBloc, idSemaine, idJour) });
+  }
 }
+
+/**
+ * Boutons des repères (« 150 kg, dernière fois », « ≈ 152,5 kg pour 5 à RPE 8 ») : remplit
+ * les séries à faire qui n'ont pas encore de charge, et seulement celles-là.
+ */
+async function mettreCharges(bouton) {
+  const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
+  const charges = bouton.dataset.charges.split(';').map(Number);
+  const appliquer = async (modification) => {
+    const { semaine, jour, exercice } = await modifierBloc(idBloc, (bloc) => {
+      const trouve = trouver(bloc, idSemaine, idJour, idExercice);
+      trouve.exercice.series.forEach(modification);
+      return trouve;
+    });
+    exercice.series.forEach((serie, i) => actualiserLigne(idExercice, i, serie, exercice.prescription));
+    actualiserSeance(semaine, jour);
+  };
+
+  const remplies = new Map();   // n° de série → charge mise, pour pouvoir annuler
+  await appliquer((serie, i) => {
+    if (serie.faite || aUneValeur(serie.charge)) return;
+    serie.charge = charges[i] ?? charges.at(-1);
+    remplies.set(i, serie.charge);
+  });
+  afficherMessage(`Charge mise dans ${pluriel(remplies.size, 'série')}`, {
+    annuler: () => appliquer((serie, i) => {
+      if (!serie.faite && remplies.has(i) && serie.charge === remplies.get(i)) serie.charge = null;
+    }),
+  });
+}
+
+/** Bouton « Disques » : les charges de l'exercice, sur celle de la prochaine série à faire. */
+async function montrerDisques(bouton) {
+  const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
+  const { exercice } = trouver(await lireBloc(idBloc), idSemaine, idJour, idExercice);
+  const lignes = [
+    ...(exercice.echauffement ?? []).map((serie, i, liste) => ({ serie, libelle: i === liste.length - 1 ? 'last warm-up' : `palier ${i + 1}` })),
+    ...exercice.series.map((serie, i) => ({ serie, libelle: `série ${i + 1}` })),
+  ].filter(({ serie }) => aUneValeur(serie.charge));
+  // Une seule fois chaque charge, avec le nom de la première ligne qui l'utilise
+  const charges = lignes
+    .filter(({ serie }, i) => lignes.findIndex((autre) => autre.serie.charge === serie.charge) === i)
+    .map(({ serie, libelle }) => ({ charge: serie.charge, libelle }));
+  const prochaine = lignes.find(({ serie }) => !serie.faite) ?? lignes.at(-1);
+  await ouvrirDisques({ titre: exercice.nom, charges, choisie: prochaine?.serie.charge ?? exercice.prescription.chargeMax ?? null });
+}
+
+/** Notes de séance : enregistrées pendant la frappe, sans redessiner l'écran. */
+async function noterSeance(zone) {
+  clearTimeout(minuteurNotes);
+  const { bloc: idBloc, semaine: idSemaine, jour: idJour } = zone.dataset;
+  await modifierBloc(idBloc, (bloc) => {
+    trouver(bloc, idSemaine, idJour).jour.notes = zone.value.trim();
+  });
+}
+
+let minuteurNotes;
+document.addEventListener('input', ({ target }) => {
+  if (target.dataset?.changement !== 'noter-seance') return;
+  clearTimeout(minuteurNotes);
+  minuteurNotes = setTimeout(() => noterSeance(target).catch((erreur) => console.error('Notes :', erreur)), 600);
+});
 
 async function ajouterSerie(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
@@ -613,6 +781,11 @@ async function ajouterSerie(bouton) {
   signalerChangement(idLigne(idExercice, index, liste));
 }
 
+/** Ligne sans rien de noté (les répétitions sont déjà remplies d'après la prescription). */
+function estVide(serie) {
+  return !serie.faite && !serie.vbt && [serie.charge, serie.rpe, serie.vitesse].every((valeur) => !aUneValeur(valeur));
+}
+
 async function retirerSerie(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
   const liste = bouton.dataset.liste ?? 'series';
@@ -621,15 +794,36 @@ async function retirerSerie(bouton) {
   const lignes = lignesDe(exercice, liste);
   const derniere = lignes.at(-1);
   if (!derniere) return;
-  const remplie = derniere.faite || derniere.rpe !== null || derniere.vitesse !== null
-    || (liste === 'series' && derniere.charge !== null);
-  const nom = liste === 'series' ? `la série ${lignes.length}` : `le palier ${lignes.length}`;
-  if (remplie && !window.confirm(`Retirer ${nom} de « ${exercice.nom} » et ses valeurs ?`)) return;
+  const index = lignes.length - 1;
+  const travail = liste === 'series';
+  const nom = travail ? `Série ${index + 1}` : `Palier ${index + 1}`;
+  // Une série prévue par la prescription revient toujours, vide, à l'affichage de la séance
+  // (voir ecranSaisie) : la retirer, c'est seulement effacer ses valeurs.
+  const prevue = travail && index < (exercice.prescription.nbSeries ?? 0);
+  if (prevue && estVide(derniere)) {
+    afficherMessage(`${nom} prévue au programme : laissez-la « À faire »`);
+    return;
+  }
+  // Série filmée : sa trajectoire est effacée avec elle, on ne pourrait pas la rendre. On demande donc avant.
+  if (derniere.vbt && !window.confirm(`${nom} de « ${exercice.nom} » : effacer ses valeurs et sa mesure vidéo ?`)) return;
 
   await modifierBloc(idBloc, (b) => {
     lignesDe(trouver(b, idSemaine, idJour, idExercice).exercice, liste).pop();
   });
+  if (travail) annulerReposDe(`${idExercice}:${index}`);
   signalerChangement(`exercice-${idExercice}`);
+  if (derniere.vbt) return;
+  // v22 : retirée tout de suite, avec un bouton « Annuler » plutôt qu'une question à chaque fois
+  afficherMessage(`${nom} ${prevue ? 'remise à zéro' : travail ? 'retirée' : 'retiré'}`, {
+    annuler: async () => {
+      await modifierBloc(idBloc, (b) => {
+        const actuelles = lignesDe(trouver(b, idSemaine, idJour, idExercice).exercice, liste);
+        // À sa place, en remplaçant la ligne vide qui l'a peut-être remplacée entre-temps
+        actuelles.splice(index, actuelles[index] && estVide(actuelles[index]) ? 1 : 0, derniere);
+      });
+      signalerChangement(`exercice-${idExercice}`);
+    },
+  });
 }
 
 /**
@@ -671,7 +865,12 @@ async function terminerSeance(bouton) {
     const { jour } = trouver(b, idSemaine, idJour);
     if (!jour.dateRealisee) jour.dateRealisee = aujourdhui();
   });
-  afficherMessage(`Séance terminée : ${faites}/${total} séries faites`);
+  arreterRepos();
+  const { jour } = trouver(bloc, idSemaine, idJour);
+  const records = recordsPrecedents ? recordsDeLaSeance(jour, recordsPrecedents).size : 0;
+  const kg = tonnage(jour.exercices);
+  afficherMessage(['Séance terminée', `${faites}/${total} séries`, kg > 0 ? formaterTonnage(kg) : '', records > 0 ? pluriel(records, 'record') : '']
+    .filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(' · '));
   await proposerEnvoiApresSeance(idBloc, idJour);   // si le lien avec le Google Sheets est réglé
   allerA('#/seance');   // v19 : retour à la liste (en arrière si l'on en vient)
 }
@@ -695,10 +894,13 @@ export const boutonsSeance = {
   'ajouter-serie': ajouterSerie,
   'retirer-serie': retirerSerie,
   'proposer-ramp-up': proposerRampUpSeance,
+  'mettre-charges': mettreCharges,
+  'ouvrir-disques': montrerDisques,
   'terminer-seance': terminerSeance,
 };
 
 export const changementsSeance = {
   'saisir-serie': saisirSerie,
+  'noter-seance': noterSeance,
   'choisir-bloc-seance': choisirBloc,
 };

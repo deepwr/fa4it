@@ -17,6 +17,7 @@ export function echapper(texte) {
 }
 
 let minuteurMessage = null;
+let annulationEnCours = null;   // ce que fait le bouton « Annuler » du message affiché
 
 /**
  * Demande une date dans une petite fenêtre (v21). Renvoie « AAAA-MM-JJ »,
@@ -55,13 +56,62 @@ export function demanderDate({ titre, texte = '', valeur = '', valider = 'Contin
 /**
  * Affiche un court message en haut de l'écran (ex. « Enregistré »),
  * qui disparaît tout seul au bout de 2,5 secondes.
+ * Option « annuler » (v22) : une fonction qui défait l'action ; le message a alors un
+ * bouton « Annuler » et reste 7 secondes.
  */
-export function afficherMessage(texte) {
+export function afficherMessage(texte, { annuler = null } = {}) {
   const zone = document.getElementById('message');
-  zone.textContent = texte;
+  document.getElementById('message-texte').textContent = texte;
+  document.getElementById('message-annuler').hidden = !annuler;
+  annulationEnCours = annuler;
+  zone.classList.toggle('avec-annuler', Boolean(annuler));
   zone.classList.add('visible');
   clearTimeout(minuteurMessage);
-  minuteurMessage = setTimeout(() => zone.classList.remove('visible'), 2500);
+  minuteurMessage = setTimeout(cacherMessage, annuler ? 7000 : 2500);
+}
+
+function cacherMessage() {
+  clearTimeout(minuteurMessage);
+  annulationEnCours = null;
+  document.getElementById('message').classList.remove('visible', 'avec-annuler');
+}
+
+/** Bouton « Annuler » du message. */
+export async function annulerDerniereAction() {
+  const annuler = annulationEnCours;
+  cacherMessage();
+  await annuler?.();
+}
+
+/**
+ * Écrit le titre de l'écran : le grand titre, et le petit entre ⌂ et ☰ qui
+ * apparaît quand on fait défiler (v22).
+ */
+export function ecrireTitre(texte) {
+  document.getElementById('titre').textContent = texte;
+  document.getElementById('titre-compact').textContent = texte;
+}
+
+/**
+ * Barre du haut selon le défilement (v22) : un voile dès que le contenu passe dessous,
+ * puis le petit titre quand le grand est sorti de l'écran (voir styles.css).
+ * À appeler aussi après chaque « scrollTo », pour que les transitions partent du bon état.
+ */
+export function suivreDefilement() {
+  document.body.classList.toggle('contenu-defile', window.scrollY > 6);
+  document.body.classList.toggle('titre-sorti', window.scrollY > 44);
+}
+
+window.addEventListener('scroll', suivreDefilement, { passive: true });
+
+/** Jauge d'avancement (v22). Le texte à côté dit déjà les nombres : elle est muette pour VoiceOver. */
+export function jauge(faites, total) {
+  return `<span class="jauge" style="--part:${partFaite(faites, total)}" aria-hidden="true"></span>`;
+}
+
+/** Part faite, entre 0 et 1 (0 s'il n'y a rien à faire). */
+export function partFaite(faites, total) {
+  return total > 0 ? Math.min(1, faites / total).toFixed(3) : 0;
 }
 
 /**
@@ -97,6 +147,18 @@ export function pluriel(nombre, mot, motAuPluriel = `${mot}s`) {
   return `${nombre} ${Math.abs(nombre) >= 2 ? motAuPluriel : mot}`;
 }
 
+/**
+ * Espaces insécables là où une coupure de ligne se verrait (v22) :
+ * avant « ; : ! ? » », entre un nombre et « kg », entre « Semaine » et son numéro.
+ * Pour l'affichage seulement : jamais pour un texte enregistré ou envoyé au coach.
+ */
+export function sansCoupure(texte) {
+  return String(texte ?? '')
+    .replace(/ (?=[;:!?»])/g, '\u00a0')
+    .replace(/(\d) (?=kg\b)/g, '$1\u00a0')
+    .replace(/(Semaine|début) (?=\d)/g, '$1\u00a0');
+}
+
 /** Met une majuscule à la première lettre : « accumulation » → « Accumulation ». */
 export function majusculeInitiale(texte) {
   const propre = String(texte ?? '');
@@ -127,6 +189,16 @@ export function formaterDate(dateIso) {
   if (!dateIso) return '—';
   const [annee, mois, jour] = dateIso.slice(0, 10).split('-');
   return `${jour}/${mois}/${annee}`;
+}
+
+/** « 2026-11-16 » → « lun. 16 nov. » ; l'année est ajoutée si ce n'est pas l'année en cours (v22). */
+export function formaterDateCourte(dateIso, { avecJour = true } = {}) {
+  if (!dateIso) return '—';
+  const [annee, mois, jour] = dateIso.slice(0, 10).split('-').map(Number);
+  const options = { day: 'numeric', month: 'short' };
+  if (avecJour) options.weekday = 'short';
+  if (annee !== new Date().getFullYear()) options.year = 'numeric';
+  return new Date(annee, mois - 1, jour).toLocaleDateString('fr-FR', options).replaceAll(' ', '\u00a0');   // ne se coupe pas en fin de ligne
 }
 
 /** Instant enregistré par l'app → « 21/11/2026 à 00:45 » (heure de l'appareil). */

@@ -14,7 +14,7 @@
   width: min(100%, calc(45svh * var(--ratio, 0.5625)));
   margin-inline: auto;
   border-radius: var(--arrondi-champ);
-  background: var(--texte);
+  background: var(--fond-video);
 }
 
 .labo-cadre video {
@@ -35,7 +35,7 @@
 .labo-curseur {
   width: 100%;
   min-height: var(--zone-tactile);
-  accent-color: var(--bleu);
+  accent-color: var(--accent);
 }
 
 /* Tableau des reps */
@@ -70,7 +70,7 @@
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--arrondi-champ);
-  background: var(--texte);
+  background: var(--fond-video);
   touch-action: none;
   cursor: grab;
 }

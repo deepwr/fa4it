@@ -481,7 +481,7 @@ function dessinerLoupe() {
   const L = Math.round(toile.clientWidth * (window.devicePixelRatio || 1));
   if (toile.width !== L) { toile.width = L; toile.height = L; }
   const ctx = toile.getContext('2d');
-  ctx.fillStyle = couleur('--texte');
+  ctx.fillStyle = couleur('--fond-video');
   ctx.fillRect(0, 0, L, L);
 
   // Image : la zone demandée, limitée aux bords de la vidéo
@@ -527,7 +527,7 @@ function dessinerLoupe() {
     ctx.fillStyle = couleur('--bleu');
     ctx.fill();
     ctx.lineWidth = ep;
-    ctx.strokeStyle = couleur('--carte');
+    ctx.strokeStyle = couleur('--sur-video');
     ctx.stroke();
   }
   // Centre

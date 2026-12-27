@@ -1,6 +1,8 @@
 // FA 4 IT — js/historique.js
 // v18 : la page « Historique » = la liste des séances faites, de la plus récente
 // à la plus ancienne, groupées par mois ; chacune ouvre sa séance.
+// v22 : recherche par exercice, séance, bloc ou note ; les charges de l'exercice cherché
+// s'affichent sous chaque séance.
 // Ce fichier fournit aussi à la page Suivi (suivi.js) :
 //   - sectionsDuBloc : e1RM par mouvement sur tout le bloc et pour chaque semaine,
 //     séries exclues, last warm-ups (repère de forme du jour), vitesses enregistrées ;
@@ -9,7 +11,9 @@
 import { lireBlocs, lireReglage, ecrireReglage } from './db.js';
 import { TABLE_RPE } from './rpe-table.js';
 import { calculerE1rm, seriesDuBloc, seriesDeLaSemaine, htmlResultats, verifierTable } from './e1rm.js';
-import { echapper, carteVide, formaterNombre, pluriel } from './ui.js';
+import { echapper, carteVide, formaterNombre, pluriel, sansCoupure } from './ui.js';
+import { sectionVolume } from './records.js';
+import { resumeSeries } from './reperes.js';
 
 function signalerChangement() {
   window.dispatchEvent(new CustomEvent('donnees-modifiees', { detail: { cible: null } }));
@@ -176,6 +180,7 @@ export async function sectionsDuBloc(blocs) {
       <p class="texte-secondaire">e1RM moyen sur tout le bloc : Squat, Bench et Deadlift en format compétition (variantes, accessoires et échauffements non comptés).</p>
       ${htmlResultats(resultatBloc, { exclusions: 'resume' })}
     </section>
+    ${sectionVolume(bloc)}
     <details class="details-section">
       <summary>Semaine par semaine</summary>
       <div class="details-section-contenu">
@@ -200,6 +205,11 @@ function moisEnTitre(date) {
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
+/** Texte comparable pour la recherche : sans majuscules, sans accents, tirets réguliers. */
+function simplifier(texte) {
+  return String(texte ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[‐-―−]/g, '-');
+}
+
 /** Toutes les séances faites, de la plus récente à la plus ancienne. */
 function seancesFaites(blocs) {
   const seances = [];
@@ -222,7 +232,27 @@ function seancesFaites(blocs) {
   return seances.sort((a, b) => b.jour.dateRealisee.localeCompare(a.jour.dateRealisee));
 }
 
-function ligneSeance({ bloc, semaine, jour, faites, filmees }, avecBloc) {
+/**
+ * Cherche dans une séance (v22). Tous les mots doivent s'y trouver : nom de la séance, du bloc,
+ * des exercices ou dans les notes. Renvoie null si elle ne correspond pas, sinon les exercices
+ * dont le nom contient tous les mots (« pause » → chaque squat pause, avec ses charges).
+ */
+function chercher({ bloc, jour }, mots) {
+  const texte = simplifier([jour.nom, bloc.nom, jour.notes, ...jour.exercices.map((e) => e.nom)].join(' '));
+  if (!mots.every((mot) => texte.includes(mot))) return null;
+  return jour.exercices.filter((exercice) => {
+    const nom = simplifier(exercice.nom);
+    return mots.length > 0 && mots.every((mot) => nom.includes(mot));
+  });
+}
+
+/** « Squat pause : 3 × 5 à 130 kg » (séries faites avec une charge). */
+function resumeExercice(exercice) {
+  const series = exercice.series.filter((serie) => serie.faite && serie.charge !== null && serie.charge !== undefined);
+  return series.length > 0 ? `${exercice.nom} : ${resumeSeries(series)}` : exercice.nom;
+}
+
+function ligneSeance({ bloc, semaine, jour, faites, filmees, trouves }, avecBloc) {
   const date = dateLocale(jour.dateRealisee);
   const details = [pluriel(faites, 'série faite', 'séries faites')];
   if (filmees > 0) details.push(pluriel(filmees, 'filmée', 'filmées'));
@@ -236,12 +266,60 @@ function ligneSeance({ bloc, semaine, jour, faites, filmees }, avecBloc) {
       <span class="ligne-seance-texte">
         <strong>S${formaterNombre(semaine.numero) || '?'} · ${echapper(jour.nom)}</strong>
         <span class="texte-secondaire">${echapper(details.join(' · '))}</span>
+        ${trouves.map((exercice) => `<span class="ligne-seance-trouve">${echapper(sansCoupure(resumeExercice(exercice)))}</span>`).join('')}
+        ${jour.notes ? `<span class="ligne-seance-notes">« ${echapper(jour.notes)} »</span>` : ''}
         <span class="visuellement-cache">${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
       </span>
       <span class="chevron" aria-hidden="true">›</span>
     </a>
   `;
 }
+
+// Les séances de l'écran affiché et la recherche en cours (gardée si l'on ouvre une séance puis revient)
+let seancesAffichees = [];
+let recherche = '';
+
+/** Les séances qui correspondent à la recherche, groupées par mois, et la phrase qui les compte. */
+function resultats() {
+  const mots = simplifier(recherche).split(/\s+/).filter(Boolean);
+  const avecBloc = new Set(seancesAffichees.map((s) => s.bloc.id)).size > 1;
+  const visibles = seancesAffichees
+    .map((seance) => ({ ...seance, trouves: chercher(seance, mots) }))
+    .filter((seance) => seance.trouves !== null);
+  if (visibles.length === 0) {
+    return {
+      compte: 'Aucune séance trouvée',
+      liste: carteVide(`Rien pour « ${recherche.trim()} »`, 'Essayez le nom d’un exercice, d’une séance ou d’un bloc.'),
+    };
+  }
+
+  const mois = [];
+  for (const seance of visibles) {
+    const titre = moisEnTitre(dateLocale(seance.jour.dateRealisee));
+    if (mois.at(-1)?.titre !== titre) mois.push({ titre, seances: [] });
+    mois.at(-1).seances.push(seance);
+  }
+  return {
+    compte: mots.length > 0
+      ? `${pluriel(visibles.length, 'séance trouvée', 'séances trouvées')} sur ${seancesAffichees.length}`
+      : `${pluriel(visibles.length, 'séance faite', 'séances faites')}. Touchez une séance pour la revoir.`,
+    liste: mois.map((m) => `
+      <section class="carte carte-mois">
+        <h2>${m.titre}</h2>
+        <div class="liste-seances">${m.seances.map((s) => ligneSeance(s, avecBloc)).join('')}</div>
+      </section>
+    `).join(''),
+  };
+}
+
+// Pendant la frappe : seule la liste est redessinée, le clavier reste ouvert
+document.addEventListener('input', ({ target }) => {
+  if (target.id !== 'recherche-historique') return;
+  recherche = target.value;
+  const { compte, liste } = resultats();
+  document.getElementById('compte-historique').textContent = compte;
+  document.getElementById('liste-historique').innerHTML = liste;
+});
 
 async function ecranHistorique() {
   const blocs = await lireBlocs();
@@ -252,26 +330,21 @@ async function ecranHistorique() {
       html: carteVide('Aucune séance faite', 'Les séances apparaissent ici dès qu’elles sont faites.'),
     };
   }
-  const avecBloc = new Set(seances.map((s) => s.bloc.id)).size > 1;
-
-  // Groupées par mois
-  const mois = [];
-  for (const seance of seances) {
-    const titre = moisEnTitre(dateLocale(seance.jour.dateRealisee));
-    if (mois.at(-1)?.titre !== titre) mois.push({ titre, seances: [] });
-    mois.at(-1).seances.push(seance);
-  }
+  seancesAffichees = seances;
+  const { compte, liste } = resultats();
+  const noms = [...new Set(seances.flatMap(({ jour }) => jour.exercices.map((exercice) => exercice.nom)))].sort((a, b) => a.localeCompare(b, 'fr'));
 
   return {
     titre: 'Historique',
     html: `
-      <p class="texte-secondaire">${pluriel(seances.length, 'séance faite', 'séances faites')}. Touchez une séance pour la revoir.</p>
-      ${mois.map((m) => `
-        <section class="carte carte-mois">
-          <h2>${m.titre}</h2>
-          <div class="liste-seances">${m.seances.map((s) => ligneSeance(s, avecBloc)).join('')}</div>
-        </section>
-      `).join('')}
+      <div class="recherche">
+        <label class="visuellement-cache" for="recherche-historique">Chercher une séance</label>
+        <svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="recherche-historique" class="champ" type="search" placeholder="Exercice, séance, bloc, note…" value="${echapper(recherche)}" list="exercices-historique" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <datalist id="exercices-historique">${noms.map((nom) => `<option value="${echapper(nom)}"></option>`).join('')}</datalist>
+      </div>
+      <p id="compte-historique" class="texte-secondaire" role="status">${compte}</p>
+      <div id="liste-historique" class="liste-mois">${liste}</div>
     `,
   };
 }

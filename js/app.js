@@ -6,7 +6,7 @@
 // v19 : transitions entre écrans, bouton ‹ et geste de retour (voir navigation.js).
 
 // « import » récupère des fonctions écrites dans d'autres fichiers (des modules).
-import { carteErreur } from './ui.js';
+import { annulerDerniereAction, carteErreur, ecrireTitre, suivreDefilement } from './ui.js';
 import { demanderStockagePersistant } from './db.js';
 import { ecransProgrammation, boutonsProgrammation, changementsProgrammation } from './programmation.js';
 import { ecransSeance, boutonsSeance, changementsSeance } from './seance.js';
@@ -16,6 +16,7 @@ import { ecransVitesse, boutonsVitesse, changementsVitesse } from './vitesse.js'
 import { ecranSauvegarde, boutonsSauvegarde, changementsSauvegarde } from './sauvegarde.js';
 import { ecransAccueil } from './accueil.js';
 import { ecransSheets } from './sheets.js';
+import { boutonsRepos, changementsRepos, demarrerRepos, garderEcranAllume } from './repos.js';
 import { ecransBienvenue, boutonsBienvenue, adresseDeDepart } from './bienvenue.js';
 import {
   demarrerPile, noterChangementAdresse, noterTitre, restaurerPositionCourante, jouerTransition,
@@ -28,7 +29,8 @@ import {
    qui renvoie { titre, html, actions } :
    - titre   : le grand titre en haut ;
    - html    : le contenu de l'écran ;
-   - actions : les gros boutons du bas, au niveau du pouce (facultatif).
+   - actions : les gros boutons du bas, au niveau du pouce (facultatif) ;
+   - ecranAllume : vrai si l'iPhone ne doit pas se verrouiller sur cet écran (v22, facultatif).
    -------------------------------------------------------------------------- */
 
 const ecrans = {
@@ -157,17 +159,19 @@ async function preparerVue(adresse) {
 function allumerAdresse(adresse) {
   const { nom } = lireAdresse(adresse);
   allumerPage((ecrans[nom] || ecrans.accueil).onglet);
+  document.body.dataset.ecran = ecrans[nom] ? nom : 'accueil';   // mise en page sur grand écran (v22, voir styles.css)
 }
 
 /** Met un contenu préparé à l'écran. */
 function appliquerVue(vue, adresse) {
   allumerAdresse(adresse);
   document.title = `${vue.titre} · FA 4 IT`;
-  document.getElementById('titre').textContent = vue.titre;
+  ecrireTitre(vue.titre);
   document.getElementById('ecran').innerHTML = vue.html;
   const htmlActions = vue.actions ?? '';
   document.getElementById('actions').innerHTML = htmlActions;
   document.body.classList.toggle('avec-actions', htmlActions !== '');
+  garderEcranAllume(vue.ecranAllume === true);
 }
 
 /** Position de l'écran : en haut, comme on l'avait laissé (retour), ou sur un élément précis. */
@@ -179,6 +183,7 @@ function positionner(evenement, changement) {
     restaurerPositionCourante();
   } else if (!['donnees-modifiees', 'adresse-remplacee'].includes(evenement?.type)) {
     window.scrollTo(0, 0);
+    suivreDefilement();
   }
 }
 
@@ -242,8 +247,10 @@ const changementsLabo = aLaDemande('./labo-vbt.js', 'changementsLabo', ['labo-vi
 const actionsBoutons = {
   'menu-ouvrir': ouvrirMenu,
   'menu-fermer': () => fermerMenu({ rendreLeFocus: true }),
+  'message-annuler': annulerDerniereAction,
   ...boutonsProgrammation,   // « ... » ajoute ici toutes les actions de programmation.js
   ...boutonsSeance,
+  ...boutonsRepos,
   ...boutonsSuivi,
   ...boutonsLabo,
   ...boutonsVitesse,
@@ -254,6 +261,7 @@ const actionsBoutons = {
 const actionsChangements = {
   ...changementsProgrammation,
   ...changementsSeance,
+  ...changementsRepos,
   ...changementsHistorique,
   ...changementsLabo,
   ...changementsVitesse,
@@ -326,6 +334,7 @@ async function demarrer() {
     history.replaceState(null, '', depart);
   }
   demarrerPile();   // la pile des écrans (v19)
+  await demarrerRepos().catch((erreur) => console.warn('Minuteur de repos :', erreur));
   await afficherEcran();
 }
 

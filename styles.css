@@ -3,34 +3,58 @@
    Toute l'apparence de l'app.
    Les réglages modifiables (couleurs, arrondis, ombres, tailles) sont
    regroupés juste en dessous, dans « :root ». Pour changer une couleur
-   partout dans l'app, modifiez-la une seule fois ici.
+   partout dans l'app, modifiez-la une seule fois ici : une fois pour le
+   mode clair, une fois pour le mode sombre (bloc « prefers-color-scheme »).
    ========================================================================== */
 
 :root {
-  /* --- Couleurs ---------------------------------------------------------- */
+  /* --- Couleurs (mode clair) --------------------------------------------- */
   --bleu: #89CFF0;              /* bleu bébé : boutons principaux, tuile Séance */
   --bleu-presse: #6BBFE6;       /* bleu au moment où l'on appuie sur un bouton */
-  --bleu-clair: #E3F4FC;        /* fond des boutons secondaires */
+  --bleu-clair: #E1F3FC;        /* fond des boutons secondaires, des séries faites */
+  --accent: #1B6A94;            /* bleu lisible : icônes, liens, textes des boutons secondaires */
+  --sur-bleu: #14202B;          /* texte posé sur le bleu ou le saumon : foncé dans les deux modes */
   --saumon: #FF91A4;            /* accents et contour des alertes */
-  --saumon-clair: #FFE4E9;      /* fond des alertes */
-  --fond: #F2F2F7;              /* fond de l'app */
-  --carte: #FFFFFF;             /* fond des cartes et des champs */
-  --texte: #2C2C2E;             /* texte principal, y compris sur les boutons */
-  --texte-secondaire: #636366;  /* étiquettes, textes d'aide */
-  --bordure: #D1D1D6;           /* contour des champs */
-  --voile-menu: rgba(28, 35, 49, 0.35); /* assombrit l'écran derrière le menu ☰ */
-  --blanc-voile: rgba(255, 255, 255, 0.55); /* pastille de l'icône sur la tuile Séance */
-  --voile: rgba(0, 0, 0, 0.06); /* fines lignes de séparation */
+  --saumon-clair: #FFE8EC;      /* fond des alertes */
+  --alerte-texte: #A3253F;      /* texte des boutons de suppression */
+  --fond: #F1F4F8;              /* fond de l'app */
+  --carte: #FFFFFF;             /* fond des cartes */
+  --champ: #EDF1F6;             /* fond des champs et des petits encadrés */
+  --texte: #17202B;             /* texte principal */
+  --texte-secondaire: #566170;  /* étiquettes, textes d'aide */
+  --bordure: #CDD5DF;           /* contours discrets */
+  --voile: rgba(23, 32, 43, 0.09);        /* fines lignes de séparation, fond des jauges */
+  --voile-menu: rgba(15, 22, 30, 0.38);   /* assombrit l'écran derrière le menu ☰ */
+  --blanc-voile: rgba(255, 255, 255, 0.5); /* pastille de l'icône sur la tuile Séance */
+  --verre: rgba(255, 255, 255, 0.72);     /* boutons flottants, effet verre d'iOS 26 */
+  --verre-bord: rgba(23, 32, 43, 0.07);
+
+  /* --- Courbes : assez soutenues pour se lire sur le fond des cartes ------ */
+  --courbe-reel: #2A8CC4;       /* bleu = réel */
+  --courbe-e1rm: #E4536C;       /* saumon = e1RM */
+
+  /* --- Disques (v22) : couleurs de compétition IPF, les mêmes dans les deux modes --- */
+  --disque-25: #D23B45;
+  --disque-20: #2C6BBF;
+  --disque-15: #EDBB35;
+  --disque-10: #3A9A56;
+  --disque-5: #F7F9FB;
+  --disque-2-5: #2B333D;
+  --disque-petit: #A9B3BF;      /* 1,25 kg et moins ; barre */
+
+  /* --- Vidéo (Labo VBT) : les mêmes dans les deux modes ------------------- */
+  --fond-video: #14202B;
+  --sur-video: #FFFFFF;
 
   /* --- Arrondis ---------------------------------------------------------- */
-  --arrondi-carte: 22px;
+  --arrondi-carte: 24px;
   --arrondi-champ: 14px;
   --arrondi-pilule: 999px;      /* valeur très grande = forme de pilule */
 
   /* --- Ombres ------------------------------------------------------------ */
-  --ombre-legere: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
-  --ombre-bouton: 0 2px 8px rgba(0, 0, 0, 0.10);
-  --ombre-forte: 0 8px 28px rgba(0, 0, 0, 0.14);
+  --ombre-legere: 0 1px 2px rgba(23, 32, 43, 0.04), 0 6px 20px rgba(23, 32, 43, 0.05);
+  --ombre-bouton: 0 1px 3px rgba(23, 32, 43, 0.08), 0 4px 14px rgba(23, 32, 43, 0.08);
+  --ombre-forte: 0 10px 34px rgba(23, 32, 43, 0.18);
 
   /* --- Espacements et tailles -------------------------------------------- */
   --espace-xs: 6px;
@@ -38,22 +62,68 @@
   --espace-m: 16px;
   --espace-l: 20px;
   --espace-xl: 28px;
+  --marge-ecran: 16px;          /* marge à gauche et à droite (plus grande sur iPad et Mac) */
   --zone-tactile: 44px;         /* taille minimale d'une zone à toucher (règle Apple) */
   --hauteur-bouton: 52px;
   --hauteur-champ: 50px;
+  --hauteur-repos: 60px;        /* minuteur de repos, au-dessus des boutons du bas */
+  --largeur-menu: 0px;          /* 264px sur grand écran : le menu devient une colonne fixe */
+  --largeur-page: 1160px;       /* au-delà, le contenu reste centré */
 
   /* --- Police ------------------------------------------------------------ */
   --police: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --police-chiffres: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --taille-texte: 17px;         /* au moins 16 px dans les champs, sinon l'iPhone zoome */
   --taille-petite: 15px;
+  --taille-mini: 13px;
   --taille-sous-titre: 20px;
-  --taille-titre: 32px;
+  --taille-titre: 34px;
 
   /* --- Zones protégées de l'écran (Dynamic Island, barre du bas) --------- */
   --zone-haut: env(safe-area-inset-top, 0px);
   --zone-bas: env(safe-area-inset-bottom, 0px);
   --zone-gauche: env(safe-area-inset-left, 0px);
   --zone-droite: env(safe-area-inset-right, 0px);
+}
+
+/* --------------------------------------------------------------------------
+   Mode sombre (v22) : suit tout seul le réglage de l'iPhone
+   (Réglages › Luminosité et affichage › Clair, Sombre ou Automatique).
+   Seules les couleurs changent ; tout le reste de l'app utilise ces variables.
+   -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bleu-presse: #A6DBF5;
+    --bleu-clair: #1D3B4D;
+    --accent: #89CFF0;
+    --saumon-clair: #452731;
+    --alerte-texte: #FFB3C0;
+    --fond: #0F161E;
+    --carte: #1A232E;
+    --champ: #25303D;
+    --texte: #F2F5F8;
+    --texte-secondaire: #A5B1BF;
+    --bordure: #3B4857;
+    --voile: rgba(226, 236, 247, 0.12);
+    --voile-menu: rgba(0, 0, 0, 0.55);
+    --verre: rgba(37, 48, 61, 0.72);
+    --verre-bord: rgba(255, 255, 255, 0.10);
+    --courbe-reel: #3F9BD0;
+    --courbe-e1rm: #EA6A81;
+    --ombre-legere: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --ombre-bouton: 0 4px 14px rgba(0, 0, 0, 0.30);
+    --ombre-forte: 0 12px 36px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* iPad en portrait, iPhone en paysage : un peu plus d'air sur les côtés */
+@media (min-width: 700px) {
+  :root { --marge-ecran: 28px; }
+}
+
+/* iPad en paysage, Mac : le menu ☰ devient une colonne toujours visible */
+@media (min-width: 1000px) {
+  :root { --marge-ecran: 36px; --largeur-menu: 264px; }
 }
 
 /* ==========================================================================
@@ -73,13 +143,15 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  color-scheme: light;
+  color-scheme: light dark;      /* listes, calendriers et ascenseurs de Safari suivent aussi */
+  background: var(--fond);       /* iOS 26 prend cette couleur pour le haut de l'écran */
 }
 
 body {
   display: flow-root;   /* la marge du haut de la barre ⌂ ☰ reste dans la page (pas de défilement en trop) */
   margin: 0;
   min-height: 100dvh;
+  padding-left: var(--largeur-menu);
   font-family: var(--police);
   font-size: var(--taille-texte);
   line-height: 1.4;
@@ -108,6 +180,13 @@ p {
   margin: 0;
 }
 
+h1,
+h2,
+.carte-titre,
+.tuile-titre {
+  text-wrap: balance;            /* titres sur deux lignes : pas de mot tout seul */
+}
+
 button,
 input,
 select,
@@ -118,7 +197,7 @@ textarea {
 
 /* Contour bien visible quand on se déplace au clavier */
 :focus-visible {
-  outline: 3px solid var(--texte);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -126,12 +205,17 @@ textarea {
    En-tête et zone de contenu
    ========================================================================== */
 
+#page {
+  max-width: var(--largeur-page);
+  margin-inline: auto;
+}
+
 .barre-haut {
   padding:
     var(--espace-s)
-    calc(var(--espace-l) + var(--zone-droite))
+    calc(var(--marge-ecran) + var(--zone-droite))
     var(--espace-s)
-    calc(var(--espace-l) + var(--zone-gauche));
+    calc(var(--marge-ecran) + var(--zone-gauche));
 }
 
 /* Sur l'accueil, pas de grand titre visible (il reste lu par VoiceOver) */
@@ -150,24 +234,62 @@ textarea {
 
 .barre-haut h1 {
   font-size: var(--taille-titre);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
 
 .ecran {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--espace-m);
   padding:
     var(--espace-s)
-    calc(var(--espace-l) + var(--zone-droite))
+    calc(var(--marge-ecran) + var(--zone-droite))
     calc(var(--zone-bas) + var(--espace-xl))
-    calc(var(--espace-l) + var(--zone-gauche));
+    calc(var(--marge-ecran) + var(--zone-gauche));
 }
 
 /* Quand il y a des boutons d'action en bas, on laisse plus de place */
 body.avec-actions .ecran {
-  padding-bottom: calc(var(--zone-bas) + var(--hauteur-bouton) + var(--espace-xl) + var(--espace-m));
+  padding-bottom: calc(var(--zone-bas) + var(--hauteur-bouton) + var(--espace-xl) + var(--espace-l));
+}
+
+/* Minuteur de repos affiché (v22) : la place qu'il prend en plus */
+body.avec-repos { --place-repos: calc(var(--hauteur-repos) + 10px); }
+body.avec-repos .ecran {
+  padding-bottom: calc(var(--zone-bas) + var(--espace-xl) + var(--place-repos));
+}
+body.avec-actions.avec-repos .ecran {
+  padding-bottom: calc(var(--zone-bas) + var(--hauteur-bouton) + var(--espace-xl) + var(--espace-l) + var(--place-repos));
+}
+
+/* --------------------------------------------------------------------------
+   Grands écrans (v22) : iPad, Mac, iPhone en paysage
+   data-ecran est posé sur <body> par app.js (nom de l'écran affiché).
+   Par défaut, une colonne de largeur confortable ; les écrans faits de
+   cartes indépendantes passent sur deux colonnes.
+   -------------------------------------------------------------------------- */
+@media (min-width: 700px) {
+  body:is([data-ecran="serie"], [data-ecran="vbt"], [data-ecran="sheets"],
+    [data-ecran="mise-a-jour"], [data-ecran="installer"], [data-ecran="bienvenue"], [data-ecran="jour"]) {
+    --largeur-page: 760px;
+  }
+
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran > * {
+    grid-column: 1 / -1;
+  }
+
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran > .carte:not(.vide, .carte-large) {
+    grid-column: auto;
+    align-self: start;
+  }
 }
 
 /* ==========================================================================
@@ -178,6 +300,7 @@ body.avec-actions .ecran {
   display: flex;
   flex-direction: column;
   gap: var(--espace-m);
+  min-width: 0;
   padding: var(--espace-l);
   background: var(--carte);
   border-radius: var(--arrondi-carte);
@@ -186,7 +309,9 @@ body.avec-actions .ecran {
 
 .carte h2 {
   font-size: var(--taille-sous-titre);
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .texte-secondaire {
@@ -197,7 +322,30 @@ body.avec-actions .ecran {
 .vide {
   align-items: center;
   text-align: center;
-  padding: var(--espace-xl) var(--espace-l);
+  padding: calc(var(--espace-xl) * 1.5) var(--espace-l);
+}
+
+.vide .texte-secondaire {
+  max-width: 44ch;
+}
+
+/* Jauge d'avancement : --part (de 0 à 1) est posé par le code */
+.jauge {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--arrondi-pilule);
+  background: var(--voile);
+}
+
+.jauge::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--courbe-reel);
+  transform: translateX(calc((var(--part, 0) - 1) * 100%));
+  transition: transform 0.35s ease;
 }
 
 /* ==========================================================================
@@ -215,16 +363,16 @@ body.avec-actions .ecran {
   border: none;
   border-radius: var(--arrondi-pilule);
   background: var(--bleu);
-  color: var(--texte);
+  color: var(--sur-bleu);
   font-size: var(--taille-texte);
-  font-weight: 600;
+  font-weight: 650;
+  text-align: center;
   text-decoration: none;
-  box-shadow: var(--ombre-bouton);
   cursor: pointer;
   touch-action: manipulation;   /* supprime le petit délai du double-tap */
   -webkit-user-select: none;
   user-select: none;
-  transition: transform 0.1s ease, background-color 0.1s ease;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
 .bouton:active {
@@ -234,20 +382,22 @@ body.avec-actions .ecran {
 
 .bouton-secondaire {
   background: var(--bleu-clair);
-  box-shadow: none;
+  color: var(--accent);
 }
 
 .bouton-secondaire:active {
   background: var(--bleu);
+  color: var(--sur-bleu);
 }
 
 .bouton-alerte {
   background: var(--saumon-clair);
-  box-shadow: none;
+  color: var(--alerte-texte);
 }
 
 .bouton-alerte:active {
   background: var(--saumon);
+  color: var(--sur-bleu);
 }
 
 .bouton-large {
@@ -255,16 +405,42 @@ body.avec-actions .ecran {
 }
 
 .bouton:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
   pointer-events: none;
 }
 
-/* Petit bouton (↑, ↓, Supprimer…) : garde une zone tactile de 44 points */
+/* Petit bouton (+ Série, Supprimer…) : garde une zone tactile de 44 points */
 .bouton-petit {
   min-height: var(--zone-tactile);
   padding: 0 var(--espace-m);
   font-size: var(--taille-petite);
+}
+
+/* Retirer, supprimer (petits boutons) : discrets, sans fond */
+.bouton-alerte.bouton-petit {
+  background: none;
+}
+
+.bouton-alerte.bouton-petit:active {
+  background: var(--saumon-clair);
+  color: var(--alerte-texte);
+}
+
+/* Avec une souris ou un trackpad : léger retour au survol */
+@media (hover: hover) {
+  .bouton:not(.bouton-secondaire, .bouton-alerte):hover { background: var(--bleu-presse); }
+  .bouton-secondaire:hover,
+  .bouton-alerte:hover { filter: brightness(0.97); }
+}
+
+/* Sur grand écran, un bouton n'a pas besoin de faire toute la largeur */
+@media (min-width: 700px) {
+  .bouton-large {
+    width: auto;
+    min-width: 260px;
+    align-self: flex-start;
+  }
 }
 
 /* ==========================================================================
@@ -275,6 +451,7 @@ body.avec-actions .ecran {
   display: flex;
   flex-direction: column;
   gap: var(--espace-xs);
+  min-width: 0;
 }
 
 .etiquette {
@@ -285,38 +462,42 @@ body.avec-actions .ecran {
 
 .champ {
   width: 100%;
+  min-width: 0;
   min-height: var(--hauteur-champ);
-  padding: 0 var(--espace-m);
-  border: 1.5px solid var(--bordure);
+  padding: 0 14px;
+  border: 1px solid transparent;
   border-radius: var(--arrondi-champ);
-  background: var(--carte);
+  background: var(--champ);
   font-size: var(--taille-texte);
   -webkit-appearance: none;
   appearance: none;
+  transition: box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
 .champ::placeholder {
   color: var(--texte-secondaire);
-  opacity: 1;
+  opacity: 0.75;
 }
 
 .champ:focus,
 .champ:focus-visible {
   outline: none;
-  border-color: var(--texte);
-  box-shadow: 0 0 0 4px var(--bleu);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bleu) 45%, transparent);
 }
 
 textarea.champ {
   min-height: calc(var(--hauteur-champ) * 2);
-  padding: var(--espace-s) var(--espace-m);
+  padding: 12px 14px;
   line-height: 1.4;
   resize: vertical;
+  field-sizing: content;         /* le champ grandit avec le texte */
 }
 
 /* Dates : texte aligné à gauche comme les autres champs */
 input.champ[type="date"] {
-  display: block;
+  display: flex;
+  align-items: center;
   text-align: left;
 }
 
@@ -330,17 +511,32 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 .choix::after {
-  content: "▾";
+  content: "";
   position: absolute;
   top: 50%;
-  right: var(--espace-m);
-  transform: translateY(-50%);
-  color: var(--texte-secondaire);
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--texte-secondaire);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
 
 .choix .champ {
   padding-right: calc(var(--espace-m) * 2.5);
+  text-overflow: ellipsis;
+}
+
+/* Choix du bloc, posé directement sur le fond de l'écran */
+.choix-bloc .champ {
+  background: var(--carte);
+  box-shadow: var(--ombre-legere);
+  font-weight: 600;
+}
+
+@media (min-width: 700px) {
+  .choix-bloc { max-width: 420px; }
 }
 
 /* Champ dont la valeur dépasse la limite prévue */
@@ -354,12 +550,27 @@ input.champ[type="date"]::-webkit-date-and-time-value {
    ========================================================================== */
 
 .alerte {
-  padding: var(--espace-m);
-  border: 2px solid var(--saumon);
+  padding: 12px 14px;
   border-radius: var(--arrondi-champ);
   background: var(--saumon-clair);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saumon) 55%, transparent);
   color: var(--texte);
   font-size: var(--taille-petite);
+}
+
+/* Rappel de sauvegarde : une alerte avec son bouton */
+.carte-rappel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px var(--espace-m);
+  padding: var(--espace-m) var(--espace-l);
+  border-radius: var(--arrondi-carte);
+}
+
+.carte-rappel p {
+  flex: 1 1 260px;
 }
 
 /* ==========================================================================
@@ -382,15 +593,21 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 .grille-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espace-m) var(--espace-s);
+  gap: var(--espace-m) 10px;
+}
+
+/* Une date a besoin de place : l'une sous l'autre sur un petit iPhone (v22) */
+@media (max-width: 439px) {
+  .grille-dates { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Titre placé entre les cartes (ex. « Semaines ») */
 .titre-section {
-  margin-top: var(--espace-s);
-  padding: 0 var(--espace-xs);
-  font-size: var(--taille-sous-titre);
-  font-weight: 700;
+  margin-top: 12px;
+  padding: 0 4px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
 }
 
 /* Espace avant les boutons de suppression */
@@ -399,17 +616,17 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 /* ==========================================================================
-   Cartes cliquables et fil d'Ariane
+   Cartes cliquables, listes et fil d'Ariane
    ========================================================================== */
 
 .carte-lien {
   flex-direction: row;
   align-items: center;
-  gap: var(--espace-m);
+  gap: 12px;
   color: inherit;
   text-decoration: none;
   touch-action: manipulation;
-  transition: transform 0.1s ease;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
 .carte-lien:active {
@@ -420,19 +637,78 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--espace-xs);
+  gap: 3px;
   min-width: 0;
 }
 
+.carte-lien-texte .jauge {
+  margin-top: var(--espace-xs);
+}
+
 .carte-titre {
-  font-size: var(--taille-sous-titre);
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.3;
 }
 
 .chevron {
-  font-size: 28px;
+  flex: none;
+  font-size: 26px;
   line-height: 1;
   color: var(--texte-secondaire);
+  opacity: 0.7;
+}
+
+/* Plusieurs cartes qui se suivent (séances, semaines, jours) : sur iPhone, une seule
+   carte avec des lignes, comme dans Réglages ; sur grand écran, une grille. */
+.liste-cartes {
+  overflow: hidden;
+  border-radius: var(--arrondi-carte);
+  background: var(--carte);
+  box-shadow: var(--ombre-legere);
+}
+
+.liste-cartes > .carte {
+  padding: 14px var(--espace-m) 14px var(--espace-l);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.liste-cartes > .carte + .carte {
+  border-top: 1px solid var(--voile);
+}
+
+.liste-cartes > .carte-lien:active {
+  transform: none;
+  background: var(--voile);
+}
+
+@media (min-width: 700px) {
+  .liste-cartes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: var(--espace-m);
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .liste-cartes > .carte {
+    padding: var(--espace-l);
+    border-radius: var(--arrondi-carte);
+    background: var(--carte);
+    box-shadow: var(--ombre-legere);
+  }
+
+  .liste-cartes > .carte + .carte {
+    border-top: none;
+  }
+}
+
+@media (hover: hover) {
+  .carte-lien:hover .carte-titre { color: var(--accent); }
 }
 
 /* Chemin cliquable en haut de l'écran : Programme › Bloc › Semaine */
@@ -441,6 +717,7 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--espace-s);
+  margin-block: calc(var(--espace-s) * -1);
   font-size: var(--taille-petite);
   color: var(--texte-secondaire);
 }
@@ -448,10 +725,64 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 .fil a {
   display: inline-flex;
   align-items: center;
-  min-height: var(--zone-tactile);
-  color: var(--texte-secondaire);
+  min-height: 36px; /* sur deux lignes, le chemin reste groupé (v22) */
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
+}
+
+/* Bloc repliable (ex. « Modifier le bloc », exercices du programme).
+   « display: flex » est mal géré par Safari sur <details> : on reste en « block ». */
+details.carte {
+  display: block;
+  padding: 0;
+}
+
+.repli > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px var(--espace-m) 12px var(--espace-l);
+  border-radius: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+
+.repli > summary::-webkit-details-marker {
+  display: none;
+}
+
+.repli > summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 6px 0 auto;
+  border: solid var(--texte-secondaire);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+
+.repli[open] > summary::after {
+  margin-top: 6px;
+  transform: rotate(-135deg);
+}
+
+.repli-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-m);
+  padding: 4px var(--espace-l) var(--espace-l);
+  container-type: inline-size;
+}
+
+/* Assez de place : les quatre champs de la prescription tiennent sur une ligne */
+@container (min-width: 520px) {
+  .grille-prescription { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* ==========================================================================
@@ -460,11 +791,11 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 
 .barre-actions {
   position: fixed;
-  left: calc(var(--espace-l) + var(--zone-gauche));
-  right: calc(var(--espace-l) + var(--zone-droite));
-  bottom: calc(var(--zone-bas) + var(--espace-m));
+  left: calc(var(--largeur-menu) + var(--marge-ecran) + var(--zone-gauche));
+  right: calc(var(--marge-ecran) + var(--zone-droite));
+  bottom: calc(var(--zone-bas) + 12px);
   display: flex;
-  gap: var(--espace-s);
+  gap: 10px;
   z-index: 15;
 }
 
@@ -472,9 +803,35 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   display: none;
 }
 
+/* Le contenu s'efface en douceur derrière les boutons */
+body.avec-actions::after {
+  content: "";
+  position: fixed;
+  left: var(--largeur-menu);
+  right: 0;
+  bottom: 0;
+  height: calc(var(--zone-bas) + var(--hauteur-bouton) + 48px + var(--place-repos, 0px));
+  background: linear-gradient(to top, var(--fond) 35%, transparent);
+  pointer-events: none;
+  z-index: 14;
+}
+
+/* Avec le minuteur de repos : opaque jusque sous la capsule */
+body.avec-actions.avec-repos::after {
+  background: linear-gradient(to top, var(--fond) 55%, transparent);
+}
+
 .barre-actions .bouton {
   flex: 1;
-  box-shadow: var(--ombre-forte);
+  box-shadow: var(--ombre-bouton);
+}
+
+.barre-actions .bouton-secondaire {
+  background: var(--verre);
+  color: var(--texte);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px var(--verre-bord), var(--ombre-bouton);
 }
 
 /* Bouton « ‹ Retour » de la barre du bas : il prend juste la place de son texte */
@@ -482,9 +839,154 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   flex: 0 0 auto;
 }
 
+/* Grand écran : les boutons gardent une taille normale, alignés sur le contenu */
+@media (min-width: 700px) {
+  .barre-actions {
+    max-width: calc(var(--largeur-page) - 2 * var(--marge-ecran));
+    margin-inline: auto;
+  }
+
+  .barre-actions .bouton:not(.bouton-retour) {
+    flex: 0 1 auto;
+    min-width: 260px;
+  }
+
+  .barre-actions .bouton:last-child:not(.bouton-retour) {
+    margin-left: auto;
+  }
+}
+
 /* ==========================================================================
-   Navigation (v16) : bouton ⌂ et menu ☰ en haut, qui restent visibles
-   quand on fait défiler ; plus de barre d'onglets en bas
+   Minuteur de repos (v22, voir js/repos.js)
+   Une capsule au-dessus des boutons du bas. Elle se remplit pendant le repos
+   (--part, de 0 à 1), puis devient bleue quand on peut repartir.
+   ========================================================================== */
+
+.repos {
+  position: fixed;
+  left: calc(var(--largeur-menu) + var(--marge-ecran) + var(--zone-gauche));
+  right: calc(var(--marge-ecran) + var(--zone-droite));
+  bottom: calc(var(--zone-bas) + 12px);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--hauteur-repos);
+  padding: 0 8px 0 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(var(--bleu-clair), var(--bleu-clair)) no-repeat 0 0 / calc(var(--part, 0) * 100%) 100% var(--carte);
+  box-shadow: inset 0 0 0 1px var(--verre-bord), var(--ombre-forte);
+  color: var(--texte);
+  transition: background-size 1s linear;
+  view-transition-name: repos;   /* reste en place pendant les transitions entre écrans */
+}
+
+body.avec-actions .repos {
+  bottom: calc(var(--zone-bas) + 12px + var(--hauteur-bouton) + 10px);
+}
+
+.repos-lien {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding-left: 16px;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.repos-temps {
+  min-width: 3.1ch;
+  font-family: var(--police-chiffres);
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.repos-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--taille-petite);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.repos-texte > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repos-suite {
+  color: var(--texte-secondaire);
+  font-size: var(--taille-mini);
+  font-weight: 500;
+}
+
+.repos-bouton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--zone-tactile);
+  height: var(--zone-tactile);
+  padding: 0 10px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: var(--accent);
+  font-size: var(--taille-petite);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.repos-bouton:active { background: var(--voile); }
+
+/* Le repos demandé est fait */
+.repos.repos-pret {
+  background: var(--bleu);
+  color: var(--sur-bleu);
+}
+
+.repos-pret .repos-suite,
+.repos-pret .repos-bouton { color: inherit; }
+
+/* Petit iPhone (320 pt) : tout tient sur une ligne */
+@media (max-width: 359px) {
+  .repos-lien { gap: 8px; padding-left: 12px; }
+  .repos-temps { font-size: 24px; }
+  .repos-texte { font-size: 14px; }
+  .repos-bouton { padding: 0 4px; }
+}
+
+@media (min-width: 700px) {
+  .repos { left: auto; width: 380px; }
+}
+
+/* iPhone en paysage : sur la même ligne que « ‹ Séances » et « Terminer », pour garder de la hauteur */
+@media (min-width: 700px) and (max-height: 480px) {
+  body.avec-actions .repos {
+    right: calc(var(--marge-ecran) + var(--zone-droite) + 270px);
+    left: calc(var(--marge-ecran) + var(--zone-gauche) + 140px);
+    bottom: calc(var(--zone-bas) + 12px);
+    width: auto;
+    height: var(--hauteur-bouton);
+  }
+  body.avec-actions.avec-repos { --place-repos: 0px; }
+}
+
+/* ==========================================================================
+   Navigation : bouton ⌂ et menu ☰ en haut (v16), qui restent visibles quand
+   on fait défiler. Le titre de l'écran vient se placer entre les deux (v22).
+   Sur grand écran, le menu est une colonne fixe à gauche (v22).
    ========================================================================== */
 
 .barre-navigation {
@@ -494,17 +996,56 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   min-height: var(--zone-tactile);
   margin:
     calc(var(--zone-haut) + var(--espace-s))
-    calc(var(--espace-m) + var(--zone-droite))
+    calc(var(--marge-ecran) + var(--zone-droite))
     0
-    calc(var(--espace-m) + var(--zone-gauche));
+    calc(var(--marge-ecran) + var(--zone-gauche));
   pointer-events: none;           /* entre les deux boutons, on touche l'écran dessous */
 }
 
 .barre-navigation > * {
   pointer-events: auto;
+}
+
+/* Voile derrière la barre : le contenu s'efface avant d'arriver sous les boutons */
+.barre-navigation::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--zone-haut) + 76px);
+  background: linear-gradient(to bottom, var(--fond) 68%, transparent);
+  opacity: 0;                     /* tout en haut de l'écran : pas de voile sur le grand titre */
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Titre de l'écran entre ⌂ et ☰ : il apparaît quand le grand titre sort de l'écran */
+.titre-compact {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+/* Classes posées par suivreDefilement() (js/ui.js) */
+.contenu-defile .barre-navigation::before { opacity: 1; }
+.titre-sorti .titre-compact { opacity: 1; transform: none; }
+
+.page-accueil .titre-compact {
+  visibility: hidden;
 }
 
 /* Le bouton ☰ reste à droite, même quand le bouton de gauche est caché */
@@ -515,6 +1056,7 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 /* Petit bouton rond (⌂, ☰, ✕) */
 .bouton-rond {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: var(--zone-tactile);
@@ -522,10 +1064,12 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   padding: 0;
   border: none;
   border-radius: var(--arrondi-pilule);
-  background: var(--carte);
+  background: var(--verre);
   color: var(--texte);
   stroke: var(--texte);
-  box-shadow: var(--ombre-bouton);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px var(--verre-bord), var(--ombre-bouton);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -535,10 +1079,11 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 .bouton-rond-plat {
+  background: var(--champ);
   box-shadow: none;
 }
 
-/* Logo + « FA4IT » sur l'accueil, à la place du bouton ⌂ */
+/* Logo + « FA4IT » sur l'accueil (et en haut du menu sur grand écran) */
 .marque {
   display: inline-flex;
   align-items: center;
@@ -571,17 +1116,18 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 .menu {
   position: fixed;
   top: calc(var(--zone-haut) + var(--espace-s));
-  right: calc(var(--espace-m) + var(--zone-droite));
+  right: calc(var(--marge-ecran) + var(--zone-droite));
   z-index: 41;
   display: flex;
   flex-direction: column;
-  width: min(280px, calc(100% - 2 * var(--espace-m)));
+  gap: 2px;
+  width: min(290px, calc(100% - 2 * var(--marge-ecran)));
   max-height: calc(100dvh - var(--zone-haut) - var(--zone-bas) - 2 * var(--espace-s));
   overflow-y: auto;
   padding: var(--espace-s);
-  border-radius: var(--arrondi-carte);
+  border-radius: 28px;
   background: var(--carte);
-  box-shadow: var(--ombre-forte);
+  box-shadow: inset 0 0 0 1px var(--verre-bord), var(--ombre-forte);
 }
 
 .menu[hidden],
@@ -591,29 +1137,35 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 
 .menu-haut {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+}
+
+.menu-haut .marque {
+  display: none;
 }
 
 .menu-lien {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 52px;
+  min-height: 50px;
   padding: 0 14px;
-  border-radius: var(--arrondi-champ);
+  border-radius: 18px;
   color: var(--texte);
   font-size: var(--taille-texte);
+  font-weight: 500;
   text-decoration: none;
   touch-action: manipulation;
 }
 
 .menu-lien .icone {
   flex: none;
-  stroke: var(--bleu-presse);
+  stroke: var(--accent);
 }
 
 .menu-lien:active {
-  background: var(--fond);
+  background: var(--champ);
 }
 
 .menu-lien[aria-current="page"] {
@@ -621,24 +1173,68 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   font-weight: 700;
 }
 
-.menu-lien[aria-current="page"] .icone {
-  stroke: var(--texte);
-}
-
 .menu-separateur {
+  width: calc(100% - 28px);
   height: 1px;
   margin: 4px 14px;
   border: none;
   background: var(--voile);
 }
 
+@media (hover: hover) {
+  .menu-lien:not([aria-current="page"]):hover { background: var(--champ); }
+}
+
+/* Grand écran : le menu est toujours là, à gauche ; ⌂ et ☰ ne servent plus */
+@media (min-width: 1000px) {
+  .barre-navigation,
+  .menu-fond {
+    display: none;
+  }
+
+  .menu,
+  .menu[hidden] {
+    display: flex !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: var(--largeur-menu);
+    max-height: none;
+    padding: calc(var(--zone-haut) + 28px) 16px 24px calc(16px + var(--zone-gauche));
+    border-radius: 0;
+    box-shadow: inset -1px 0 0 var(--voile);
+  }
+
+  .menu-haut {
+    justify-content: flex-start;
+    padding: 0 14px 20px;
+  }
+
+  .menu-haut .marque {
+    display: inline-flex;
+  }
+
+  .menu-haut .bouton-rond,
+  .menu-separateur {
+    display: none;
+  }
+
+  #page {
+    padding-top: calc(var(--zone-haut) + 32px);
+  }
+}
+
 /* ==========================================================================
-   Accueil (v16, voir js/accueil.js) : verset du jour et tuiles
+   Accueil (voir js/accueil.js) : verset du jour et tuiles
    ========================================================================== */
 
 .verset {
+  display: flex;
+  flex-direction: column;
   gap: var(--espace-s);
   margin: 0;
+  padding: 12px 4px var(--espace-s);
 }
 
 .verset-guillemets {
@@ -646,20 +1242,16 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 .verset-texte {
+  max-width: 46ch;
   margin: 0;
-  font-size: 21px;
-  line-height: 1.35;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: clamp(20px, 1.05rem + 1vw, 26px);
+  line-height: 1.32;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
 }
 
 .tuiles {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tuiles-grille {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
@@ -669,16 +1261,17 @@ input.champ[type="date"]::-webkit-date-and-time-value {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 14px;
+  min-width: 0;
   min-height: 116px;
-  padding: var(--espace-m);
+  padding: 18px;
   border-radius: var(--arrondi-carte);
-  background: var(--carte);
+  background-color: var(--carte);
   box-shadow: var(--ombre-legere);
   color: var(--texte);
   text-decoration: none;
   touch-action: manipulation;
-  transition: transform 0.1s ease;
+  transition: transform 0.12s ease;
 }
 
 .tuile:active {
@@ -686,7 +1279,7 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 .tuile .icone {
-  stroke: var(--bleu-presse);
+  stroke: var(--accent);
 }
 
 .tuile-texte {
@@ -699,32 +1292,53 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 .tuile-titre {
   font-size: 18px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .tuile-detail {
   color: var(--texte-secondaire);
-  font-size: 13px;
+  font-size: var(--taille-petite);
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-/* La tuile Séance : pleine largeur, en bleu */
-.tuile-seance {
+.tuile-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tuile-large {
+  grid-column: 1 / -1;
+}
+
+/* Sauvegarde : une simple ligne, moins haute que les autres tuiles */
+.tuile-ligne {
   flex-direction: row;
   align-items: center;
-  min-height: 104px;
-  padding: var(--espace-m) 18px;
-  background: var(--bleu);
+  justify-content: flex-start;
+  min-height: 72px;
+}
+
+/* La tuile Séance : pleine largeur, en bleu, avec le contenu de la prochaine séance */
+.tuile-seance {
+  gap: var(--espace-m);
+  padding: var(--espace-l);
+  background-color: var(--bleu);
   box-shadow: none;
+  color: var(--sur-bleu);
 }
 
 .tuile-seance .tuile-titre {
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 .tuile-seance .tuile-detail {
-  color: var(--texte);
-  font-size: 14px;
+  color: var(--sur-bleu);
 }
 
 .tuile-pastille {
@@ -739,7 +1353,129 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 }
 
 .tuile-seance .icone {
-  stroke: var(--texte);
+  stroke: var(--sur-bleu);
+}
+
+/* Les exercices prévus : nom à gauche, prescription à droite */
+.apercu-seance {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+  border-top: 1px solid rgba(20, 32, 43, 0.16);
+}
+
+.apercu-seance > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: var(--taille-petite);
+}
+
+.apercu-seance > span + span {
+  border-top: 1px solid rgba(20, 32, 43, 0.10);
+}
+
+.apercu-nom {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apercu-prescription {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tuile-seance .jauge {
+  background: rgba(20, 32, 43, 0.16);
+}
+
+.tuile-seance .jauge::before {
+  background: var(--sur-bleu);
+}
+
+.tuile-avancement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-s);
+  font-size: var(--taille-petite);
+}
+
+/* La tuile Suivi : le dernier e1RM de chaque mouvement et sa courbe */
+.apercu-suivi {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.apercu-mouvement {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.apercu-mouvement > .etiquette-chiffre {
+  font-size: var(--taille-mini);
+}
+
+.apercu-valeur {
+  font-family: var(--police-chiffres);
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.apercu-valeur small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte-secondaire);
+}
+
+.apercu-ecart {
+  color: var(--texte-secondaire);
+  font-size: var(--taille-mini);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-courbe {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  height: 30px;
+  margin-top: var(--espace-xs);
+  overflow: visible;
+}
+
+.mini-courbe polyline {
+  fill: none;
+  stroke: var(--courbe-e1rm);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mini-courbe circle {
+  fill: var(--courbe-e1rm);
+  stroke: var(--carte);
+  stroke-width: 2;
+}
+
+/* Grand écran : Séance à gauche sur toute la hauteur, le reste à droite */
+@media (min-width: 700px) {
+  .tuiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--espace-m);
+  }
+
+  .tuiles .tuile-seance { grid-column: 1 / span 2; grid-row: 1 / span 3; }
+  .tuiles .tuile-suivi { grid-column: span 2; }
+  .tuiles .tuile-ligne { grid-column: span 2; }
 }
 
 /* ==========================================================================
@@ -749,25 +1485,52 @@ input.champ[type="date"]::-webkit-date-and-time-value {
 .message {
   position: fixed;
   top: calc(var(--zone-haut) + var(--espace-s));
-  left: 50%;
-  max-width: calc(100% - 2 * var(--espace-l));
-  padding: var(--espace-s) var(--espace-l);
+  left: calc(50% + var(--largeur-menu) / 2);
+  width: max-content;
+  max-width: calc(100% - var(--largeur-menu) - 2 * var(--espace-l));
+  padding: 11px var(--espace-l);
   border-radius: var(--arrondi-pilule);
-  background: var(--carte);
-  color: var(--texte);
+  background: var(--texte);
+  color: var(--fond);
   font-size: var(--taille-petite);
   font-weight: 600;
   box-shadow: var(--ombre-forte);
   opacity: 0;
   transform: translate(-50%, -150%);
   pointer-events: none;
-  transition: transform 0.25s ease, opacity 0.25s ease;
+  visibility: hidden;            /* son bouton n'est pas atteignable quand le message est caché */
+  transition: transform 0.25s ease, opacity 0.25s ease, visibility 0s 0.25s;
   z-index: 30;
 }
 
 .message.visible {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
+  transition-delay: 0s;
+}
+
+/* Avec « Annuler » (v22) */
+.message.avec-annuler {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 5px 5px var(--espace-l);
+  pointer-events: auto;
+}
+
+.message-annuler {
+  flex: none;
+  min-height: var(--zone-tactile);
+  padding: 0 var(--espace-m);
+  border: none;
+  border-radius: var(--arrondi-pilule);
+  background: color-mix(in srgb, var(--fond) 20%, transparent);
+  color: inherit;
+  font-size: var(--taille-petite);
+  font-weight: 750;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 /* Pour les personnes qui ont désactivé les animations dans iOS */
@@ -851,6 +1614,18 @@ html[data-transition="fondu"]::view-transition-new(root) { animation: var(--dure
 @keyframes vt-disparait { to { opacity: 0; } }
 @keyframes vt-se-pose { from { opacity: 0; transform: translateY(8px); } }
 
+/* Grand écran (v22) : le menu est fixe à gauche, l'écran change en fondu au lieu de glisser dessous */
+@media (min-width: 1000px) {
+  html:is([data-transition="avant"], [data-transition="arriere"])::view-transition-old(root) {
+    animation: var(--duree-fondu) ease both vt-disparait;
+    box-shadow: none;
+  }
+  html:is([data-transition="avant"], [data-transition="arriere"])::view-transition-new(root) {
+    animation: var(--duree-fondu) ease both vt-se-pose;
+    box-shadow: none;
+  }
+}
+
 /* Une tuile de l'accueil s'agrandit jusqu'à devenir la page (et rapetisse au retour par ⌂) */
 html[data-transition^="tuile"]::view-transition-group(tuile) {
   animation-duration: var(--duree-tuile);
@@ -889,6 +1664,9 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
   .menu { opacity: 0; transform: scale(0.92); }
   .menu-fond { opacity: 0; }
 }
+@media (min-width: 1000px) {
+  .menu { transition: none; } /* menu latéral : toujours affiché, pas d'entrée en fondu */
+}
 .menu.se-ferme { opacity: 0; transform: scale(0.96); }
 .menu-fond.se-ferme { opacity: 0; }
 
@@ -903,7 +1681,9 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
    ========================================================================== */
 
 /* Bienvenue : plein écran, sans la barre ⌂ ☰ */
-.page-bienvenue .barre-navigation { display: none; }
+.page-bienvenue { --largeur-menu: 0px; }
+.page-bienvenue .barre-navigation,
+.page-bienvenue .menu { display: none !important; }
 .page-bienvenue #page { padding-top: calc(var(--zone-haut) + var(--espace-l)); }
 
 .etape-bienvenue {
@@ -915,8 +1695,8 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
 }
 .points-etapes { display: flex; gap: var(--espace-xs); }
 .point-etape { width: 8px; height: 8px; border-radius: var(--arrondi-pilule); background: var(--bordure); }
-.point-fait { background: var(--bleu); }
-.point-actuel { width: 24px; background: var(--bleu); }
+.point-fait { background: var(--accent); }
+.point-actuel { width: 24px; background: var(--accent); }
 
 .intro-bienvenue { margin: 0; font-size: var(--taille-texte); line-height: 1.4; color: var(--texte-secondaire); }
 .logo-bienvenue { display: block; }
@@ -938,6 +1718,7 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
   padding: 4px 10px;
   border-radius: var(--arrondi-pilule);
   background: var(--bleu-clair);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
 }
@@ -945,6 +1726,7 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
 /* Étapes numérotées (installation, guide du script) */
 .liste-etapes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .etape-guide {
+  overflow-wrap: anywhere; /* l'adresse du guide est longue : elle peut passer à la ligne */
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -952,12 +1734,15 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
   border-top: 1px solid var(--voile);
   line-height: 1.4;
 }
+.etape-guide > * { min-width: 0; }
+
 .numero-etape {
   flex: none;
   width: 28px;
   height: 28px;
   border-radius: var(--arrondi-pilule);
   background: var(--bleu);
+  color: var(--sur-bleu);
   font-size: var(--taille-petite);
   font-weight: 700;
   display: flex;
@@ -967,19 +1752,21 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
 
 /* Jours d'entraînement : L Ma Me J V S D */
 /* Carte un peu moins rembourrée sur les côtés : 7 boutons d'au moins ~44 px même sur un iPhone de 390 px */
-.carte-jours { padding-inline: 12px; }
-.jours-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+/* Les 7 jours débordent un peu du retrait de la carte, pour garder des touches larges (v22) */
+.jours-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-inline: -8px; }
 .jour-semaine {
   min-height: var(--zone-tactile);
   padding: 0;
-  border: 1.5px solid var(--bordure);
+  border: none;
   border-radius: var(--arrondi-champ);
-  background: var(--carte);
+  background: var(--champ);
   color: var(--texte);
   font-size: var(--taille-petite);
   font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-.jour-semaine[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); }
+.jour-semaine[aria-pressed="true"] { background: var(--bleu); color: var(--sur-bleu); }
 .jours-resume {
   margin: 0;
   padding: 12px 0 0;
@@ -1001,7 +1788,7 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
   min-height: 52px;
   border-top: 1px solid var(--voile);
 }
-.ligne-onglet input { width: 22px; height: 22px; margin: 0; accent-color: var(--bleu-presse); }
+.ligne-onglet input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .ligne-onglet-nom { flex: 1; }
 .ligne-onglet-note { font-size: 13px; color: var(--texte-secondaire); }
 
@@ -1022,3 +1809,120 @@ html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: 
 .boite-contenu h2, .boite-contenu p { margin: 0; }
 .boite-actions { display: flex; gap: var(--espace-s); }
 .boite-actions .bouton { flex: 1; }
+
+/* --------------------------------------------------------------------------
+   v22 : réglages à interrupteur, petites pilules de charge, fenêtre « Disques »
+   -------------------------------------------------------------------------- */
+
+/* Une ligne « titre, explication ……… interrupteur » */
+.ligne-reglage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-m);
+  min-height: var(--zone-tactile);
+}
+.carte > .ligne-reglage + .ligne-reglage { padding-top: var(--espace-m); border-top: 1px solid var(--voile); }
+.ligne-reglage-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ligne-reglage-texte strong { font-weight: 600; }
+.ligne-reglage .choix { flex: none; min-width: 132px; }
+
+/* Interrupteur, comme dans les réglages de l'iPhone */
+.interrupteur {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: var(--arrondi-pilule);
+  background: color-mix(in srgb, var(--texte-secondaire) 75%, var(--carte));
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+.interrupteur::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--arrondi-pilule);
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease;
+}
+.interrupteur:checked { background: var(--courbe-reel); }
+.interrupteur:checked::before { transform: translateX(20px); }
+
+/* Petit bouton avec une icône devant */
+.bouton-icone { gap: 7px; }
+.bouton-icone .icone { flex: none; stroke: currentColor; }
+
+/* Pilules de charge : « 150 kg / dernière fois » */
+.puces-charges { display: flex; flex-wrap: wrap; gap: var(--espace-s); }
+.puce-charge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 48px;
+  padding: 4px 14px;
+  border: none;
+  border-radius: 14px;
+  background: var(--champ);
+  color: var(--accent);
+  font-size: var(--taille-petite);
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+.puce-charge strong { font-weight: 700; }
+.puce-charge small { color: var(--texte-secondaire); font-size: 12px; font-weight: 500; }
+.puce-charge:active { transform: scale(0.96); }
+.puce-charge[aria-pressed="true"],
+.puce-charge[aria-pressed="true"] small { color: var(--sur-bleu); }
+.puce-charge[aria-pressed="true"] { background: var(--bleu); }
+
+/* Fenêtre « Disques » : une moitié de barre, disques du plus lourd au plus léger */
+.boite-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--espace-m); }
+.champ-charge { font-family: var(--police-chiffres); font-size: 26px; font-weight: 750; text-align: center; }
+.montage { display: flex; flex-direction: column; gap: var(--espace-m); }
+.montage-texte { display: flex; flex-direction: column; }
+.montage-texte strong { font-family: var(--police-chiffres); font-size: 24px; font-weight: 750; line-height: 1.25; font-variant-numeric: tabular-nums; }
+
+.barre-dessin {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 146px;
+  padding: 12px 0 0 34px;
+  overflow: hidden;
+}
+.barre-dessin::before {            /* la barre */
+  content: "";
+  position: absolute;
+  top: 63px;
+  left: 0;
+  right: 0;
+  height: 10px;
+  border-radius: 0 5px 5px 0;
+  background: var(--disque-petit);
+}
+.barre-manchon { position: relative; width: 9px; height: 34px; margin-top: 39px; border-radius: 3px; background: var(--disque-petit); box-shadow: inset 0 0 0 1px var(--voile); }
+.disque { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 22px; }
+.disque-forme { display: block; width: var(--epaisseur); height: var(--diametre); margin-block: calc((112px - var(--diametre)) / 2); border-radius: 5px; background: var(--couleur); box-shadow: inset 0 0 0 1px var(--bordure); }
+.disque-poids { margin-top: 4px; color: var(--texte-secondaire); font-size: 12px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.disque { --couleur: var(--disque-petit); --diametre: 36px; --epaisseur: 9px; }
+.disque[data-disque="25"] { --couleur: var(--disque-25); --diametre: 112px; --epaisseur: 24px; }
+.disque[data-disque="20"] { --couleur: var(--disque-20); --diametre: 112px; --epaisseur: 21px; }
+.disque[data-disque="15"] { --couleur: var(--disque-15); --diametre: 100px; --epaisseur: 19px; }
+.disque[data-disque="10"] { --couleur: var(--disque-10); --diametre: 82px; --epaisseur: 18px; }
+.disque[data-disque="5"] { --couleur: var(--disque-5); --diametre: 60px; --epaisseur: 16px; }
+.disque[data-disque="2.5"] { --couleur: var(--disque-2-5); --diametre: 50px; --epaisseur: 13px; }
+.disque[data-disque="1.25"] { --diametre: 42px; --epaisseur: 11px; }

@@ -9,6 +9,7 @@
 //       └─ jours : [ Jour ]
 //            ├─ nom, datePrevue, dateRealisee
 //            ├─ envoiSheets : date et heure du dernier envoi au Google Sheets du coach (ou null)
+//            ├─ notes : texte libre de l'athlète sur la séance (v22), jamais envoyé au coach
 //            ├─ repriseSheets : date et heure où la séance a été reprise du Sheets, déjà faite là-bas (v21, ou null)
 //            └─ exercices : [ Exercice ]   (l'ordre de la liste = l'ordre dans la séance)
 //                 ├─ nom, mouvement (squat, bench, deadlift ou autre)
@@ -129,7 +130,7 @@ export function nouvelleSemaine(numero) {
 }
 
 export function nouveauJour(nom = 'Nouveau jour') {
-  return { id: nouvelId(), nom, datePrevue: null, dateRealisee: null, exercices: [] };
+  return { id: nouvelId(), nom, datePrevue: null, dateRealisee: null, notes: '', exercices: [] };
 }
 
 export function nouvelExercice(nom = 'Nouvel exercice', mouvement = 'autre') {
@@ -254,6 +255,7 @@ function normaliserJour(brut) {
     dateRealisee: lireDate(brut?.dateRealisee),
     envoiSheets: lireTexte(brut?.envoiSheets) || null,
     repriseSheets: lireTexte(brut?.repriseSheets) || null,
+    notes: lireTexte(brut?.notes),   // v22 ; absent des sauvegardes plus anciennes
     exercices: Array.isArray(brut?.exercices) ? brut.exercices.map(normaliserExercice) : [],
   };
 }

@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <!-- viewport-fit=cover : l'app occupe tout l'écran, y compris autour de la Dynamic Island -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F2F2F7">
-  <meta name="color-scheme" content="light">
+  <!-- v22 : l'app suit le mode clair ou sombre de l'iPhone. Ces deux couleurs sont celles de
+       --fond dans styles.css (clair, puis sombre) : si vous en changez une, changez l'autre. -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F1F4F8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F161E" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="FA 4 IT">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>FA 4 IT</title>
@@ -21,7 +24,9 @@
 </head>
 <body>
   <!-- En haut : bouton ⌂ (retour à l'accueil) à gauche, menu ☰ à droite.
-       Ils restent visibles quand on fait défiler l'écran. Sur l'accueil, le logo remplace ⌂. -->
+       Ils restent visibles quand on fait défiler l'écran. Sur l'accueil, le logo remplace ⌂.
+       Entre les deux, le titre de l'écran apparaît quand le grand titre a défilé (v22).
+       Sur grand écran, cette barre disparaît : le menu est fixe à gauche (v22). -->
   <div class="barre-navigation">
     <a class="marque" id="marque" href="#/accueil" hidden>
       <svg width="30" height="30" viewBox="0 0 1000 1000" aria-hidden="true"><polygon class="logo-saumon" points="20,696.5 340.7,696.5 716.3,320.9 716.3,0.2"/><polygon class="logo-bleu" points="716.3,432.8 980,432.8 980,696.5 716.3,696.5 716.3,999.8 452.6,999.8 452.6,696.5"/></svg>
@@ -30,6 +35,7 @@
     <a class="bouton-rond" id="bouton-accueil" href="#/accueil" aria-label="Accueil">
       <svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
     </a>
+    <span class="titre-compact" id="titre-compact" aria-hidden="true"></span>
     <button class="bouton-rond" id="bouton-menu" type="button" data-action="menu-ouvrir" aria-label="Menu" aria-expanded="false" aria-controls="menu">
       <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h18M1 8h18M1 14h18" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -49,10 +55,28 @@
   <!-- Les gros boutons d'action, en bas, au niveau du pouce -->
   <div id="actions" class="barre-actions"></div>
 
-  <!-- Le menu ☰ : la liste des pages (caché tant qu'on ne l'ouvre pas) -->
+  <!-- Le minuteur de repos (v22, voir js/repos.js) : au-dessus des boutons du bas, sur tous les écrans -->
+  <section id="repos" class="repos" aria-label="Minuteur de repos" hidden>
+    <a class="repos-lien" href="#/seance">
+      <span class="repos-temps" id="repos-temps" role="timer"></span>
+      <span class="repos-texte"><span id="repos-etat"></span><span class="repos-suite" id="repos-suite"></span></span>
+    </a>
+    <button class="repos-bouton" type="button" data-action="repos-plus" aria-label="Ajouter 30 secondes">+30 s</button>
+    <button class="repos-bouton" type="button" data-action="repos-arreter" aria-label="Arrêter le minuteur">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </section>
+  <p id="repos-annonce" class="visuellement-cache" role="status"></p>
+
+  <!-- Le menu ☰ : la liste des pages (caché tant qu'on ne l'ouvre pas ; toujours visible sur grand écran) -->
   <div class="menu-fond" id="menu-fond" data-action="menu-fermer" hidden></div>
   <nav class="menu" id="menu" aria-label="Menu" hidden>
     <div class="menu-haut">
+      <!-- Le logo : seulement sur grand écran, où le menu est une colonne fixe -->
+      <a class="marque" href="#/accueil" aria-label="FA4IT, accueil">
+        <svg width="30" height="30" viewBox="0 0 1000 1000" aria-hidden="true"><polygon class="logo-saumon" points="20,696.5 340.7,696.5 716.3,320.9 716.3,0.2"/><polygon class="logo-bleu" points="716.3,432.8 980,432.8 980,696.5 716.3,696.5 716.3,999.8 452.6,999.8 452.6,696.5"/></svg>
+        <span>FA4IT</span>
+      </a>
       <button class="bouton-rond bouton-rond-plat" type="button" data-action="menu-fermer" aria-label="Fermer le menu">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -66,8 +90,11 @@
     <a class="menu-lien" href="#/sauvegarde" data-page="sauvegarde"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Sauvegarde</a>
   </nav>
 
-  <!-- Petit message temporaire (ex. « Enregistré ») -->
-  <div id="message" class="message" role="status" aria-live="polite"></div>
+  <!-- Petit message temporaire (ex. « Enregistré »), parfois avec « Annuler » (v22) -->
+  <div id="message" class="message" role="status" aria-live="polite">
+    <span id="message-texte"></span>
+    <button id="message-annuler" class="message-annuler" type="button" data-action="message-annuler" hidden>Annuler</button>
+  </div>
 
   <!-- type="module" : permet de découper le code JavaScript en plusieurs fichiers -->
   <script type="module" src="js/app.js"></script>

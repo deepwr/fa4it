@@ -7,6 +7,8 @@
 // 4. le geste de retour : glisser le doigt depuis le bord gauche de l'écran.
 // Rien n'est animé si l'iPhone a le réglage « Réduire les animations ».
 
+import { ecrireTitre, suivreDefilement } from './ui.js';
+
 const racine = document.documentElement;
 const CLE_PILE = 'fa4it-pile';   // la pile est gardée le temps que l'app reste ouverte
 const DUREE_GLISSE = 300;         // en millisecondes : la même que --duree-glisse dans styles.css
@@ -68,6 +70,7 @@ function restaurerPosition(entree) {
     details.forEach((d, i) => { d.open = entree.ouverts[i]; });
   }
   window.scrollTo(0, entree?.defilement ?? 0);
+  suivreDefilement();
 }
 
 /** Le titre de l'écran affiché (pour le bouton ‹ de l'écran suivant). */
@@ -519,7 +522,7 @@ async function demarrerGeste() {
     await amener(animations, progression(), 0);
     // On remet l'écran d'origine, puis on retire la transition (invisible : c'est la même image)
     document.getElementById('ecran').replaceChildren(mise.contenu);
-    document.getElementById('titre').textContent = mise.titre;
+    ecrireTitre(mise.titre);
     document.getElementById('actions').innerHTML = mise.actions;
     document.body.className = mise.classes;
     document.title = mise.titreDocument;

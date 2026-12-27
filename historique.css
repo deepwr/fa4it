@@ -16,12 +16,19 @@
   border-bottom: 1px solid var(--voile);
 }
 
+.ligne-e1rm:last-of-type {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 .e1rm-nom {
   font-weight: 600;
 }
 
 .e1rm-valeur {
-  font-size: var(--taille-sous-titre);
+  font-family: var(--police-chiffres);
+  font-size: 22px;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -50,10 +57,10 @@
 
 /* Blocs repliables (vitesses, table) */
 .details summary {
-  display: flex;
-  align-items: center;
   min-height: var(--zone-tactile);
+  color: var(--accent);
   font-weight: 600;
+  line-height: var(--zone-tactile);
   cursor: pointer;
 }
 
@@ -98,9 +105,10 @@
   align-items: center;
   justify-content: space-between;
   min-height: var(--zone-tactile);
-  padding: 0 var(--espace-xs);
-  font-size: var(--taille-sous-titre);
-  font-weight: 700;
+  padding: 0 4px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
   cursor: pointer;
   list-style: none;
 }
@@ -123,8 +131,9 @@
 }
 
 .details-section-contenu {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: start;
   gap: var(--espace-m);
   margin-top: var(--espace-s);
 }
@@ -161,6 +170,10 @@
   opacity: 0.6;
 }
 
+@media (hover: hover) {
+  .ligne-seance:hover .ligne-seance-texte strong { color: var(--accent); }
+}
+
 /* Pastille de date : jour de la semaine + numéro */
 .date-seance {
   display: flex;
@@ -181,7 +194,9 @@
 }
 
 .date-seance strong {
-  font-size: 19px;
+  font-family: var(--police-chiffres);
+  font-size: 20px;
+  font-weight: 750;
 }
 
 .ligne-seance-texte {
@@ -203,5 +218,56 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Recherche dans l'historique (v22)
+   -------------------------------------------------------------------------- */
+
+.recherche { position: relative; }
+
+.recherche .icone {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  stroke: var(--texte-secondaire);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.recherche .champ {
+  padding-left: 46px;
+  border-radius: var(--arrondi-pilule);
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--carte);
+}
+
+.liste-mois {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--espace-m);
+}
+
+@media (min-width: 700px) {
+  .recherche { max-width: 480px; }
+  .liste-mois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .liste-mois > .vide { grid-column: 1 / -1; }
+}
+
+/* L'exercice cherché, avec ses charges, et le début des notes */
+.ligne-seance-trouve {
+  font-size: var(--taille-petite);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ligne-seance-notes {
+  overflow: hidden;
+  color: var(--texte-secondaire);
+  font-size: var(--taille-petite);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }

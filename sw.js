@@ -8,7 +8,7 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v21';
+const VERSION = 'v22';
 const CACHE = `fa4it-${VERSION}`;
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
@@ -48,6 +48,10 @@ const FICHIERS = [
   'js/accueil.js',
   'js/navigation.js',
   'js/bienvenue.js',
+  'js/repos.js',
+  'js/reperes.js',
+  'js/records.js',
+  'js/disques.js',
   'js/export-worker.js',
 ];
 

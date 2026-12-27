@@ -7,7 +7,11 @@
   <link rel="icon" href="icons/favicon.png">
   <style>
     /* Mode d'emploi à ouvrir sur un ordinateur (v20). Mêmes couleurs que l'app. */
-    :root { color-scheme: light; --bleu: #89CFF0; --bleu-clair: #E3F4FC; --saumon-clair: #FFE4E9; --fond: #F2F2F7; --texte: #2C2C2E; --secondaire: #636366; --voile: rgba(0, 0, 0, 0.06); }
+    :root { color-scheme: light dark; --bleu: #89CFF0; --sur-bleu: #14202B; --bleu-clair: #E1F3FC; --saumon-clair: #FFE8EC; --fond: #F1F4F8; --carte: #FFFFFF; --texte: #17202B; --secondaire: #566170; --accent: #1B6A94; --voile: rgba(23, 32, 43, 0.09); }
+    /* v22 : suit le mode clair ou sombre de l'ordinateur */
+    @media (prefers-color-scheme: dark) {
+      :root { --bleu-clair: #1D3B4D; --saumon-clair: #452731; --fond: #0F161E; --carte: #1A232E; --texte: #F2F5F8; --secondaire: #A5B1BF; --accent: #89CFF0; --voile: rgba(226, 236, 247, 0.12); }
+    }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--fond); color: var(--texte); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
     main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
@@ -15,18 +19,18 @@
     h2 { margin: 0 0 8px; font-size: 21px; }
     p { margin: 0; }
     .secondaire { color: var(--secondaire); }
-    .carte { background: #fff; border-radius: 22px; padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px; }
+    .carte { background: var(--carte); border-radius: 22px; padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 10px; }
     ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; }
     ol li { counter-increment: etape; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--voile); }
-    ol li::before { content: counter(etape); width: 30px; height: 30px; border-radius: 999px; background: var(--bleu); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    ol li::before { content: counter(etape); width: 30px; height: 30px; border-radius: 999px; background: var(--bleu); color: var(--sur-bleu); font-weight: 700; display: flex; align-items: center; justify-content: center; }
     .encart { padding: 12px 14px; border-radius: 14px; background: var(--bleu-clair); }
     .attention { padding: 12px 14px; border-radius: 14px; background: var(--saumon-clair); }
     .barre-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--bleu); color: var(--texte); font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; cursor: pointer; }
-    button:focus-visible, a:focus-visible { outline: 3px solid #6BBFE6; outline-offset: 2px; }
-    pre { margin: 0; max-height: 360px; overflow: auto; padding: 16px; border-radius: 14px; background: #1C2331; color: #F2F2F7; font: 13px/1.45 ui-monospace, Menlo, monospace; }
+    button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--bleu); color: var(--sur-bleu); font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    pre { margin: 0; max-height: 360px; overflow: auto; padding: 16px; border-radius: 14px; background: #14202B; color: #F2F5F8; font: 13px/1.45 ui-monospace, Menlo, monospace; }
     code { overflow-wrap: anywhere; }
-    a { color: #1F6F99; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>

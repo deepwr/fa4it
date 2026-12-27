@@ -5,17 +5,19 @@
 //   - courbe saumon : l'e1RM projeté à partir de ce même lift (table RPE).
 // Filtre de période : 6 mois, 1 an ou tout. Toucher un point affiche son détail.
 // Le graphique est dessiné par l'app elle-même (SVG) : il marche hors ligne.
+// v22 : records et totaux, volume de chaque semaine du bloc (voir records.js).
 // Ensuite (v18) : l'e1RM dans le bloc, semaine par semaine (voir historique.js),
 // la carte « Vitesse à charge égale » (voir vitesse.js) et la table RPE.
 
 import { lireBlocs, lireReglage, ecrireReglage } from './db.js';
 import { compteDansE1rm, evaluerSerie, formaterE1rm } from './e1rm.js';
 import { MOUVEMENTS, aujourdhui } from './modele.js';
-import { echapper, carteVide, formaterNombre, formaterDate, pluriel } from './ui.js';
+import { echapper, carteVide, formaterNombre, formaterDate, pluriel, sansCoupure } from './ui.js';
 import { carteVitesseSuivi } from './vitesse.js';
 import { sectionsDuBloc, htmlTableRpe } from './historique.js';
+import { sectionRecords } from './records.js';
 
-const ORDRE_MOUVEMENTS = ['squat', 'bench', 'deadlift'];
+export const ORDRE_MOUVEMENTS = ['squat', 'bench', 'deadlift'];
 
 const PERIODES = {
   '6m': { libelle: '6 mois', mois: 6 },
@@ -236,7 +238,7 @@ function htmlGraphique(mouvement, points, periode) {
    4. Une carte par mouvement
    ========================================================================== */
 
-function texteEcart(ecart) {
+export function texteEcart(ecart) {
   if (ecart === null) return '—';
   return `${ecart >= 0 ? '+' : '−'}${Math.abs(ecart).toFixed(1).replace('.', ',')} kg`;
 }
@@ -248,11 +250,11 @@ function htmlDetail(p) {
   const e1rm = p.e1rm !== null
     ? `e1RM projeté <strong>${formaterE1rm(p.e1rm)}</strong>`
     : `e1RM non calculable (${echapper(p.raisonSansE1rm ?? 'série incomplète')})`;
-  return `
+  return sansCoupure(`
     <strong>${echapper(p.bloc)}${p.enCours ? ' (en cours)' : ''}</strong>
     <span class="texte-secondaire">S${formaterNombre(p.semaine) || '?'} · ${echapper(p.jour)} · ${formaterDate(p.date)} · ${echapper(p.exercice)}, série ${p.numeroSerie}</span>
     <span>${serie.join(' ')} → ${e1rm}</span>
-  `;
+  `);
 }
 
 function htmlCarte(mouvement, tousLesPoints, periode) {
@@ -290,7 +292,7 @@ function htmlCarte(mouvement, tousLesPoints, periode) {
         <div><span class="etiquette-chiffre">e1RM</span><strong>${dernier.e1rm !== null ? formaterE1rm(dernier.e1rm) : '—'}</strong></div>
         <div><span class="etiquette-chiffre">vs précédent</span><strong>${texteEcart(ecart)}</strong></div>
       </div>
-      <p class="texte-secondaire">Meilleur réel ${formaterNombre(meilleurReel)} kg · meilleur e1RM ${e1rms.length ? formaterE1rm(Math.max(...e1rms)) : '—'} · ${pluriel(points.length, 'bloc')}</p>
+      <p class="texte-secondaire">${sansCoupure(`Meilleur réel ${formaterNombre(meilleurReel)} kg · meilleur e1RM ${e1rms.length ? formaterE1rm(Math.max(...e1rms)) : '—'} · ${pluriel(points.length, 'bloc')}`)}</p>
       ${htmlGraphique(mouvement, points, periode)}
       <div class="detail-point" id="detail-${mouvement}" data-point-choisi="${derniereCle}">${htmlDetail(dernier)}</div>
     </section>
@@ -328,8 +330,9 @@ async function ecranSuivi() {
         <span><span class="pastille pastille-reel"></span>Réel : lift le plus lourd du bloc</span>
         <span><span class="pastille pastille-e1rm"></span>e1RM projeté de ce lift</span>
       </p>
-      ${cartes}
+      <div class="grille-suivi">${cartes}</div>
       <p class="texte-secondaire">Un point par bloc. Seuls comptent le Squat, le Bench et le Deadlift en format compétition, comme pour l’e1RM. Touchez un point pour voir son détail.</p>
+      ${sectionRecords(blocs)}
       ${await sectionsDuBloc(blocs)}
       <h2 class="titre-section">Vitesse</h2>
       ${carteVitesseSuivi(blocs)}

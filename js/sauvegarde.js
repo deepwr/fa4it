@@ -13,6 +13,7 @@ import {
 import { compter, construireSauvegarde, lireSauvegarde } from './modele.js';
 import { carteReglageSheets, boutonsSheets, changementsSheets } from './sheets.js';
 import { carteJours } from './bienvenue.js';
+import { carteReglagesSeance } from './repos.js';
 import { afficherMessage, pluriel, formaterDateHeure, formaterTaille } from './ui.js';
 
 const JOURS_AVANT_RAPPEL = 7;   // au-delà, l'app vous rappelle d'exporter
@@ -125,9 +126,9 @@ export async function carteRappelSauvegarde() {
     ? `Dernière sauvegarde il y a ${pluriel(Math.floor(jours), 'jour')}`
     : 'Aucune sauvegarde pour l’instant';
   return `
-    <section class="carte">
-      <p class="alerte"><strong>${titre}</strong><br>Exportez vos données : c’est la seule protection si l’iPhone est réinitialisé ou si l’app est supprimée.</p>
-      <a class="bouton bouton-large" href="#/sauvegarde">Sauvegarder maintenant</a>
+    <section class="alerte carte-rappel">
+      <p><strong>${titre}</strong><br>Exportez vos données : c’est la seule protection si l’iPhone est réinitialisé ou si l’app est supprimée.</p>
+      <a class="bouton bouton-petit" href="#/sauvegarde">Sauvegarder</a>
     </section>
   `;
 }
@@ -164,7 +165,7 @@ export async function ecranSauvegarde() {
   const rappel = total.blocs > 0 && joursDepuis(derniere) > JOURS_AVANT_RAPPEL;
 
   return `
-    <section class="carte">
+    <section class="carte carte-large">
       <h2>Vos données</h2>
       <p>${resumeDonnees(total)}</p>
       <p class="${rappel ? 'alerte' : 'texte-secondaire'}">
@@ -174,6 +175,7 @@ export async function ecranSauvegarde() {
 
     <h2 class="titre-section">Vos réglages</h2>
     ${await carteJours({ note: 'Sert à dater les séances des prochains imports ; les séances déjà datées ne bougent pas.' })}
+    ${await carteReglagesSeance()}
     ${await carteReglageSheets()}
 
     <h2 class="titre-section">Vos sauvegardes</h2>

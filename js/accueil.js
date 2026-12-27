@@ -11,8 +11,11 @@
 // Versets : Louis Segond 1910 (LSG), texte exact ; « … » = verset cité en partie.
 
 import { lireBlocs, lireReglage } from './db.js';
-import { echapper, formaterNombre, pluriel } from './ui.js';
-import { compter } from './modele.js';
+import { echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
+import { MOUVEMENTS, compter } from './modele.js';
+import { avancement, resumePrescription } from './seance.js';
+import { avancementSeances } from './programmation.js';
+import { ORDRE_MOUVEMENTS, pointsDuMouvement, texteEcart } from './suivi.js';
 
 /* ==========================================================================
    1. Les versets
@@ -101,13 +104,14 @@ export function versetDuJour() {
 }
 
 /* ==========================================================================
-   2. Les petites lignes sous les titres des tuiles
+   2. Ce que montrent les tuiles : la prochaine séance, les derniers e1RM,
+      et une petite ligne sous les autres titres
    ========================================================================== */
 
 async function informations() {
   const blocs = await lireBlocs();
   if (blocs.length === 0) {
-    return { seance: 'Aucun programme', programme: 'Aucun bloc', historique: 'Aucune séance', sauvegarde: await texteSauvegarde(blocs) };
+    return { seance: { vide: 'Aucun programme' }, suivi: [], programme: 'Aucun bloc', historique: 'Aucune séance', sauvegarde: await texteSauvegarde(blocs) };
   }
   // Même bloc et même « prochaine séance » que l'écran Séance
   const idChoisi = await lireReglage('blocSeance');
@@ -120,11 +124,22 @@ async function informations() {
   // Nombre de séances faites, tous blocs confondus
   const faites = blocs.reduce((n, b) => n + b.semaines.reduce((m, s) => m + s.jours.filter((j) => j.dateRealisee).length, 0), 0);
   return {
-    seance: prochaine ? `S${formaterNombre(prochaine.semaine.numero) || '?'} · ${prochaine.jour.nom}` : 'Tout est fait',
+    seance: prochaine ? { ...prochaine, bloc } : { vide: 'Tout est fait' },
+    suivi: derniersE1rm(blocs),
     programme: bloc.nom,
     historique: faites > 0 ? pluriel(faites, 'séance faite', 'séances faites') : 'Aucune séance',
     sauvegarde: await texteSauvegarde(blocs),
   };
+}
+
+/** Pour chaque mouvement : l'e1RM projeté de chaque bloc, du plus ancien au plus récent (comme dans Suivi). */
+function derniersE1rm(blocs) {
+  return ORDRE_MOUVEMENTS
+    .map((mouvement) => ({
+      nom: MOUVEMENTS[mouvement],
+      valeurs: pointsDuMouvement(blocs, mouvement).map((p) => p.e1rm).filter((v) => v !== null),
+    }))
+    .filter(({ valeurs }) => valeurs.length > 0);
 }
 
 /** « Aujourd’hui », « Hier », « Il y a 3 jours », « Jamais » (⚠︎ après 7 jours s'il y a des séries faites). */
@@ -155,9 +170,9 @@ export function icone(nom, taille = 28) {
   return `<svg class="icone" width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[nom]}</svg>`;
 }
 
-function tuile(page, titre, detail) {
+function tuile(page, titre, detail, classe = '') {
   return `
-    <a class="tuile" href="#/${page}">
+    <a class="tuile${classe}" href="#/${page}">
       ${icone(page)}
       <span class="tuile-texte">
         <span class="tuile-titre">${titre}</span>
@@ -167,31 +182,96 @@ function tuile(page, titre, detail) {
   `;
 }
 
+/** La tuile bleue : le nom de la prochaine séance, ses exercices et l'avancement du bloc (v22). */
+function tuileSeance(infos) {
+  const { semaine, jour, bloc, vide } = infos;
+  const entete = (surtitre, titre, detail) => `
+    <span class="tuile-entete">
+      <span class="tuile-texte">
+        ${surtitre ? `<span class="tuile-detail">${surtitre}</span>` : ''}
+        <span class="tuile-titre">${echapper(titre)}</span>
+        <span class="tuile-detail">${detail}</span>
+      </span>
+      <span class="tuile-pastille">${icone('seance', 28)}</span>
+    </span>`;
+  if (vide) return `<a class="tuile tuile-large tuile-seance" href="#/seance">${entete('', 'Séance', vide)}</a>`;
+
+  const { faites, total } = avancement(jour);
+  const quand = [`Semaine ${formaterNombre(semaine.numero) || '?'}`];
+  if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
+  if (faites > 0) quand.push(`${faites}/${total} séries faites`);
+  const exercices = jour.exercices.slice(0, 5).map((exercice) => `
+    <span><span class="apercu-nom">${echapper(exercice.nom)}</span><span class="apercu-prescription">${resumePrescription({ ...exercice.prescription, chargeMax: null })}</span></span>`).join('');
+  const reste = jour.exercices.length - 5;
+  const dansLeBloc = avancementSeances(bloc.semaines);
+  return `
+    <a class="tuile tuile-large tuile-seance" href="#/seance">
+      ${entete(faites > 0 ? 'Séance en cours' : 'Prochaine séance', jour.nom, quand.join(' · '))}
+      ${exercices ? `<span class="apercu-seance">${exercices}${reste > 0 ? `<span>et ${pluriel(reste, 'autre')}</span>` : ''}</span>` : ''}
+      <span class="tuile-avancement">
+        ${jauge(dansLeBloc.faites, dansLeBloc.total)}
+        <span>${dansLeBloc.faites}/${dansLeBloc.total} séances du bloc</span>
+      </span>
+    </a>`;
+}
+
+/** Petite courbe des e1RM, bloc après bloc (décorative : les nombres sont écrits à côté). */
+function miniCourbe(valeurs) {
+  if (valeurs.length < 2) return '';
+  const [L, H, marge] = [100, 30, 5];
+  const bas = Math.min(...valeurs);
+  const etendue = Math.max(...valeurs) - bas || 1;
+  const points = valeurs.map((v, i) => [
+    Math.round(marge + (i / (valeurs.length - 1)) * (L - 2 * marge)),
+    Math.round(H - marge - ((v - bas) / etendue) * (H - 2 * marge)),
+  ]);
+  const [xFin, yFin] = points.at(-1);
+  return `<svg class="mini-courbe" viewBox="0 0 ${L} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><polyline points="${points.map((p) => p.join(',')).join(' ')}"/><circle cx="${xFin}" cy="${yFin}" r="4.5"/></svg>`;
+}
+
+/** La tuile Suivi : le dernier e1RM de chaque mouvement, l'écart avec le bloc d'avant, la courbe (v22). */
+function tuileSuivi(mouvements) {
+  if (mouvements.length === 0) return tuile('suivi', 'Suivi', 'e1RM et vitesse');
+  const colonnes = mouvements.map(({ nom, valeurs }) => {
+    const ecart = valeurs.length > 1 ? valeurs.at(-1) - valeurs.at(-2) : null;
+    return `
+      <span class="apercu-mouvement">
+        <span class="etiquette-chiffre">${nom}</span>
+        <span class="apercu-valeur">${valeurs.at(-1).toFixed(1).replace('.', ',')}<small> kg</small></span>
+        ${ecart === null ? '' : `<span class="apercu-ecart">${texteEcart(ecart)}</span>`}
+        ${miniCourbe(valeurs)}
+      </span>`;
+  }).join('');
+  return `
+    <a class="tuile tuile-large tuile-suivi" href="#/suivi">
+      <span class="tuile-entete">
+        <span class="tuile-texte">
+          <span class="tuile-titre">Suivi</span>
+          <span class="tuile-detail">e1RM, écart avec le bloc précédent</span>
+        </span>
+        ${icone('suivi', 26)}
+      </span>
+      <span class="apercu-suivi">${colonnes}</span>
+    </a>`;
+}
+
 async function ecranAccueil() {
   const verset = versetDuJour();
   const infos = await informations();
   return {
     titre: 'Accueil',
     html: `
-      <figure class="carte verset">
+      <figure class="verset">
         <svg class="verset-guillemets" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true"><path d="M2 24V14C2 7 6 3 13 2v4c-4 1-6 3-6 7h6v11H2zm19 0V14c0-7 4-11 11-12v4c-4 1-6 3-6 7h6v11H21z"/></svg>
-        <blockquote class="verset-texte">${echapper(verset.texte)}</blockquote>
+        <blockquote class="verset-texte">${echapper(sansCoupure(verset.texte))}</blockquote>
         <figcaption class="texte-secondaire">— ${echapper(verset.reference)}</figcaption>
       </figure>
       <nav class="tuiles" aria-label="Pages de l’app">
-        <a class="tuile tuile-seance" href="#/seance">
-          <span class="tuile-texte">
-            <span class="tuile-titre">Séance</span>
-            <span class="tuile-detail">${echapper(infos.seance)}</span>
-          </span>
-          <span class="tuile-pastille">${icone('seance', 30)}</span>
-        </a>
-        <div class="tuiles-grille">
-          ${tuile('programme', 'Programme', infos.programme)}
-          ${tuile('suivi', 'Suivi', 'e1RM et vitesse')}
-          ${tuile('historique', 'Historique', infos.historique)}
-          ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde)}
-        </div>
+        ${tuileSeance(infos.seance)}
+        ${tuileSuivi(infos.suivi)}
+        ${tuile('programme', 'Programme', infos.programme)}
+        ${tuile('historique', 'Historique', infos.historique)}
+        ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde, infos.suivi.length > 0 ? ' tuile-large tuile-ligne' : '')}
       </nav>
     `,
   };
