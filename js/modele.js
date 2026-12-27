@@ -31,9 +31,22 @@
 //                               La vidéo elle-même n'est jamais gardée.
 //
 // Unités : charges en kg, vitesses en m/s. Une valeur inconnue vaut null.
+//
+// Séance libre (v23) : renforcement, course, vélo… en dehors du programme de force.
+// Elle est rangée À PART des blocs : elle ne compte donc jamais dans l'e1RM, les records,
+// le tonnage ou le volume, et n'est jamais envoyée au coach.
+//  ├─ type (voir TYPES_LIBRES), nom (facultatif), date (AAAA-MM-JJ), notes
+//  ├─ duree (secondes), distance (km), effort (RPE de 1 à 10), fc (fréquence cardiaque moyenne)
+//  └─ exercices : [ { id, nom, unite ('reps' ou 'temps'),
+//                     series : [ { charge (kg), repetitions (reps, ou secondes si unite = 'temps') } ] } ]
+//
+// Pas d'un jour (v23), repris de l'app Santé : { date (AAAA-MM-JJ), nombre }.
 
 export const NOM_APP = 'FA 4 IT';
-export const VERSION_FORMAT = 1;   // version du format des fichiers de sauvegarde
+// Version du format des fichiers de sauvegarde. 2 (v23) : séances libres et pas en plus des blocs.
+// Un fichier au format 1 se relit toujours ; une app plus ancienne refuse un fichier au format 2
+// au lieu d'en perdre une partie sans le dire.
+export const VERSION_FORMAT = 2;
 
 // Mouvements de référence : la clé est enregistrée, le libellé est affiché.
 export const MOUVEMENTS = {
@@ -41,6 +54,20 @@ export const MOUVEMENTS = {
   bench: 'Bench',
   deadlift: 'Deadlift',
   autre: 'Autre',
+};
+
+// Séances libres (v23) : la clé est enregistrée, le reste dit quoi afficher.
+//   exercices : liste d'exercices et de séries ; distance : distance et allure ;
+//   allure    : 'min/km', 'km/h' ou 'min/100 m' ; enMetres : distance saisie et affichée en
+//               mètres (elle est toujours enregistrée en km).
+export const TYPES_LIBRES = {
+  renforcement: { libelle: 'Renforcement', exercices: true, distance: false },
+  course: { libelle: 'Course à pied', exercices: false, distance: true, allure: 'min/km' },
+  marche: { libelle: 'Marche', exercices: false, distance: true, allure: 'min/km' },
+  velo: { libelle: 'Vélo', exercices: false, distance: true, allure: 'km/h' },
+  natation: { libelle: 'Natation', exercices: false, distance: true, allure: 'min/100 m', enMetres: true },
+  mobilite: { libelle: 'Mobilité', exercices: true, distance: false },
+  autre: { libelle: 'Autre', exercices: true, distance: true, allure: null },
 };
 
 export const OBJECTIFS = ['accumulation', 'intensification', 'peaking', 'décharge', 'autre'];
@@ -260,6 +287,77 @@ function normaliserJour(brut) {
   };
 }
 
+/* --------------------------------------------------------------------------
+   Séances libres et pas (v23)
+   -------------------------------------------------------------------------- */
+
+export function nouvelleSeanceLibre(type = 'renforcement', id = nouvelId()) {
+  const maintenant = new Date().toISOString();
+  return {
+    id,
+    type: Object.hasOwn(TYPES_LIBRES, type) ? type : 'autre',
+    nom: '',
+    date: aujourdhui(),
+    duree: null,
+    distance: null,
+    effort: null,
+    fc: null,
+    notes: '',
+    exercices: [],
+    creeLe: maintenant,
+    modifieLe: maintenant,
+  };
+}
+
+export function nouvelExerciceLibre(nom) {
+  return { id: nouvelId(), nom, unite: 'reps', series: [{ charge: null, repetitions: null }] };
+}
+
+/** Le nom affiché d'une séance libre : le sien, sinon celui de son type. */
+export function nomSeanceLibre(seance) {
+  return seance.nom || TYPES_LIBRES[seance.type]?.libelle || 'Séance libre';
+}
+
+/** Séance libre lue dans un fichier → objet propre et complet. */
+export function normaliserSeanceLibre(brute) {
+  const positif = (valeur) => {
+    const nombre = lireNombre(valeur);
+    return nombre !== null && nombre > 0 ? nombre : null;
+  };
+  const seance = nouvelleSeanceLibre(lireTexte(brute?.type), lireTexte(brute?.id) || nouvelId());
+  const effort = positif(brute?.effort);
+  return {
+    ...seance,
+    nom: lireTexte(brute?.nom),
+    date: lireDate(brute?.date) ?? seance.date,
+    duree: positif(brute?.duree),
+    distance: positif(brute?.distance),
+    effort: effort === null ? null : Math.min(10, Math.max(1, effort)),
+    fc: positif(brute?.fc),
+    notes: lireTexte(brute?.notes),
+    exercices: (Array.isArray(brute?.exercices) ? brute.exercices : []).map((exercice) => ({
+      id: lireTexte(exercice?.id) || nouvelId(),
+      nom: lireTexte(exercice?.nom) || 'Exercice sans nom',
+      unite: exercice?.unite === 'temps' ? 'temps' : 'reps',
+      series: (Array.isArray(exercice?.series) ? exercice.series : [])
+        .map((serie) => ({ charge: lireNombre(serie?.charge), repetitions: lireNombre(serie?.repetitions) })),
+    })),
+    creeLe: lireTexte(brute?.creeLe) || seance.creeLe,
+    modifieLe: lireTexte(brute?.modifieLe) || seance.modifieLe,
+  };
+}
+
+/** Pas lus dans un fichier : un seul nombre par jour, les lignes illisibles sont ignorées. */
+export function normaliserPas(liste) {
+  const parDate = new Map();
+  for (const brut of Array.isArray(liste) ? liste : []) {
+    const date = lireDate(brut?.date);
+    const nombre = lireNombre(brut?.nombre);
+    if (date && nombre !== null && nombre >= 0) parDate.set(date, { date, nombre: Math.round(nombre) });
+  }
+  return [...parDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function normaliserSemaine(brute, position) {
   return {
     id: lireTexte(brute?.id) || nouvelId(),
@@ -294,9 +392,15 @@ export function normaliserBloc(brut) {
    Comptages et fichiers de sauvegarde
    -------------------------------------------------------------------------- */
 
-/** Compte les blocs, semaines, jours, exercices et séries faites. */
-export function compter(blocs) {
-  const total = { blocs: blocs.length, semaines: 0, jours: 0, exercices: 0, seriesFaites: 0 };
+/**
+ * Compte les blocs, semaines, jours, exercices et séries faites ; et, s'ils sont donnés,
+ * les séances libres et les jours de pas (v23).
+ */
+export function compter(blocs, { seancesLibres = null, pas = null } = {}) {
+  const total = {
+    blocs: blocs.length, semaines: 0, jours: 0, exercices: 0, seriesFaites: 0,
+    seancesLibres: seancesLibres?.length ?? 0, joursDePas: pas?.length ?? 0,
+  };
   for (const bloc of blocs) {
     for (const semaine of bloc.semaines) {
       total.semaines += 1;
@@ -312,19 +416,26 @@ export function compter(blocs) {
   return total;
 }
 
-/** Prépare le contenu d'un fichier de sauvegarde. */
-export function construireSauvegarde(blocs) {
+/**
+ * Prépare le contenu d'un fichier de sauvegarde, à partir de tout ce que contient l'app :
+ * { blocs, seancesLibres, pas } (voir lireTout dans db.js).
+ */
+export function construireSauvegarde({ blocs, seancesLibres = [], pas = [] }) {
   return {
     app: NOM_APP,
     format: VERSION_FORMAT,
     exporteLe: new Date().toISOString(),
     blocs,
+    seancesLibres,
+    pas,
   };
 }
 
 /**
  * Lit le texte d'un fichier de sauvegarde, le vérifie et le nettoie.
- * Renvoie { exporteLe, blocs } ou lance une erreur au message clair.
+ * Renvoie { exporteLe, blocs, seancesLibres, pas } ou lance une erreur au message clair.
+ * Fichier d'avant la v23 : seancesLibres et pas valent null (« pas dans ce fichier », ce qui
+ * n'est pas la même chose qu'une liste vide : voir remplacerTout dans db.js).
  */
 export function lireSauvegarde(texteJson) {
   let donnees;
@@ -342,5 +453,7 @@ export function lireSauvegarde(texteJson) {
   return {
     exporteLe: lireTexte(donnees.exporteLe) || null,
     blocs: donnees.blocs.map(normaliserBloc),
+    seancesLibres: Array.isArray(donnees.seancesLibres) ? donnees.seancesLibres.map(normaliserSeanceLibre) : null,
+    pas: Array.isArray(donnees.pas) ? normaliserPas(donnees.pas) : null,
   };
 }

@@ -274,19 +274,19 @@ body.avec-actions.avec-repos .ecran {
    -------------------------------------------------------------------------- */
 @media (min-width: 700px) {
   body:is([data-ecran="serie"], [data-ecran="vbt"], [data-ecran="sheets"],
-    [data-ecran="mise-a-jour"], [data-ecran="installer"], [data-ecran="bienvenue"], [data-ecran="jour"]) {
+    [data-ecran="mise-a-jour"], [data-ecran="installer"], [data-ecran="bienvenue"], [data-ecran="jour"], [data-ecran="libre"], [data-ecran="pas"]) {
     --largeur-page: 760px;
   }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran {
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran > * {
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran > * {
     grid-column: 1 / -1;
   }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"]) .ecran > .carte:not(.vide, .carte-large) {
+  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran > .carte:not(.vide, .carte-large) {
     grid-column: auto;
     align-self: start;
   }
@@ -1313,7 +1313,7 @@ body.avec-actions .repos {
   grid-column: 1 / -1;
 }
 
-/* Sauvegarde : une simple ligne, moins haute que les autres tuiles */
+/* Sauvegarde, quand elle est seule sur sa rangée : une simple ligne, moins haute que les autres tuiles */
 .tuile-ligne {
   flex-direction: row;
   align-items: center;

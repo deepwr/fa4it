@@ -4,16 +4,8 @@
 // une demi-seconde avec un an de mesures vidéo : ici, l'écran ne se fige pas pendant ce temps.
 // Lancé par sauvegarde.js ; renvoie { blob } (le fichier) ou { erreur }.
 
-import { completerBlocs } from './db.js';
+import { lireToutDans } from './db.js';
 import { construireSauvegarde } from './modele.js';
-
-function lireTout(magasin) {
-  return new Promise((resoudre, rejeter) => {
-    const demande = magasin.getAll();
-    demande.onsuccess = () => resoudre(demande.result);
-    demande.onerror = () => rejeter(demande.error);
-  });
-}
 
 function ouvrir() {
   return new Promise((resoudre, rejeter) => {
@@ -27,13 +19,9 @@ function ouvrir() {
 (async () => {
   try {
     const base = await ouvrir();
-    const transaction = base.transaction(['blocs', 'traces']);
-    const [blocs, traces] = await Promise.all([
-      lireTout(transaction.objectStore('blocs')),
-      lireTout(transaction.objectStore('traces')),
-    ]);
+    const donnees = await lireToutDans(base.transaction(['blocs', 'traces', 'reglages']));
     base.close();
-    const texte = JSON.stringify(construireSauvegarde(completerBlocs(blocs, traces)));
+    const texte = JSON.stringify(construireSauvegarde(donnees));
     self.postMessage({ blob: new Blob([texte], { type: 'application/json' }) });
   } catch (erreur) {
     self.postMessage({ erreur: String(erreur?.message ?? erreur) });

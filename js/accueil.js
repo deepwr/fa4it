@@ -10,11 +10,12 @@
 //     est gardée dans le stockage local de l'iPhone (localStorage).
 // Versets : Louis Segond 1910 (LSG), texte exact ; « … » = verset cité en partie.
 
-import { lireBlocs, lireReglage } from './db.js';
+import { lireBlocs, lirePas, lireReglage, lireSeancesLibres } from './db.js';
 import { echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
 import { MOUVEMENTS, compter } from './modele.js';
 import { avancement, resumePrescription } from './seance.js';
 import { avancementSeances } from './programmation.js';
+import { texteActivite } from './activite.js';
 import { ORDRE_MOUVEMENTS, pointsDuMouvement, texteEcart } from './suivi.js';
 
 /* ==========================================================================
@@ -109,10 +110,16 @@ export function versetDuJour() {
    ========================================================================== */
 
 async function informations() {
-  const blocs = await lireBlocs();
-  if (blocs.length === 0) {
-    return { seance: { vide: 'Aucun programme' }, suivi: [], programme: 'Aucun bloc', historique: 'Aucune séance', sauvegarde: await texteSauvegarde(blocs) };
-  }
+  const [blocs, libres, pas] = await Promise.all([lireBlocs(), lireSeancesLibres(), lirePas()]);
+  // Nombre de séances faites, tous blocs confondus, séances libres comprises (v23)
+  const faites = libres.length
+    + blocs.reduce((n, b) => n + b.semaines.reduce((m, s) => m + s.jours.filter((j) => j.dateRealisee).length, 0), 0);
+  const communes = {
+    activite: texteActivite(libres, pas),
+    historique: faites > 0 ? pluriel(faites, 'séance faite', 'séances faites') : 'Aucune séance',
+    sauvegarde: await texteSauvegarde(blocs, libres),
+  };
+  if (blocs.length === 0) return { ...communes, seance: { vide: 'Aucun programme' }, suivi: [], programme: 'Aucun bloc' };
   // Même bloc et même « prochaine séance » que l'écran Séance
   const idChoisi = await lireReglage('blocSeance');
   const bloc = blocs.find((b) => b.id === idChoisi) ?? blocs[0];
@@ -121,14 +128,11 @@ async function informations() {
     const jour = semaine.jours.find((j) => !j.dateRealisee);
     if (jour) { prochaine = { semaine, jour }; break; }
   }
-  // Nombre de séances faites, tous blocs confondus
-  const faites = blocs.reduce((n, b) => n + b.semaines.reduce((m, s) => m + s.jours.filter((j) => j.dateRealisee).length, 0), 0);
   return {
+    ...communes,
     seance: prochaine ? { ...prochaine, bloc } : { vide: 'Tout est fait' },
     suivi: derniersE1rm(blocs),
     programme: bloc.nom,
-    historique: faites > 0 ? pluriel(faites, 'séance faite', 'séances faites') : 'Aucune séance',
-    sauvegarde: await texteSauvegarde(blocs),
   };
 }
 
@@ -142,10 +146,10 @@ function derniersE1rm(blocs) {
     .filter(({ valeurs }) => valeurs.length > 0);
 }
 
-/** « Aujourd’hui », « Hier », « Il y a 3 jours », « Jamais » (⚠︎ après 7 jours s'il y a des séries faites). */
-async function texteSauvegarde(blocs) {
+/** « Aujourd’hui », « Hier », « Il y a 3 jours », « Jamais » (⚠︎ après 7 jours s'il y a des séries faites ou des séances libres). */
+async function texteSauvegarde(blocs, libres) {
   const derniere = await lireReglage('derniereSauvegarde');
-  if (!derniere) return compter(blocs).seriesFaites > 0 ? '⚠︎ Jamais' : 'Jamais';
+  if (!derniere) return compter(blocs).seriesFaites + libres.length > 0 ? '⚠︎ Jamais' : 'Jamais';
   const jours = Math.floor((Date.now() - new Date(derniere).getTime()) / 86400000);
   if (jours <= 0) return 'Aujourd’hui';
   if (jours === 1) return 'Hier';
@@ -161,6 +165,7 @@ const ICONES = {
   seance: '<path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/>',
   programme: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   suivi: '<path d="M3 20h18"/><path d="M4 16l5-6 4 3 7-8"/>',
+  activite: '<path d="M2 12.5h4l3-8 5 15 3-7h5"/>',
   historique: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   sauvegarde: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   accueil: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -269,9 +274,10 @@ async function ecranAccueil() {
       <nav class="tuiles" aria-label="Pages de l’app">
         ${tuileSeance(infos.seance)}
         ${tuileSuivi(infos.suivi)}
+        ${tuile('activite', 'Activité', infos.activite)}
         ${tuile('programme', 'Programme', infos.programme)}
         ${tuile('historique', 'Historique', infos.historique)}
-        ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde, infos.suivi.length > 0 ? ' tuile-large tuile-ligne' : '')}
+        ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde, infos.suivi.length > 0 ? '' : ' tuile-large tuile-ligne')}
       </nav>
     `,
   };

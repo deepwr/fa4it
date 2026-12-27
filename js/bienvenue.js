@@ -7,7 +7,7 @@
 // Elle ne s'affiche qu'une fois, et jamais si l'app contient déjà des données.
 // Aussi ici : la carte « Jours d'entraînement », reprise dans Sauvegarde › Vos réglages.
 
-import { lireReglage, ecrireReglage, lireBlocs, demanderStockagePersistant } from './db.js';
+import { lireReglage, ecrireReglage, lireBlocs, lireSeancesLibres, lirePas, demanderStockagePersistant } from './db.js';
 import { CLE_JOURS, joursEntrainement } from './import-coach.js';
 import { carteReglageSheets, lectureSheetsPossible } from './sheets.js';
 import { afficherMessage } from './ui.js';
@@ -27,7 +27,7 @@ function signalerChangement() {
  */
 export async function adresseDeDepart() {
   if ((await lireReglage(CLE_BIENVENUE)) === 'faite') return null;
-  if ((await lireBlocs()).length > 0) {
+  if ((await lireBlocs()).length + (await lireSeancesLibres()).length + (await lirePas()).length > 0) {
     await ecrireReglage(CLE_BIENVENUE, 'faite');
     return null;
   }

@@ -20,37 +20,54 @@ let minuteurMessage = null;
 let annulationEnCours = null;   // ce que fait le bouton « Annuler » du message affiché
 
 /**
- * Demande une date dans une petite fenêtre (v21). Renvoie « AAAA-MM-JJ »,
- * ou null si la personne annule.
+ * Pose une question dans une petite fenêtre (v23). « contenu » : le HTML des champs, chacun avec
+ * un attribut name. Renvoie leurs valeurs ({ date: '2026-12-27', … }), ou null si la personne annule.
+ * « autre » : le texte d'un bouton de plus (ex. « Supprimer ») ; la réponse est alors { autre: true }.
  */
-export function demanderDate({ titre, texte = '', valeur = '', valider = 'Continuer' }) {
+export function demander({ titre, contenu, valider = 'Continuer', autre = '' }) {
   return new Promise((resoudre) => {
     const boite = document.createElement('dialog');
     boite.className = 'boite-dialogue';
     boite.innerHTML = `
       <form method="dialog" class="boite-contenu">
         <h2>${echapper(titre)}</h2>
-        ${texte ? `<p>${echapper(texte)}</p>` : ''}
-        <div class="groupe">
-          <label class="etiquette" for="date-demandee">Date</label>
-          <input id="date-demandee" class="champ" type="date" value="${echapper(valeur)}" required>
-        </div>
+        ${contenu}
         <div class="boite-actions">
           <button class="bouton bouton-secondaire" type="button" data-fermer>Annuler</button>
           <button class="bouton" type="submit">${echapper(valider)}</button>
         </div>
+        ${autre ? `<button class="bouton bouton-alerte bouton-petit" type="button" data-autre>${echapper(autre)}</button>` : ''}
       </form>`;
     document.body.append(boite);
-    const champ = boite.querySelector('input');
+    const formulaire = boite.querySelector('form');
     let reponse = null;
     boite.querySelector('[data-fermer]').addEventListener('click', () => boite.close());
-    boite.querySelector('form').addEventListener('submit', () => { reponse = champ.value || null; });
+    boite.querySelector('[data-autre]')?.addEventListener('click', () => { reponse = { autre: true }; boite.close(); });
+    formulaire.addEventListener('submit', () => { reponse = Object.fromEntries(new FormData(formulaire)); });
     boite.addEventListener('close', () => {
       boite.remove();
       resoudre(reponse);
     });
     boite.showModal();
   });
+}
+
+/**
+ * Demande une date dans une petite fenêtre (v21). Renvoie « AAAA-MM-JJ »,
+ * ou null si la personne annule.
+ */
+export async function demanderDate({ titre, texte = '', valeur = '', valider = 'Continuer' }) {
+  const reponse = await demander({
+    titre,
+    valider,
+    contenu: `
+      ${texte ? `<p>${echapper(texte)}</p>` : ''}
+      <div class="groupe">
+        <label class="etiquette" for="date-demandee">Date</label>
+        <input id="date-demandee" class="champ" name="date" type="date" value="${echapper(valeur)}" required>
+      </div>`,
+  });
+  return reponse?.date || null;
 }
 
 /**
@@ -175,6 +192,11 @@ export function formaterNombre(nombre) {
   return String(nombre).replace('.', ',');
 }
 
+/** 12345 → « 12 345 » (espace fine insécable, comme dans l'app Santé). */
+export function formaterMilliers(nombre) {
+  return Math.round(nombre).toLocaleString('fr-FR');
+}
+
 /** Arrondit au 0,5 le plus proche : 7,3 → 7,5 ; 102,2 → 102. */
 export function arrondirAuDemi(nombre) {
   return Math.round(nombre * 2) / 2;
@@ -189,6 +211,20 @@ export function formaterDate(dateIso) {
   if (!dateIso) return '—';
   const [annee, mois, jour] = dateIso.slice(0, 10).split('-');
   return `${jour}/${mois}/${annee}`;
+}
+
+/**
+ * Texte comparable pour une recherche : sans majuscules, sans accents, tirets réguliers.
+ * « Gainage – côté » et « gainage - cote » deviennent identiques.
+ */
+export function simplifier(texte) {
+  return String(texte ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[‐-―−]/g, '-');
+}
+
+/** « 2026-11-27 » → date locale (minuit), sans décalage de fuseau. */
+export function dateLocale(dateIso) {
+  const [annee, mois, jour] = dateIso.slice(0, 10).split('-').map(Number);
+  return new Date(annee, mois - 1, jour);
 }
 
 /** « 2026-11-16 » → « lun. 16 nov. » ; l'année est ajoutée si ce n'est pas l'année en cours (v22). */

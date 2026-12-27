@@ -8,8 +8,14 @@
 //              Elles pèsent 90 % des données mais aucun écran ne les affiche : rangées à part,
 //              elles ne sont plus relues à chaque écran. Dans le bloc, la mesure garde
 //              seulement leur numéro (serie.vbt.trace) ;
-// - reglages : des petites valeurs (ex. date de la dernière sauvegarde) et la
-//              copie de secours faite avant chaque import ou effacement.
+// - reglages : des petites valeurs (ex. date de la dernière sauvegarde), la copie de
+//              secours faite avant chaque import ou effacement et, depuis la v23 :
+//              · les séances libres, une par enregistrement (clé « libre: » + identifiant) ;
+//              · les pas, un enregistrement par jour (clé « pas: » + date).
+//
+// Pourquoi pas un magasin à part pour les séances libres et les pas ? Il faudrait augmenter
+// VERSION_BASE, et l'app d'avant (v22) ne pourrait alors plus ouvrir la base si l'on devait y
+// revenir (voir mise-a-jour.md, « En cas de problème »). Ainsi, elle les ignore simplement.
 //
 // Les autres fichiers ne voient pas la différence : on peut toujours enregistrer un bloc
 // dont une mesure contient sa trajectoire (serie.vbt.trajectoire) ; elle est rangée à part
@@ -24,6 +30,11 @@ const NOM_BASE = 'fa4it';
 const VERSION_BASE = 2;   // v17 : magasin « traces » (migration plus bas)
 const CLE_COPIE = 'copieDeSecours';
 const CLE_RESUME_COPIE = 'copieDeSecoursResume';   // date, raison, nombres : sans relire la copie entière
+const PREFIXE_LIBRE = 'libre:';   // v23 : une séance libre par enregistrement de « reglages »
+const PREFIXE_PAS = 'pas:';       // v23 : les pas d'un jour par enregistrement de « reglages »
+
+/** Tous les enregistrements dont la clé commence par ce préfixe. */
+const commencantPar = (prefixe) => IDBKeyRange.bound(prefixe, `${prefixe}\uffff`);
 
 let promesseBase = null;
 
@@ -163,11 +174,8 @@ function remettreTraces(bloc, parId) {
   return bloc;
 }
 
-/**
- * Blocs complets (trajectoires remises dans les mesures), du plus récent au plus ancien.
- * Fonction pure, sans accès à la base : sert aussi au « worker » qui prépare l'export.
- */
-export function completerBlocs(blocs, traces) {
+/** Blocs complets (trajectoires remises dans les mesures), du plus récent au plus ancien. */
+function completerBlocs(blocs, traces) {
   const parId = new Map(traces.map((trace) => [trace.id, trace]));
   return blocs
     .map((bloc) => remettreTraces(bloc, parId))
@@ -176,7 +184,7 @@ export function completerBlocs(blocs, traces) {
 
 /** Résumé de la copie de secours : ce que l'écran Sauvegarde affiche. */
 function resumeCopie(copie) {
-  return { date: copie.date, raison: copie.raison, total: compter(copie.blocs) };
+  return { date: copie.date, raison: copie.raison, total: compter(copie.blocs, copie) };
 }
 
 /* --------------------------------------------------------------------------
@@ -218,17 +226,34 @@ export async function lireBloc(id) {
 }
 
 /**
- * Tous les blocs AVEC leurs trajectoires remises dans les mesures (serie.vbt.trajectoire),
- * comme avant la v17. Plus lent : seulement pour l'export et la copie de secours.
+ * Tout ce que contient l'app : { blocs, seancesLibres, pas }, les blocs AVEC leurs trajectoires
+ * remises dans les mesures (serie.vbt.trajectoire), comme avant la v17. Plus lent que lireBlocs :
+ * seulement pour l'export et la copie de secours.
  */
-export async function lireBlocsComplets() {
+export async function lireTout() {
   const base = await ouvrirBase();
-  const transaction = base.transaction(['blocs', 'traces']);
-  const [blocs, traces] = await Promise.all([
+  return lireToutDans(base.transaction(['blocs', 'traces', 'reglages']));
+}
+
+/** La même lecture, dans une transaction déjà ouverte : sert aussi au « worker » qui prépare l'export. */
+export async function lireToutDans(transaction) {
+  const reglages = transaction.objectStore('reglages');
+  const [blocs, traces, libres, pas] = await Promise.all([
     attendre(transaction.objectStore('blocs').getAll()),
     attendre(transaction.objectStore('traces').getAll()),
+    attendre(reglages.getAll(commencantPar(PREFIXE_LIBRE))),
+    attendre(reglages.getAll(commencantPar(PREFIXE_PAS))),
   ]);
-  return completerBlocs(blocs, traces);
+  return rassembler(blocs, traces, libres, pas);
+}
+
+/** Met en forme ce qui vient d'être lu dans la base (libres et pas : enregistrements { cle, valeur }). */
+function rassembler(blocs, traces, libres, pas) {
+  return {
+    blocs: completerBlocs(blocs, traces),
+    seancesLibres: rangerLibres(libres),
+    pas: pas.map(({ valeur }) => valeur),   // la base les rend par clé, donc par date
+  };
 }
 
 /** La trajectoire d'une mesure ({ pas, x, y }), ou null. */
@@ -341,15 +366,129 @@ function remplacerDansTransaction(transaction, blocs) {
   };
 }
 
+/** Remplace tous les enregistrements d'un préfixe par une nouvelle liste (dans une transaction ouverte sur « reglages »). */
+function remplacerEnregistrements(transaction, prefixe, liste, identifiant) {
+  const reglages = transaction.objectStore('reglages');
+  reglages.delete(commencantPar(prefixe));
+  for (const valeur of liste) reglages.put({ cle: prefixe + valeur[identifiant], valeur });
+}
+
+/** Remplace blocs, séances libres et pas dans une transaction ouverte sur les trois magasins. */
+function toutRemplacerDans(transaction, { blocs, seancesLibres = null, pas = null }) {
+  remplacerDansTransaction(transaction, blocs);
+  if (seancesLibres) remplacerEnregistrements(transaction, PREFIXE_LIBRE, seancesLibres, 'id');
+  if (pas) remplacerEnregistrements(transaction, PREFIXE_PAS, pas, 'date');
+}
+
 /**
- * Remplace tous les blocs par une nouvelle liste.
+ * Remplace toutes les données de l'app : { blocs, seancesLibres, pas }.
+ * Une liste absente (null : fichier d'avant la v23) laisse telles quelles celles de l'app.
  * C'est « tout ou rien » : si une écriture échoue, les anciennes données restent intactes.
  */
-export async function remplacerTousLesBlocs(blocs) {
+export async function remplacerTout(donnees) {
   const base = await ouvrirBase();
-  const transaction = base.transaction(['blocs', 'traces'], 'readwrite');
-  remplacerDansTransaction(transaction, blocs);
+  const transaction = base.transaction(['blocs', 'traces', 'reglages'], 'readwrite');
+  toutRemplacerDans(transaction, donnees);
   await terminer(transaction);
+}
+
+/* --------------------------------------------------------------------------
+   Séances libres (v23)
+   -------------------------------------------------------------------------- */
+
+/** Enregistrements { cle, valeur } → séances, de la plus récente à la plus ancienne. */
+function rangerLibres(enregistrements) {
+  return enregistrements
+    .map(({ valeur }) => valeur)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.creeLe ?? '').localeCompare(a.creeLe ?? ''));
+}
+
+/** Toutes les séances libres, de la plus récente à la plus ancienne. */
+export async function lireSeancesLibres() {
+  const base = await ouvrirBase();
+  return rangerLibres(await attendre(base.transaction('reglages').objectStore('reglages').getAll(commencantPar(PREFIXE_LIBRE))));
+}
+
+/** Une séance libre, ou null si elle n'existe pas (encore). */
+export function lireSeanceLibre(id) {
+  return lireReglage(PREFIXE_LIBRE + id);
+}
+
+export async function enregistrerSeanceLibre(seance) {
+  seance.modifieLe = new Date().toISOString();
+  await ecrireReglage(PREFIXE_LIBRE + seance.id, seance);
+  return seance;
+}
+
+/**
+ * Lit une séance libre, la modifie et l'enregistre en une seule opération (comme modifierBloc).
+ * « creer » : fonction qui fournit une séance neuve si elle n'existe pas encore ; sans elle,
+ * une séance absente est une erreur. Renvoie { seance, nouvelle }.
+ */
+export async function modifierSeanceLibre(id, modification, { creer = null } = {}) {
+  const base = await ouvrirBase();
+  return new Promise((resoudre, rejeter) => {
+    const transaction = base.transaction('reglages', 'readwrite');
+    const reglages = transaction.objectStore('reglages');
+    let resultat = null;
+    let probleme = null;
+
+    const lecture = reglages.get(PREFIXE_LIBRE + id);
+    lecture.onsuccess = () => {
+      try {
+        const seance = lecture.result?.valeur ?? creer?.();
+        if (!seance) throw new Error('Cette séance n’existe plus.');
+        modification(seance);
+        seance.modifieLe = new Date().toISOString();
+        reglages.put({ cle: PREFIXE_LIBRE + id, valeur: seance });
+        resultat = { seance, nouvelle: !lecture.result };
+      } catch (erreur) {
+        probleme = erreur;
+        transaction.abort();
+      }
+    };
+
+    transaction.oncomplete = () => resoudre(resultat);
+    transaction.onerror = () => rejeter(probleme ?? transaction.error);
+    transaction.onabort = () => rejeter(probleme ?? transaction.error ?? new Error('Enregistrement annulé.'));
+  });
+}
+
+export function supprimerSeanceLibre(id) {
+  return supprimerReglage(PREFIXE_LIBRE + id);
+}
+
+/* --------------------------------------------------------------------------
+   Pas (v23)
+   -------------------------------------------------------------------------- */
+
+/** Les pas de chaque jour connu, du plus ancien au plus récent : [{ date, nombre }]. */
+export async function lirePas() {
+  const base = await ouvrirBase();
+  const enregistrements = await attendre(base.transaction('reglages').objectStore('reglages').getAll(commencantPar(PREFIXE_PAS)));
+  return enregistrements.map(({ valeur }) => valeur);
+}
+
+/**
+ * Écrit les pas de plusieurs jours, en une seule opération. « nombre » null efface le jour.
+ * Renvoie ce que ces jours valaient avant, sous la même forme : de quoi tout annuler.
+ */
+export async function enregistrerPas(jours) {
+  const base = await ouvrirBase();
+  const transaction = base.transaction('reglages', 'readwrite');
+  const reglages = transaction.objectStore('reglages');
+  const avant = [];
+  for (const { date, nombre } of jours) {
+    const cle = PREFIXE_PAS + date;
+    const lecture = reglages.get(cle);
+    lecture.onsuccess = () => {
+      avant.push({ date, nombre: lecture.result?.valeur.nombre ?? null });
+      if (nombre === null) reglages.delete(cle);
+      else reglages.put({ cle, valeur: { date, nombre } });
+    };
+  }
+  await terminer(transaction);
+  return avant;
 }
 
 /* --------------------------------------------------------------------------
@@ -369,11 +508,18 @@ export async function ecrireReglage(cle, valeur) {
   await terminer(transaction);
 }
 
+async function supprimerReglage(cle) {
+  const base = await ouvrirBase();
+  const transaction = base.transaction('reglages', 'readwrite');
+  transaction.objectStore('reglages').delete(cle);
+  await terminer(transaction);
+}
+
 /* --------------------------------------------------------------------------
    Copie de secours
    Juste avant une opération qui remplace des données (import du coach, import
-   d'une sauvegarde, exemple, effacement), l'app garde une copie de tous les
-   blocs dans les réglages. Une seule copie : la suivante remplace la précédente.
+   d'une sauvegarde, exemple, effacement), l'app garde une copie de toutes les
+   données dans les réglages. Une seule copie : la suivante remplace la précédente.
    Elle protège d'une fausse manœuvre, pas de la perte de l'iPhone (elle est
    stockée au même endroit que les données) : l'export reste indispensable.
    -------------------------------------------------------------------------- */
@@ -394,17 +540,20 @@ function effacerCopie(transaction) {
   reglages.delete(CLE_RESUME_COPIE);
 }
 
-/** Garde une copie de tous les blocs. « raison » complète la phrase « faite avant … ». */
+/** Vrai s'il n'y a ni bloc, ni séance libre, ni pas. */
+const toutEstVide = ({ blocs, seancesLibres, pas }) => blocs.length + seancesLibres.length + pas.length === 0;
+
+/** Garde une copie de toutes les données. « raison » complète la phrase « faite avant … ». */
 export async function garderCopieDeSecours(raison) {
-  const blocs = await lireBlocsComplets();
-  if (blocs.length === 0) return;   // rien à protéger : la copie précédente est conservée
+  const donnees = await lireTout();
+  if (toutEstVide(donnees)) return;   // rien à protéger : la copie précédente est conservée
   const base = await ouvrirBase();
   const transaction = base.transaction('reglages', 'readwrite');
-  ecrireCopie(transaction, { date: new Date().toISOString(), raison, blocs });
+  ecrireCopie(transaction, { date: new Date().toISOString(), raison, ...donnees });
   await terminer(transaction);
 }
 
-/** La copie de secours complète ({ date, raison, blocs }), ou null s'il n'y en a pas. Lente : seulement pour la restaurer. */
+/** La copie de secours complète ({ date, raison, blocs, seancesLibres, pas }), ou null s'il n'y en a pas. Lente : seulement pour la restaurer. */
 export function lireCopieDeSecours() {
   return lireReglage(CLE_COPIE);
 }
@@ -425,6 +574,7 @@ export async function supprimerCopieDeSecours() {
  * Remet la copie de secours à la place des données actuelles, en une seule
  * transaction (tout ou rien). Les données actuelles deviennent la nouvelle copie :
  * on peut donc revenir en arrière en restaurant à nouveau.
+ * Une copie faite avant la v23 n'a ni séances libres ni pas : ceux de l'app sont gardés.
  */
 export async function restaurerCopieDeSecours(raisonNouvelleCopie) {
   const base = await ouvrirBase();
@@ -444,17 +594,17 @@ export async function restaurerCopieDeSecours(raisonNouvelleCopie) {
         return;
       }
       const lectureActuels = magasinBlocs.getAll();
+      const lectureLibres = magasinReglages.getAll(commencantPar(PREFIXE_LIBRE));
+      const lecturePas = magasinReglages.getAll(commencantPar(PREFIXE_PAS));
       const lectureTraces = transaction.objectStore('traces').getAll();
-      lectureTraces.onsuccess = () => {
+      lectureTraces.onsuccess = () => {   // la dernière demandée : les autres sont déjà lues
         // Les données actuelles, trajectoires comprises, deviennent la nouvelle copie
-        const parId = new Map(lectureTraces.result.map((trace) => [trace.id, trace]));
-        const actuels = lectureActuels.result.map((bloc) => remettreTraces(bloc, parId));
-        const aRestaurer = structuredClone(copie.blocs);
-        remplacerDansTransaction(transaction, aRestaurer);
-        if (actuels.length > 0) {
-          ecrireCopie(transaction, { date: new Date().toISOString(), raison: raisonNouvelleCopie, blocs: actuels });
-        } else {
+        const actuelles = rassembler(lectureActuels.result, lectureTraces.result, lectureLibres.result, lecturePas.result);
+        toutRemplacerDans(transaction, structuredClone({ blocs: copie.blocs, seancesLibres: copie.seancesLibres, pas: copie.pas }));
+        if (toutEstVide(actuelles)) {
           effacerCopie(transaction);
+        } else {
+          ecrireCopie(transaction, { date: new Date().toISOString(), raison: raisonNouvelleCopie, ...actuelles });
         }
       };
     };

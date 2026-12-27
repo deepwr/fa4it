@@ -140,9 +140,19 @@ function garderMinuteur() {
   } catch { /* stockage plein ou bloqué : le minuteur marche quand même */ }
 }
 
+/** Un bouton qui lance un repos { min, max } ; « adresse » : l'écran où ramène le minuteur. */
+function htmlBoutonRepos(fourchette, adresse) {
+  return `<button class="bouton bouton-secondaire bouton-petit bouton-icone" type="button" data-action="repos-lancer" data-min="${fourchette.min}" data-max="${fourchette.max}" data-adresse="${echapper(adresse)}">${ICONE_REPOS}Repos ${ecrireFourchette(fourchette)}</button>`;
+}
+
 /** Le bouton « Repos 3-6 min » d'un exercice. */
 export function boutonRepos(ids, exercice) {
-  return `<button class="bouton bouton-secondaire bouton-petit bouton-icone" type="button" data-action="repos-lancer" data-min="${reposDe(exercice).min}" data-max="${reposDe(exercice).max}" data-adresse="#/seance/${echapper(ids.bloc)}/${echapper(ids.semaine)}/${echapper(ids.jour)}">${ICONE_REPOS}Repos ${ecrireFourchette(reposDe(exercice))}</button>`;
+  return htmlBoutonRepos(reposDe(exercice), `#/seance/${ids.bloc}/${ids.semaine}/${ids.jour}`);
+}
+
+/** Le même, avec la durée par défaut : pour une séance libre (v23), sans consigne du coach. */
+export function boutonReposParDefaut(adresse) {
+  return htmlBoutonRepos({ min: reglages.duree, max: reglages.duree }, adresse);
 }
 
 const ICONE_REPOS = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5"/></svg>';

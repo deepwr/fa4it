@@ -8,7 +8,7 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v22';
+const VERSION = 'v23';
 const CACHE = `fa4it-${VERSION}`;
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
@@ -23,6 +23,7 @@ const FICHIERS = [
   'historique.css',
   'suivi.css',
   'labo.css',
+  'activite.css',
   'icons/apple-touch-icon.png',
   'icons/icone-192.png',
   'icons/icone-512.png',
@@ -53,6 +54,9 @@ const FICHIERS = [
   'js/records.js',
   'js/disques.js',
   'js/export-worker.js',
+  'js/activite.js',
+  'js/libre.js',
+  'js/pas.js',
 ];
 
 // Sur le Mac (Live Server), on va d'abord chercher les fichiers sur le réseau

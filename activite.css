@@ -1,0 +1,163 @@
+/* ==========================================================================
+   FA 4 IT — activite.css (v23)
+   Styles de la page Activité, des séances libres et des pas.
+   Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
+   variables définies en haut de styles.css.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Page Activité (voir js/activite.js)
+   -------------------------------------------------------------------------- */
+
+/* Les types de séance : une grille de boutons, deux par ligne sur iPhone.
+   L'icône est au-dessus du nom sur un petit écran, devant le nom dès qu'il y a la place. */
+.carte-types { container-type: inline-size; }
+
+.grille-types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-s);
+}
+
+.choix-type {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 0 14px;
+  border-radius: var(--arrondi-champ);
+  background: var(--champ);
+  color: var(--texte);
+  font-size: var(--taille-petite);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+
+@container (min-width: 320px) {
+  .grille-types { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+
+  .choix-type {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 54px;
+  }
+}
+
+.choix-type:active { transform: scale(0.97); }
+.choix-type .icone { flex: none; stroke: var(--accent); }
+
+/* Les pas : le dernier nombre à gauche, les sept derniers jours à droite */
+.carte-pas {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--texte);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+
+.carte-pas:active { transform: scale(0.99); }
+.carte-pas .chevron { font-size: 24px; }
+
+.carte-pas-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.grand-chiffre {
+  font-family: var(--police-chiffres);
+  font-size: 32px;
+  font-weight: 750;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-barres { flex: none; width: 140px; height: 68px; }
+.mini-barres .barre { fill: var(--courbe-reel); }
+.mini-barres .barre-vide { fill: var(--voile); }
+.mini-barres .axe { fill: var(--texte-secondaire); font-size: 11px; }
+
+/* --------------------------------------------------------------------------
+   Une séance libre (voir js/libre.js)
+   -------------------------------------------------------------------------- */
+
+.seance-libre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-m);
+}
+
+/* Une série : numéro, charge, ×, répétitions (ou secondes), retirer */
+.palier.palier-libre {
+  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem minmax(0, 1fr) var(--zone-tactile);
+}
+
+.champ-nom-exercice { font-weight: 700; }
+
+.retirer-serie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--zone-tactile);
+  height: var(--zone-tactile);
+  border: none;
+  border-radius: var(--arrondi-pilule);
+  background: none;
+  color: var(--texte-secondaire);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.retirer-serie:active { background: var(--champ); }
+
+/* Le champ et son bouton sur une ligne */
+.ajout-exercice { display: flex; gap: var(--espace-s); }
+.ajout-exercice .champ { flex: 1; }
+.ajout-exercice .bouton { flex: none; min-height: var(--hauteur-champ); }
+
+/* « Allure moyenne 5:42 /km », calculée pendant la frappe */
+.allure-libre { color: var(--texte-secondaire); font-variant-numeric: tabular-nums; }
+.allure-libre strong { color: var(--texte); }
+
+/* Dans les listes : l'icône du type devant le nom, une date un peu différente de la force */
+.titre-libre { display: flex; align-items: center; gap: 6px; }
+.titre-libre .icone { flex: none; stroke: var(--accent); }
+.ligne-libre .date-seance { background: var(--champ); }
+
+/* --------------------------------------------------------------------------
+   Les pas (voir js/pas.js) : le graphique reprend les classes de suivi.css
+   -------------------------------------------------------------------------- */
+
+.graphique-pas { border-radius: var(--espace-s); }
+.barre-pas { cursor: pointer; }
+.barre-pas path { fill: var(--courbe-reel); }
+.barre-pas.choisie path { fill: var(--accent); }
+.barre-pas.choisie .axe { fill: var(--texte); font-weight: 700; }
+.barre-pas.choisie .zone-point { fill: var(--voile); }
+
+.detail-pas {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-s);
+  min-height: 68px;
+}
+
+.detail-pas-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.detail-pas-texte strong { font-size: var(--taille-texte); font-variant-numeric: tabular-nums; }
+
+.tableau-pas th[scope="row"] { height: 38px; border-top: 1px solid var(--voile); color: var(--texte); font-weight: 500; }
+.tableau-pas .nombre { text-align: right; }
+
+.guide-pas > p:not(:first-of-type) { margin-top: var(--espace-m); }

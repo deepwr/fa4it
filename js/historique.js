@@ -3,15 +3,17 @@
 // à la plus ancienne, groupées par mois ; chacune ouvre sa séance.
 // v22 : recherche par exercice, séance, bloc ou note ; les charges de l'exercice cherché
 // s'affichent sous chaque séance.
+// v23 : les séances libres (renforcement, course…) sont dans la même liste, avec un filtre.
 // Ce fichier fournit aussi à la page Suivi (suivi.js) :
 //   - sectionsDuBloc : e1RM par mouvement sur tout le bloc et pour chaque semaine,
 //     séries exclues, last warm-ups (repère de forme du jour), vitesses enregistrées ;
 //   - htmlTableRpe : la table RPE utilisée, avec son contrôle.
 
-import { lireBlocs, lireReglage, ecrireReglage } from './db.js';
+import { lireBlocs, lireReglage, ecrireReglage, lireSeancesLibres } from './db.js';
 import { TABLE_RPE } from './rpe-table.js';
 import { calculerE1rm, seriesDuBloc, seriesDeLaSemaine, htmlResultats, verifierTable } from './e1rm.js';
-import { echapper, carteVide, formaterNombre, pluriel, sansCoupure } from './ui.js';
+import { echapper, carteVide, dateLocale, formaterNombre, pluriel, sansCoupure, simplifier } from './ui.js';
+import { exercicesVisibles, ligneSeanceLibre, texteDeRecherche } from './libre.js';
 import { sectionVolume } from './records.js';
 import { resumeSeries } from './reperes.js';
 
@@ -194,25 +196,17 @@ export async function sectionsDuBloc(blocs) {
    4. La page Historique : les séances faites
    ========================================================================== */
 
-/** « 2026-11-27 » → date locale (minuit), sans décalage de fuseau. */
-function dateLocale(dateIso) {
-  const [annee, mois, jour] = dateIso.slice(0, 10).split('-').map(Number);
-  return new Date(annee, mois - 1, jour);
-}
-
 function moisEnTitre(date) {
   const texte = date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
-/** Texte comparable pour la recherche : sans majuscules, sans accents, tirets réguliers. */
-function simplifier(texte) {
-  return String(texte ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[‐-―−]/g, '-');
-}
-
-/** Toutes les séances faites, de la plus récente à la plus ancienne. */
-function seancesFaites(blocs) {
-  const seances = [];
+/**
+ * Toutes les séances, de la plus récente à la plus ancienne : { date, bloc, semaine, jour, faites,
+ * filmees } pour la force, { date, libre } pour une séance libre.
+ */
+function seancesFaites(blocs, libres) {
+  const seances = libres.map((libre) => ({ date: libre.date, libre }));
   for (const bloc of blocs) {
     for (const semaine of bloc.semaines) {
       for (const jour of semaine.jours) {
@@ -225,11 +219,11 @@ function seancesFaites(blocs) {
             if (serie.vbt) filmees += 1;
           }
         }
-        seances.push({ bloc, semaine, jour, faites, filmees });
+        seances.push({ date: jour.dateRealisee, bloc, semaine, jour, faites, filmees });
       }
     }
   }
-  return seances.sort((a, b) => b.jour.dateRealisee.localeCompare(a.jour.dateRealisee));
+  return seances.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /**
@@ -237,10 +231,12 @@ function seancesFaites(blocs) {
  * des exercices ou dans les notes. Renvoie null si elle ne correspond pas, sinon les exercices
  * dont le nom contient tous les mots (« pause » → chaque squat pause, avec ses charges).
  */
-function chercher({ bloc, jour }, mots) {
-  const texte = simplifier([jour.nom, bloc.nom, jour.notes, ...jour.exercices.map((e) => e.nom)].join(' '));
+function chercher({ bloc, jour, libre }, mots) {
+  const texte = simplifier(libre
+    ? texteDeRecherche(libre)
+    : [jour.nom, bloc.nom, jour.notes, ...jour.exercices.map((e) => e.nom)].join(' '));
   if (!mots.every((mot) => texte.includes(mot))) return null;
-  return jour.exercices.filter((exercice) => {
+  return (libre ? exercicesVisibles(libre) : jour.exercices).filter((exercice) => {
     const nom = simplifier(exercice.nom);
     return mots.length > 0 && mots.every((mot) => nom.includes(mot));
   });
@@ -275,15 +271,24 @@ function ligneSeance({ bloc, semaine, jour, faites, filmees, trouves }, avecBloc
   `;
 }
 
-// Les séances de l'écran affiché et la recherche en cours (gardée si l'on ouvre une séance puis revient)
+// Les séances de l'écran affiché ; la recherche et le filtre en cours (gardés si l'on ouvre une séance puis revient)
 let seancesAffichees = [];
 let recherche = '';
+let filtre = 'toutes';
+const FILTRES = { toutes: 'Toutes', force: 'Force', libres: 'Libres' };
+
+/** Les séances du filtre choisi. */
+function seancesDuFiltre() {
+  if (filtre === 'toutes') return seancesAffichees;
+  return seancesAffichees.filter(({ libre }) => Boolean(libre) === (filtre === 'libres'));
+}
 
 /** Les séances qui correspondent à la recherche, groupées par mois, et la phrase qui les compte. */
 function resultats() {
   const mots = simplifier(recherche).split(/\s+/).filter(Boolean);
-  const avecBloc = new Set(seancesAffichees.map((s) => s.bloc.id)).size > 1;
-  const visibles = seancesAffichees
+  const candidates = seancesDuFiltre();
+  const avecBloc = new Set(candidates.filter((s) => s.bloc).map((s) => s.bloc.id)).size > 1;
+  const visibles = candidates
     .map((seance) => ({ ...seance, trouves: chercher(seance, mots) }))
     .filter((seance) => seance.trouves !== null);
   if (visibles.length === 0) {
@@ -295,18 +300,18 @@ function resultats() {
 
   const mois = [];
   for (const seance of visibles) {
-    const titre = moisEnTitre(dateLocale(seance.jour.dateRealisee));
+    const titre = moisEnTitre(dateLocale(seance.date));
     if (mois.at(-1)?.titre !== titre) mois.push({ titre, seances: [] });
     mois.at(-1).seances.push(seance);
   }
   return {
     compte: mots.length > 0
-      ? `${pluriel(visibles.length, 'séance trouvée', 'séances trouvées')} sur ${seancesAffichees.length}`
+      ? `${pluriel(visibles.length, 'séance trouvée', 'séances trouvées')} sur ${candidates.length}`
       : `${pluriel(visibles.length, 'séance faite', 'séances faites')}. Touchez une séance pour la revoir.`,
     liste: mois.map((m) => `
       <section class="carte carte-mois">
         <h2>${m.titre}</h2>
-        <div class="liste-seances">${m.seances.map((s) => ligneSeance(s, avecBloc)).join('')}</div>
+        <div class="liste-seances">${m.seances.map((s) => (s.libre ? ligneSeanceLibre(s.libre, s.trouves) : ligneSeance(s, avecBloc))).join('')}</div>
       </section>
     `).join(''),
   };
@@ -316,14 +321,27 @@ function resultats() {
 document.addEventListener('input', ({ target }) => {
   if (target.id !== 'recherche-historique') return;
   recherche = target.value;
+  actualiserListe();
+});
+
+function actualiserListe() {
   const { compte, liste } = resultats();
   document.getElementById('compte-historique').textContent = compte;
   document.getElementById('liste-historique').innerHTML = liste;
-});
+}
+
+function filtrer(bouton) {
+  filtre = bouton.dataset.filtre;
+  for (const puce of document.querySelectorAll('.filtre-historique .puce-periode')) {
+    puce.classList.toggle('active', puce === bouton);
+    puce.setAttribute('aria-pressed', String(puce === bouton));
+  }
+  actualiserListe();
+}
 
 async function ecranHistorique() {
   const blocs = await lireBlocs();
-  const seances = seancesFaites(blocs);
+  const seances = seancesFaites(blocs, await lireSeancesLibres());
   if (seances.length === 0) {
     return {
       titre: 'Historique',
@@ -331,8 +349,11 @@ async function ecranHistorique() {
     };
   }
   seancesAffichees = seances;
+  // Le filtre n'a de sens qu'avec les deux sortes de séances
+  const lesDeux = seances.some(({ libre }) => libre) && seances.some(({ jour }) => jour);
+  if (!lesDeux) filtre = 'toutes';
   const { compte, liste } = resultats();
-  const noms = [...new Set(seances.flatMap(({ jour }) => jour.exercices.map((exercice) => exercice.nom)))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const noms = [...new Set(seances.flatMap(({ jour, libre }) => (libre ? exercicesVisibles(libre) : jour.exercices).map((exercice) => exercice.nom)))].sort((a, b) => a.localeCompare(b, 'fr'));
 
   return {
     titre: 'Historique',
@@ -343,6 +364,10 @@ async function ecranHistorique() {
         <input id="recherche-historique" class="champ" type="search" placeholder="Exercice, séance, bloc, note…" value="${echapper(recherche)}" list="exercices-historique" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         <datalist id="exercices-historique">${noms.map((nom) => `<option value="${echapper(nom)}"></option>`).join('')}</datalist>
       </div>
+      ${lesDeux ? `
+        <div class="periodes filtre-historique" role="group" aria-label="Séances à afficher">
+          ${Object.entries(FILTRES).map(([cle, libelle]) => `<button class="puce-periode${cle === filtre ? ' active' : ''}" type="button" data-action="historique-filtrer" data-filtre="${cle}" aria-pressed="${cle === filtre}">${libelle}</button>`).join('')}
+        </div>` : ''}
       <p id="compte-historique" class="texte-secondaire" role="status">${compte}</p>
       <div id="liste-historique" class="liste-mois">${liste}</div>
     `,
@@ -360,6 +385,10 @@ async function choisirBloc(liste) {
 
 export const ecransHistorique = {
   historique: { onglet: 'historique', afficher: ecranHistorique },
+};
+
+export const boutonsHistorique = {
+  'historique-filtrer': filtrer,
 };
 
 export const changementsHistorique = {

@@ -11,12 +11,15 @@ import { demanderStockagePersistant } from './db.js';
 import { ecransProgrammation, boutonsProgrammation, changementsProgrammation } from './programmation.js';
 import { ecransSeance, boutonsSeance, changementsSeance } from './seance.js';
 import { ecransSuivi, boutonsSuivi } from './suivi.js';
-import { ecransHistorique, changementsHistorique } from './historique.js';
+import { ecransHistorique, boutonsHistorique, changementsHistorique } from './historique.js';
 import { ecransVitesse, boutonsVitesse, changementsVitesse } from './vitesse.js';
 import { ecranSauvegarde, boutonsSauvegarde, changementsSauvegarde } from './sauvegarde.js';
 import { ecransAccueil } from './accueil.js';
 import { ecransSheets } from './sheets.js';
 import { boutonsRepos, changementsRepos, demarrerRepos, garderEcranAllume } from './repos.js';
+import { ecransActivite } from './activite.js';
+import { ecransLibre, boutonsLibre, changementsLibre } from './libre.js';
+import { ecransPas, boutonsPas } from './pas.js';
 import { ecransBienvenue, boutonsBienvenue, adresseDeDepart } from './bienvenue.js';
 import {
   demarrerPile, noterChangementAdresse, noterTitre, restaurerPositionCourante, jouerTransition,
@@ -39,6 +42,9 @@ const ecrans = {
   ...ecransSeance,          // seance (voir seance.js)
   ...ecransSuivi,           // suivi (voir suivi.js)
   ...ecransHistorique,      // historique (voir historique.js)
+  ...ecransActivite,        // activité : séances libres et pas (v23, voir activite.js)
+  ...ecransLibre,           // une séance libre : renforcement, course… (v23, voir libre.js)
+  ...ecransPas,             // les pas, repris de l'app Santé (v23, voir pas.js)
   // Mesure vidéo (#/vbt/…) : le code (labo-vbt.js + vbt-analyse.js, ~80 Ko) n'est chargé
   // qu'à la première mesure, pas à l'ouverture de l'app (v18).
   vbt: { onglet: 'seance', afficher: async (parametres) => (await charger('./labo-vbt.js')).ecransLabo.vbt.afficher(parametres) },
@@ -252,6 +258,9 @@ const actionsBoutons = {
   ...boutonsSeance,
   ...boutonsRepos,
   ...boutonsSuivi,
+  ...boutonsHistorique,
+  ...boutonsLibre,
+  ...boutonsPas,
   ...boutonsLabo,
   ...boutonsVitesse,
   ...boutonsSauvegarde,
@@ -263,6 +272,7 @@ const actionsChangements = {
   ...changementsSeance,
   ...changementsRepos,
   ...changementsHistorique,
+  ...changementsLibre,
   ...changementsLabo,
   ...changementsVitesse,
   ...changementsSauvegarde,

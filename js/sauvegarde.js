@@ -7,7 +7,7 @@
 // de bouton « Rechercher une mise à jour » (elles s'installent seules) ni de Labo VBT.
 
 import {
-  lireBlocs, lireBlocsComplets, remplacerTousLesBlocs, lireReglage, ecrireReglage, etatStockage,
+  lireBlocs, lireSeancesLibres, lirePas, lireTout, remplacerTout, lireReglage, ecrireReglage, etatStockage,
   garderCopieDeSecours, lireResumeCopie, supprimerCopieDeSecours, restaurerCopieDeSecours,
 } from './db.js';
 import { compter, construireSauvegarde, lireSauvegarde } from './modele.js';
@@ -37,7 +37,7 @@ function preparerExport() {
       contenu = await preparerEnArrierePlan();   // l'écran reste fluide
     } catch (erreur) {
       console.warn('Export préparé sans worker :', erreur);
-      contenu = JSON.stringify(construireSauvegarde(await lireBlocsComplets()));
+      contenu = JSON.stringify(construireSauvegarde(await lireTout()));
     }
     fichierPret = new File([contenu], nom, { type: 'application/json' });
     return fichierPret;
@@ -66,13 +66,25 @@ function preparerEnArrierePlan() {
    -------------------------------------------------------------------------- */
 
 function resumeDonnees(total) {
-  return [
+  const morceaux = [
     pluriel(total.blocs, 'bloc'),
     pluriel(total.semaines, 'semaine'),
     pluriel(total.jours, 'jour'),
     pluriel(total.seriesFaites, 'série faite', 'séries faites'),
-  ].join(' · ');
+  ];
+  // v23 (absents du résumé d'une copie de secours plus ancienne)
+  if (total.seancesLibres > 0) morceaux.push(pluriel(total.seancesLibres, 'séance libre', 'séances libres'));
+  if (total.joursDePas > 0) morceaux.push(`${pluriel(total.joursDePas, 'jour')} de pas`);
+  return morceaux.join(' · ');
 }
+
+/** Ce que contient l'app, en nombres (sans relire les trajectoires). */
+async function compterTout() {
+  const [blocs, seancesLibres, pas] = await Promise.all([lireBlocs(), lireSeancesLibres(), lirePas()]);
+  return compter(blocs, { seancesLibres, pas });
+}
+
+const contientQuelqueChose = (total) => total.blocs + total.seancesLibres + total.joursDePas > 0;
 
 function nomDeFichier() {
   const maintenant = new Date();
@@ -117,8 +129,8 @@ async function versionInstallee() {
 
 /** Carte de rappel si des séances sont enregistrées et qu'aucun export n'a été fait depuis 7 jours. */
 export async function carteRappelSauvegarde() {
-  const total = compter(await lireBlocs());
-  if (total.seriesFaites === 0) return '';
+  const total = await compterTout();
+  if (total.seriesFaites + total.seancesLibres === 0) return '';
   const derniere = await lireReglage('derniereSauvegarde');
   const jours = joursDepuis(derniere);
   if (jours <= JOURS_AVANT_RAPPEL) return '';
@@ -151,8 +163,7 @@ function carteCopieDeSecours(copie) {
 }
 
 export async function ecranSauvegarde() {
-  const blocs = await lireBlocs();
-  const total = compter(blocs);
+  const total = await compterTout();
   const derniere = await lireReglage('derniereSauvegarde');
   const copie = await lireResumeCopie();
   const stockage = await etatStockage();
@@ -162,7 +173,7 @@ export async function ecranSauvegarde() {
   fichierPret = null;
   setTimeout(preparerExport, 300);
 
-  const rappel = total.blocs > 0 && joursDepuis(derniere) > JOURS_AVANT_RAPPEL;
+  const rappel = contientQuelqueChose(total) && joursDepuis(derniere) > JOURS_AVANT_RAPPEL;
 
   return `
     <section class="carte carte-large">
@@ -262,21 +273,25 @@ async function exporter() {
    -------------------------------------------------------------------------- */
 
 /** Remplace toutes les données, après confirmation s'il y a déjà des données. */
-async function remplacerAvecConfirmation(nouveauxBlocs, origine, raisonCopie) {
-  const actuel = compter(await lireBlocs());
-  const nouveau = compter(nouveauxBlocs);
+async function remplacerAvecConfirmation(donnees, origine, raisonCopie) {
+  const actuel = await compterTout();
+  const nouveau = compter(donnees.blocs, donnees);
 
-  if (actuel.blocs > 0) {
+  if (contientQuelqueChose(actuel)) {
+    // Fichier d'avant la v23 : il ne dit rien des séances libres ni des pas, on garde donc ceux de l'app
+    const gardes = donnees.seancesLibres === null && actuel.seancesLibres + actuel.joursDePas > 0
+      ? 'Ce fichier date d’avant les séances libres et les pas : ceux de l’app sont gardés.\n\n'
+      : '';
     const accord = window.confirm(
       `Remplacer vos données actuelles (${resumeDonnees(actuel)})\n` +
-      `par ${origine} (${resumeDonnees(nouveau)}) ?\n\n` +
+      `par ${origine} (${resumeDonnees(nouveau)}) ?\n\n${gardes}` +
       'Une copie de secours des données actuelles sera gardée (écran Sauvegarde).'
     );
     if (!accord) return;
   }
 
   await garderCopieDeSecours(raisonCopie);
-  await remplacerTousLesBlocs(nouveauxBlocs);
+  await remplacerTout(donnees);
   afficherMessage('Données chargées');
   signalerChangement();
 }
@@ -292,13 +307,13 @@ async function importer(champ) {
 
   const sauvegarde = lireSauvegarde(await fichier.text());
   const date = sauvegarde.exporteLe ? `, exporté le ${formaterDateHeure(sauvegarde.exporteLe)}` : '';
-  await remplacerAvecConfirmation(sauvegarde.blocs, `le fichier « ${fichier.name} »${date}`, `l’import du fichier « ${fichier.name} »`);
+  await remplacerAvecConfirmation(sauvegarde, `le fichier « ${fichier.name} »${date}`, `l’import du fichier « ${fichier.name} »`);
 }
 
 async function restaurerCopie() {
   const copie = await lireResumeCopie();
   if (!copie) return;
-  const actuel = compter(await lireBlocs());
+  const actuel = await compterTout();
   const accord = window.confirm(
     `Revenir à la copie du ${formaterDateHeure(copie.date)} (${resumeDonnees(copie.total)}) ?\n\n` +
     `Les données actuelles (${resumeDonnees(actuel)}) deviendront la nouvelle copie de secours : vous pourrez y revenir.`
@@ -317,8 +332,8 @@ async function supprimerCopie() {
 }
 
 async function toutEffacer() {
-  const total = compter(await lireBlocs());
-  if (total.blocs === 0) {
+  const total = await compterTout();
+  if (!contientQuelqueChose(total)) {
     afficherMessage('Il n’y a rien à effacer');
     return;
   }
@@ -326,7 +341,7 @@ async function toutEffacer() {
   if (!window.confirm('Dernière vérification : avez-vous exporté vos données ? Effacer quand même ?')) return;
 
   await garderCopieDeSecours('l’effacement des données');
-  await remplacerTousLesBlocs([]);
+  await remplacerTout({ blocs: [], seancesLibres: [], pas: [] });
   afficherMessage('Données effacées');
   signalerChangement();
 }
