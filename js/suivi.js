@@ -252,8 +252,10 @@ function htmlDetail(p) {
     : `e1RM non calculable (${echapper(p.raisonSansE1rm ?? 'série incomplète')})`;
   return sansCoupure(`
     <strong>${echapper(p.bloc)}${p.enCours ? ' (en cours)' : ''}</strong>
-    <span class="texte-secondaire">S${formaterNombre(p.semaine) || '?'} · ${echapper(p.jour)} · ${formaterDate(p.date)} · ${echapper(p.exercice)}, série ${p.numeroSerie}</span>
-    <span>${serie.join(' ')} → ${e1rm}</span>
+    <span class="texte-secondaire">${formaterDate(p.date)}, S${formaterNombre(p.semaine) || '?'} ${echapper(p.jour)}</span>
+    <span class="texte-secondaire">${echapper(p.exercice)}, série ${p.numeroSerie}</span>
+    <span>${serie.join(' ')}</span>
+    <span>${e1rm}</span>
   `);
 }
 
@@ -292,7 +294,7 @@ function htmlCarte(mouvement, tousLesPoints, periode) {
         <div><span class="etiquette-chiffre">e1RM</span><strong>${dernier.e1rm !== null ? formaterE1rm(dernier.e1rm) : '—'}</strong></div>
         <div><span class="etiquette-chiffre">vs précédent</span><strong>${texteEcart(ecart)}</strong></div>
       </div>
-      <p class="texte-secondaire">${sansCoupure(`Meilleur réel ${formaterNombre(meilleurReel)} kg · meilleur e1RM ${e1rms.length ? formaterE1rm(Math.max(...e1rms)) : '—'} · ${pluriel(points.length, 'bloc')}`)}</p>
+      <p class="texte-secondaire">${sansCoupure(`Sur ${pluriel(points.length, 'bloc')} : meilleur réel ${formaterNombre(meilleurReel)} kg${e1rms.length ? `, meilleur e1RM ${formaterE1rm(Math.max(...e1rms))}` : ''}`)}</p>
       ${htmlGraphique(mouvement, points, periode)}
       <div class="detail-point" id="detail-${mouvement}" data-point-choisi="${derniereCle}">${htmlDetail(dernier)}</div>
     </section>

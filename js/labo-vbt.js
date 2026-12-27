@@ -164,8 +164,8 @@ async function ecranMesure([idBloc, idSemaine, idJour, idExercice, liste = 'seri
     titre: exercice.nom,
     html: `
       <section class="carte">
-        <h2>Mesurer en vidéo · ${echapper(nom)}</h2>
-        <p class="texte-secondaire">${echapper(jour.nom)} · ${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</p>
+        <h2>Mesurer en vidéo, ${echapper(nom)}</h2>
+        <p class="texte-secondaire">${echapper(jour.nom)}<br>${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</p>
         ${ancienne}
         <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible (1080p à 60 i/s conseillé). La vidéo n’est ni gardée ni envoyée : seuls les chiffres le sont, et seulement si vous remplissez la série.</p>
         ${boutonVideo()}
@@ -183,7 +183,7 @@ function actionsMesure(vitesse = null) {
   const reperes = c
     ? ` data-adresse="${echapper(`#/seance/${c.bloc}/${c.semaine}/${c.jour}`)}" data-ligne="${echapper(`${c.liste === 'series' ? 'serie' : 'echauffement'}-${c.exercice}-${c.index}`)}"`
     : '';
-  const retour = `<button class="bouton bouton-secondaire bouton-retour" type="button" data-action="vbt-retour"${reperes}>‹ Séance</button>`;
+  const retour = `<button class="bouton bouton-secondaire bouton-retour" type="button" data-action="vbt-retour"${reperes}>Séance</button>`;
   return vitesse === null ? retour : `${retour}<button class="bouton" type="button" data-action="vbt-remplir">Remplir : ${format(vitesse)} m/s</button>`;
 }
 
@@ -274,7 +274,7 @@ async function chargerVideo(champ) {
   await allerA(video, 0.05);
   $('labo-temps-texte').textContent = `${format(video.currentTime)} s`;
 
-  $('labo-infos').textContent = `${video.videoWidth} × ${video.videoHeight} px · ${format(video.duration, 1)} s · ${Math.round(fichier.size / 1048576)} Mo`;
+  $('labo-infos').textContent = `${video.videoWidth} × ${video.videoHeight} px, ${format(video.duration, 1)} s, ${Math.round(fichier.size / 1048576)} Mo`;
   $('labo-cale').textContent = 'Touchez d’abord le disque.';
   $('labo-etat').textContent = 'Placez la vidéo, puis touchez le disque.';
   brancher();
@@ -467,9 +467,9 @@ function decrireCalage(debut) {
   const { a, b } = etat.cale;
   const angle = angleDeVue(etat.cale);
   let vue;
-  if (b / a > 1.08) vue = '⚠︎ cadre plus large que haut : vérifiez le bord du disque';
+  if (b / a > 1.08) vue = 'attention, cadre plus large que haut : vérifiez le bord du disque';
   else if (angle === 0) vue = 'disque vu de face';
-  else vue = `disque vu de biais (environ ${angle}°)${angle > 50 ? ' ⚠︎ très de biais : rapprochez-vous de l’axe de la barre' : ''}`;
+  else vue = `disque vu de biais (environ ${angle}°)${angle > 50 ? ', attention, très de biais : rapprochez-vous de l’axe de la barre' : ''}`;
   $('labo-cale').textContent = `${debut} : ${Math.round(2 * a)} px de haut, ${vue}.`;
 }
 
@@ -651,7 +651,7 @@ function arreter() {
    6. Résultats et diagnostic
    ========================================================================== */
 
-/** Moyenne des vitesses moyennes des reps sûres (sans ⚠︎), arrondie au centième, ou null. */
+/** Moyenne des vitesses moyennes des reps sûres (sans celles à vérifier), arrondie au centième, ou null. */
 function vitesseDeLaSerie(reps) {
   const fiables = reps.filter((r) => !r.douteuse);
   if (fiables.length === 0) return null;
@@ -664,12 +664,12 @@ function htmlRemplir(reps, moyenne) {
   if (!cible || reps.length === 0) return '';
   const notees = cible.repetitions;
   const avertissement = notees !== null && notees !== undefined && reps.length !== notees
-    ? `<p class="alerte">⚠︎ ${pluriel(reps.length, 'rep trouvée', 'reps trouvées')} pour ${pluriel(notees, 'notée', 'notées')} dans la série. Revoyez la vidéo avant de remplir : les répétitions ne seront pas modifiées.</p>`
+    ? `<p class="alerte">${pluriel(reps.length, 'rep trouvée', 'reps trouvées')} pour ${pluriel(notees, 'notée', 'notées')} dans la série. Revoyez la vidéo avant de remplir : les répétitions ne seront pas modifiées.</p>`
     : '';
   const quoi = cible.liste === 'series' ? 'la série' : 'le last warm-up';
   const suite = moyenne !== null
     ? `<p class="texte-secondaire">Pour mettre ${format(moyenne)} m/s dans ${quoi}, touchez « Remplir » en bas de l’écran. Le détail des reps et la trajectoire sont gardés avec, pas la vidéo.</p>`
-    : '<p class="alerte">Toutes les reps sont à vérifier (⚠︎) : rien à remplir. Recommencez avec le disque bien visible.</p>';
+    : '<p class="alerte">Toutes les reps sont à vérifier : rien à remplir. Recommencez avec le disque bien visible.</p>';
   return `${avertissement}${suite}`;
 }
 
@@ -687,7 +687,7 @@ function afficherResultats() {
       <td>${format(r.vitesseMax)}</td>
       <td>${Math.round(r.amplitude * 100)} cm</td>
       <td>${format(r.duree)} s</td>
-      <td>${r.douteuse ? '⚠︎ ' : ''}${Math.round(r.qualite * 100)} %</td>
+      <td${r.douteuse ? ' class="a-verifier"' : ''}>${Math.round(r.qualite * 100)} %${r.douteuse ? '<br>à vérifier' : ''}</td>
     </tr>`).join('');
 
   zone.innerHTML = `
@@ -696,14 +696,14 @@ function afficherResultats() {
       ? '<p class="alerte">Aucune rep trouvée. Vérifiez que le disque est bien suivi en revoyant la vidéo, ou placez le départ plus tôt.</p>'
       : `
         <p>Vitesse moyenne de la série : <strong>${moyenne !== null ? `${format(moyenne)} m/s` : '—'}</strong>
-          <span class="texte-secondaire">(moyenne des reps${avecDouteuses ? ' sans ⚠︎' : ''} ; c’est la valeur qui ${etat.cible ? 'ira' : 'irait'} dans la série)</span></p>
+          <span class="texte-secondaire">(moyenne des reps${avecDouteuses ? ', sans celles à vérifier' : ''} ; c’est la valeur qui ${etat.cible ? 'ira' : 'irait'} dans la série)</span></p>
         <div class="tableau-defilant">
           <table class="table-labo">
             <thead><tr><th scope="col">Rep</th><th scope="col">Moy.</th><th scope="col">Max</th><th scope="col">Ampl.</th><th scope="col">Durée</th><th scope="col">Suivi</th></tr></thead>
             <tbody>${lignes}</tbody>
           </table>
         </div>
-        <p class="texte-secondaire">Vitesses en m/s. « Suivi » : netteté du bord du disque pendant la montée, comparée au reste de la vidéo (⚠︎ = à vérifier en revoyant la vidéo).</p>`}
+        <p class="texte-secondaire">Vitesses en m/s. « Suivi » : netteté du bord du disque pendant la montée, comparée au reste de la vidéo (« à vérifier » : revoyez la vidéo).</p>`}
     ${angleDeVue(etat.analyse.depart) > 0 ? `<p class="texte-secondaire">Filmé de biais (environ ${angleDeVue(etat.analyse.depart)}°) : les vitesses restent justes, car c’est la hauteur du disque qui sert d’échelle${etat.cible ? ' ; le mouvement avant-arrière gardé avec la série est redressé' : ''}.</p>` : ''}
     ${resultat.interrompu !== null ? `<p class="texte-secondaire">Suivi arrêté à ${format(resultat.interrompu, 1)} s : le disque a quitté sa zone (barre reposée, sortie de l’image ou disque caché). Ce qui suit n’est pas compté.</p>` : ''}
     <button class="bouton bouton-secondaire bouton-large" type="button" data-action="labo-revoir">Revoir avec la trajectoire</button>

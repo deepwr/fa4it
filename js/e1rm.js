@@ -166,7 +166,7 @@ function libelleSerie(element, { avecSemaine, avecJour }) {
   if (avecSemaine) morceaux.push(`S${String(element.semaine.numero ?? '?')}`);
   if (avecJour) morceaux.push(element.jour.nom);
   morceaux.push(element.exercice.nom, `série ${element.index + 1}`);
-  return morceaux.join(' · ');
+  return morceaux.join(', ');
 }
 
 /**
@@ -182,12 +182,12 @@ export function htmlResultats(resultat, { precedent = null, avecSemaine = false,
     const ecart = avant ? groupe.moyenne - avant.moyenne : null;
     const texteEcart = ecart === null
       ? ''
-      : ` · ${ecart >= 0 ? '+' : '−'}${Math.abs(ecart).toFixed(1).replace('.', ',')} kg vs semaine précédente`;
+      : `<span>${ecart >= 0 ? '+' : '−'}${Math.abs(ecart).toFixed(1).replace('.', ',')} kg vs semaine précédente</span>`;
     return `
       <div class="ligne-e1rm">
         <span class="e1rm-nom">${echapper(groupe.libelle)}</span>
         <strong class="e1rm-valeur">${formaterE1rm(groupe.moyenne)}</strong>
-        <span class="e1rm-detail">${pluriel(groupe.nombre, 'série')} · min ${formaterE1rm(groupe.min)} · max ${formaterE1rm(groupe.max)}${texteEcart}</span>
+        <span class="e1rm-detail"><span>${pluriel(groupe.nombre, 'série')}</span><span>min ${formaterE1rm(groupe.min)}</span><span>max ${formaterE1rm(groupe.max)}</span>${texteEcart}</span>
       </div>
     `;
   }).join('');
@@ -200,12 +200,12 @@ export function htmlResultats(resultat, { precedent = null, avecSemaine = false,
       .join('');
     htmlExclues = `
       <div class="alerte">
-        <strong>⚠︎ ${pluriel(nombreExclues, 'série exclue', 'séries exclues')} de l’e1RM</strong>
+        <strong>${pluriel(nombreExclues, 'série exclue', 'séries exclues')} de l’e1RM</strong>
         <ul class="liste-exclues">${elements}</ul>
       </div>
     `;
   } else if (nombreExclues > 0) {
-    htmlExclues = `<p class="alerte">⚠︎ ${pluriel(nombreExclues, 'série exclue', 'séries exclues')} de l’e1RM (détail dans chaque semaine).</p>`;
+    htmlExclues = `<p class="alerte">${pluriel(nombreExclues, 'série exclue', 'séries exclues')} de l’e1RM (détail dans chaque semaine).</p>`;
   }
 
   const htmlAVenir = resultat.aVenir > 0

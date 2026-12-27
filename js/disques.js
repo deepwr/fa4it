@@ -2,12 +2,13 @@
 // « Disques » (v22) : quels disques mettre de chaque côté de la barre pour une charge.
 // Une petite fenêtre s'ouvre depuis un exercice de la séance, avec un dessin de la barre
 // et les charges de l'exercice (échauffement et séries) à portée de pouce.
+// v24 : la barre de la prochaine série est aussi dessinée sur l'accueil et dans la séance.
 //
 // Les couleurs sont celles des disques de compétition IPF (--disque-… dans styles.css).
 
 import { lireReglage, ecrireReglage } from './db.js';
 import { lireNombre } from './modele.js';
-import { echapper, formaterNombre } from './ui.js';
+import { echapper, formaterNombre, majusculeInitiale } from './ui.js';
 
 const CLE_REGLAGES = 'reglagesBarre';
 const DISQUES = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5, 0.25];   // kg, du plus lourd au plus léger
@@ -33,6 +34,79 @@ export function montage(charge, { barre, colliers, disques }) {
   return { cote, manque: reste / 1000 };
 }
 
+/** La barre et les disques choisis dans la fenêtre (ou ceux de départ). */
+export async function lireReglagesBarre() {
+  return { ...REGLAGES_PAR_DEFAUT, ...(await lireReglage(CLE_REGLAGES, {})) };
+}
+
+/** Exercice fait avec une barre. */
+export function surBarre(exercice) {
+  return exercice.mouvement !== 'autre' || /\bbarre\b|\bbarbell\b/i.test(exercice.nom);
+}
+
+/** Les lignes d'un exercice, paliers compris, avec le nom de chacune. */
+export function lignesNommees(exercice) {
+  return [
+    ...(exercice.echauffement ?? []).map((serie, i, liste) => ({ serie, libelle: i === liste.length - 1 ? 'last warm-up' : `palier ${i + 1}` })),
+    ...exercice.series.map((serie, i) => ({ serie, libelle: `série ${i + 1}` })),
+  ];
+}
+
+/**
+ * La charge à mettre ensuite sur la barre : { charge, libelle, exacte }, ou null si rien n'est connu.
+ * Dans l'ordre : la prochaine ligne à faire qui a une charge, la charge estimée (reperes.js),
+ * la charge max du coach, la dernière ligne faite. « exacte » est faux pour une estimation.
+ */
+export function prochaineCharge(exercice, estimation = null, { paliers = true } = {}) {
+  const connue = (valeur) => valeur !== null && valeur !== undefined;
+  const lignes = lignesNommees(exercice).filter(({ serie }) => paliers || exercice.series.includes(serie));
+  const suivante = lignes.find(({ serie }) => !serie.faite && connue(serie.charge));
+  if (suivante) return { charge: suivante.serie.charge, libelle: suivante.libelle, exacte: true };
+  const reste = lignes.some(({ serie }) => !serie.faite) || lignes.length === 0;
+  if (reste && connue(estimation)) return { charge: estimation, libelle: 'charge estimée', exacte: false };
+  if (reste && connue(exercice.prescription.chargeMax)) return { charge: exercice.prescription.chargeMax, libelle: 'charge max', exacte: true };
+  const derniere = lignes.findLast(({ serie }) => connue(serie.charge));
+  return derniere ? { charge: derniere.serie.charge, libelle: derniere.libelle, exacte: true } : null;
+}
+
+const ecrireCharge = ({ charge, exacte }) => `${exacte ? '' : '≈\u00a0'}${formaterNombre(charge)}\u00a0kg`;
+
+const htmlCote = (cote, classe = '') => `<span class="barre-cote${classe}"><span class="barre-epaule"></span>${cote.map((d) => `<span class="plaque" data-disque="${d}"></span>`).join('')}</span>`;
+
+/** La barre entière, chargée des deux côtés, avec la charge au milieu (accueil). Vide si la charge ne va pas sur la barre. */
+export function htmlBarreChargee(suivante, nom, reglages) {
+  const { cote, manque } = montage(suivante.charge, reglages);
+  if (manque < 0) return '';
+  return `
+    <span class="barre">
+      ${htmlCote(cote, ' barre-gauche')}
+      <span class="barre-axe">
+        <span class="barre-charge">${ecrireCharge(suivante)}</span>
+        <span class="barre-libelle">${echapper(nom)}, ${suivante.libelle}</span>
+      </span>
+      ${htmlCote(cote)}
+    </span>`;
+}
+
+/** Dans la séance : une moitié de barre et les disques à mettre de chaque côté, écrits à droite. */
+export function htmlDemiBarre(suivante, reglages) {
+  const fleche = '<span class="chevron" aria-hidden="true">›</span>';
+  if (!suivante) return `<span class="bouton-disques-texte"><strong>Disques</strong><span class="texte-secondaire">Tapez une charge pour voir quoi mettre sur la barre</span></span>${fleche}`;
+  const { cote, manque } = montage(suivante.charge, reglages);
+  const legere = manque < 0;
+  const texte = legere
+    ? `Plus léger que la barre (${formaterNombre(reglages.barre)}\u00a0kg)`
+    : cote.length > 0 ? `${cote.map(formaterNombre).join(' + ')} par côté` : 'Barre seule';
+  return `
+    ${legere ? '' : `<span class="barre" aria-hidden="true"><span class="barre-axe"></span>${htmlCote(cote)}</span>`}
+    <span class="bouton-disques-texte">
+      <strong>${ecrireCharge(suivante)}</strong>
+      <span>${majusculeInitiale(suivante.libelle)}</span>
+      <span class="texte-secondaire">${texte}</span>
+    </span>
+    ${fleche}`;
+}
+
 function htmlBarre(charge, reglages) {
   if (charge === null || charge === undefined) return '<p class="texte-secondaire">Tapez une charge.</p>';
   const { cote, manque } = montage(charge, reglages);
@@ -52,10 +126,10 @@ function htmlBarre(charge, reglages) {
 
 /**
  * Ouvre la fenêtre. charges : [{ charge, libelle }], les charges de l'exercice ;
- * choisie : celle à montrer d'abord.
+ * choisie : celle à montrer d'abord ; apres : appelée avec les réglages quand la fenêtre se ferme.
  */
-export async function ouvrirDisques({ titre, charges, choisie }) {
-  const reglages = { ...REGLAGES_PAR_DEFAUT, ...(await lireReglage(CLE_REGLAGES, {})) };
+export async function ouvrirDisques({ titre, charges, choisie, apres = null }) {
+  const reglages = await lireReglagesBarre();
   const boite = document.createElement('dialog');
   boite.className = 'boite-dialogue boite-disques';
   boite.setAttribute('aria-labelledby', 'titre-disques');
@@ -140,6 +214,7 @@ export async function ouvrirDisques({ titre, charges, choisie }) {
   boite.addEventListener('close', () => {
     window.removeEventListener('hashchange', fermer);
     boite.remove();
+    apres?.(reglages);
   });
 
   dessiner();

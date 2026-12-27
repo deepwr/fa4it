@@ -26,7 +26,7 @@ import { lectureSheetsPossible } from './sheets.js';
 import { allerA as allerVers } from './navigation.js';
 import { resumePrescription } from './seance.js';
 import {
-  echapper, carteVide, afficherMessage, pluriel, formaterDateCourte,
+  BLANC, echapper, carteVide, afficherMessage, pluriel, formaterDateCourte,
   formaterNombre, arrondirAuDemi, majusculeInitiale, ecrireTitre, jauge, sansCoupure,
 } from './ui.js';
 
@@ -217,7 +217,7 @@ function filAriane(etapes) {
 /** Les gros boutons du bas : « Retour » à gauche, l'action principale à droite. */
 function boutonsBas(adresseRetour, boutonPrincipal = '') {
   return `
-    <a class="bouton bouton-secondaire bouton-retour" href="${adresseRetour}">‹ Retour</a>
+    <a class="bouton bouton-secondaire bouton-retour" href="${adresseRetour}">Retour</a>
     ${boutonPrincipal}
   `;
 }
@@ -252,7 +252,7 @@ function carteBloc(bloc) {
     <a class="carte carte-lien" href="${adresse.bloc(bloc.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(bloc.nom)}</strong>
-        <span class="texte-secondaire">${echapper(majusculeInitiale(bloc.objectif))} · ${pluriel(bloc.semaines.length, 'semaine')} · ${sansCoupure(`début ${formaterDateCourte(bloc.dateDebut, { avecJour: false })}`)}</span>
+        <span class="texte-secondaire">${[echapper(majusculeInitiale(bloc.objectif)), pluriel(bloc.semaines.length, 'semaine').replace(' ', '\u00a0'), sansCoupure(`début ${formaterDateCourte(bloc.dateDebut, { avecJour: false })}`)].filter(Boolean).join(BLANC)}</span>
         ${htmlAvancement(avancementSeances(bloc.semaines))}
       </span>
       <span class="chevron" aria-hidden="true">›</span>

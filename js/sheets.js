@@ -174,7 +174,7 @@ async function envoyerJours(idBloc, idsJours) {
       if (!idsJours.includes(jour.id)) continue;
       const resultat = lignesDuJour(jour);
       lignes.push(...resultat.lignes);
-      sansCase.push(...resultat.sansCase.map((nom) => `S${semaine.numero} · ${jour.nom} · ${nom}`));
+      sansCase.push(...resultat.sansCase.map((nom) => `S${semaine.numero}, ${jour.nom}, ${nom}`));
     }
   }
 
@@ -240,15 +240,16 @@ async function etatLiaison() {
   const test = await lireReglage(CLE_TEST);
   const regle = adresseValide(adresse) && code.length >= 12;
   let texte;
+  let probleme = false;
   if (!adresse && !code && !lien) texte = 'Pas encore réglée. Trois étapes, une seule fois.';
-  else if (lien && !idClasseur(lien)) texte = '⚠︎ Lien du classeur non reconnu : dans Google Sheets, Partager › Copier le lien.';
-  else if (adresse && !adresseValide(adresse)) texte = '⚠︎ Adresse du script non reconnue : elle commence par https://script.google.com/macros/s/ et se termine par /exec.';
-  else if (code && code.length < 12) texte = '⚠︎ Le code doit faire au moins 12 caractères (celui donné par « installer »).';
+  else if (lien && !idClasseur(lien)) { probleme = true; texte = 'Lien du classeur non reconnu : dans Google Sheets, Partager › Copier le lien.'; }
+  else if (adresse && !adresseValide(adresse)) { probleme = true; texte = 'Adresse du script non reconnue : elle commence par https://script.google.com/macros/s/ et se termine par /exec.'; }
+  else if (code && code.length < 12) { probleme = true; texte = 'Le code doit faire au moins 12 caractères (celui donné par « installer »).'; }
   else if (!regle) texte = 'Pas encore réglée : il manque l’adresse du script ou le code.';
-  else if (test) texte = `✓ Liée au classeur « ${echapper(test.classeur)} »${test.onglets ? ` · ${pluriel(test.onglets.length, 'onglet')}` : ''} (test du ${formaterDateHeure(test.date)}).`;
+  else if (test) texte = `✓ Liée au classeur « ${echapper(test.classeur)} »${test.onglets ? `, ${pluriel(test.onglets.length, 'onglet')}` : ''} (test du ${formaterDateHeure(test.date)}).`;
   else texte = 'Réglée, pas encore testée.';
   const ancienScript = Boolean(test) && !(test.version >= 2);
-  return { regle, test, ancienScript, texte, alerte: texte.startsWith('⚠︎') || texte.startsWith('Pas encore') };
+  return { regle, test, ancienScript, texte, alerte: probleme || texte.startsWith('Pas encore') };
 }
 
 /** Vrai si la liaison a été testée avec un script qui sait lire les onglets (version 2). */
@@ -296,13 +297,13 @@ async function ecranSheets() {
       ${ancien}
 
       <section class="carte">
-        <h2>1 · Votre classeur</h2>
+        <h2>1. Votre classeur</h2>
         <p>Dans l’app Google Sheets, ouvrez le classeur du coach, puis Partager › Copier le lien.</p>
         ${champ('sheets-classeur', 'Lien du classeur', CLE_CLASSEUR, lien, 'type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…"')}
       </section>
 
       <section class="carte">
-        <h2>2 · Le script, sur un ordinateur</h2>
+        <h2>2. Le script, sur un ordinateur</h2>
         <p>Un petit programme Google à votre nom : il lit votre programme et écrit vos résultats dans vos colonnes, rien d’autre. Personne d’autre que vous n’y a accès.</p>
         <button class="bouton bouton-secondaire bouton-large" type="button" data-action="partager-guide">Envoyer ce guide à mon ordinateur</button>
         <ol class="liste-etapes">
@@ -314,14 +315,14 @@ async function ecranSheets() {
       </section>
 
       <section class="carte">
-        <h2>3 · Dans l’app</h2>
+        <h2>3. Dans l’app</h2>
         ${champ('sheets-adresse', 'Adresse du script', CLE_ADRESSE, adresse, 'type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"')}
         ${champ('sheets-code', 'Code', CLE_CODE, code, 'type="text" placeholder="Donné par « installer »"')}
         ${colonnes}
       </section>
     `,
     actions: `
-      <a class="bouton bouton-secondaire bouton-retour" href="#/sauvegarde">‹ Sauvegarde</a>
+      <a class="bouton bouton-secondaire bouton-retour" href="#/sauvegarde">Sauvegarde</a>
       <button class="bouton" type="button" data-action="tester-sheets">Tester la liaison</button>
     `,
   };
@@ -348,7 +349,7 @@ async function ecranMiseAJour() {
   const csv = `
     <button class="bouton bouton-secondaire bouton-large" type="button" data-action="choisir-csv-coach">Ou importer un fichier CSV</button>
     <input id="fichier-coach" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" data-changement="importer-csv-coach" hidden>`;
-  const retour = '<a class="bouton bouton-secondaire bouton-retour" href="#/programme">‹ Programme</a>';
+  const retour = '<a class="bouton bouton-secondaire bouton-retour" href="#/programme">Programme</a>';
   if (!etat.regle || !etat.test) {
     return {
       titre: 'Mettre à jour',

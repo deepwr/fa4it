@@ -4,6 +4,7 @@
 // Chaque exercice a deux listes de lignes : « echauffement » (ramp-up, la
 // dernière ligne étant le last warm-up) et « series » (séries de travail).
 // Les boutons et champs indiquent leur liste avec data-liste.
+// v24 : la barre chargée de la prochaine série, sous le nom de chaque exercice (disques.js).
 // v22 : minuteur de repos (repos.js), repères de la dernière fois (reperes.js), disques à
 // charger (disques.js), records battus (records.js) et notes de séance.
 //
@@ -15,7 +16,7 @@ import { carteRappelSauvegarde } from './sauvegarde.js';
 import { lireBlocs, lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
 import { MOUVEMENTS, lireNombre, nouvelleSerie, aujourdhui } from './modele.js';
 import {
-  echapper, carteVide, afficherMessage, pluriel, formaterDateCourte, formaterDateHeure,
+  BLANC, echapper, carteVide, afficherMessage, pluriel, formaterDateCourte, formaterDateHeure,
   formaterNombre, arrondirAuDemi, jauge, partFaite, sansCoupure,
 } from './ui.js';
 import { calculerE1rm, seriesDuJour, htmlResultats, compteDansE1rm } from './e1rm.js';
@@ -28,7 +29,7 @@ import {
 } from './repos.js';
 import { attendUneCharge, htmlReperes, indexDesExercices, reperesExercice } from './reperes.js';
 import { formaterTonnage, recordsAvant, recordsDeLaSeance, tonnage } from './records.js';
-import { ouvrirDisques } from './disques.js';
+import { htmlDemiBarre, lignesNommees, lireReglagesBarre, ouvrirDisques, prochaineCharge, surBarre } from './disques.js';
 
 /* ==========================================================================
    1. Règles de saisie
@@ -145,12 +146,12 @@ function zoneVideo(ids, exercice, serie, index, liste = 'series', vitesses = nul
 
 const ICONE_VIDEO = '<svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>';
 
-/** « 4 × 5 @ RPE 7 · max 112,5 kg » */
+/** « 4 × 5 @ RPE 7  max 112,5 kg » (séparés par BLANC) */
 export function resumePrescription(prescription) {
   const morceaux = [`${formaterNombre(prescription.nbSeries) || '?'} × ${formaterNombre(prescription.repetitions) || '?'}`];
   if (aUneValeur(prescription.rpeCible)) morceaux[0] += ` @ RPE ${formaterNombre(prescription.rpeCible)}`;
   if (aUneValeur(prescription.chargeMax)) morceaux.push(`max ${formaterNombre(prescription.chargeMax)} kg`);
-  return morceaux.join(' · ');
+  return morceaux.join(BLANC);
 }
 
 /** Attributs data-… qui disent à quelle ligne (liste et numéro) appartient un champ ou un bouton. */
@@ -177,22 +178,22 @@ function lignesDe(exercice, liste) {
 
 function carteSeance(bloc, { semaine, jour }, prochaine = false) {
   const { faites, total } = avancement(jour);
-  const prevu = jour.datePrevue ? ` · ${formaterDateCourte(jour.datePrevue)}` : '';
-  const envoyee = jour.envoiSheets ? ' · envoyée au Sheets' : (jour.repriseSheets ? ' · reprise du Sheets' : '');
-  const etat = jour.dateRealisee
-    ? `Faite ${formaterDateCourte(jour.dateRealisee)} · ${faites}/${total} séries${envoyee}`
-    : (faites > 0
-      ? `En cours · ${faites}/${total} séries${envoyee}`
-      : echapper(jour.exercices.map((exercice) => exercice.nom).join(', ')) || 'Aucun exercice');
+  const envoyee = jour.envoiSheets ? ', envoyée au Sheets' : (jour.repriseSheets ? ', reprise du Sheets' : '');
+  const etat = jour.dateRealisee || faites > 0
+    ? `${jour.dateRealisee ? '' : 'En cours, '}${faites}/${total} séries${envoyee}`
+    : echapper(jour.exercices.map((exercice) => exercice.nom).join(', ')) || 'Aucun exercice';
+  const date = jour.dateRealisee ?? jour.datePrevue;
   return `
     <a class="carte carte-lien${prochaine ? ' carte-prochaine' : ''}" href="${adresseSeance(bloc.id, semaine.id, jour.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(jour.nom)}</strong>
-        <span class="texte-secondaire">Semaine ${formaterNombre(semaine.numero)}${jour.dateRealisee ? '' : prevu}</span>
         <span class="texte-secondaire">${etat}</span>
         ${prochaine && faites > 0 ? jauge(faites, total) : ''}
       </span>
-      <span class="chevron" aria-hidden="true">›</span>
+      <span class="carte-lien-quand">
+        ${date ? `<span>${formaterDateCourte(date)}</span>` : ''}
+        <span>Semaine ${formaterNombre(semaine.numero)}</span>
+      </span>
     </a>
   `;
 }
@@ -306,13 +307,12 @@ function ligneSerie(ids, exercice, serie, index, vitesses, record = '') {
       </div>
       ${video.ligne}
       <p class="serie-record"${record ? '' : ' hidden'}>${ICONE_RECORD}<span>${record}</span></p>
-      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.length > 0 ? `⚠︎ ${alertes.join(' · ')}` : ''}</p>
+      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.join('\n')}</p>
     </div>
   `;
 }
 
 const ICONE_RECORD = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg>';
-const ICONE_DISQUES = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round"><path d="M1.5 12H5M9.5 12H11M15.5 12h7"/><rect x="5" y="4" width="4.5" height="16" rx="1.5"/><rect x="11" y="7" width="4.5" height="10" rx="1.5"/></svg>';
 
 /**
  * Une ligne d'échauffement.
@@ -352,15 +352,15 @@ function ligneEchauffement(ids, exercice, serie, index, total, vitesses) {
         ${champSimple({ ids, index, liste, champ: 'vitesse', etiquette: 'Vitesse moy. (m/s)', valeur: serie.vitesse, indice: 'm/s' })}
       </div>
       ${video.ligne}
-      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.length > 0 ? `⚠︎ ${alertes.join(' · ')}` : ''}</p>
+      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.join('\n')}</p>
     </div>
   `;
 }
 
-/** « 6 paliers · last warm-up 137,5 kg × 1 » */
+/** « 6 paliers, last warm-up 137,5 kg × 1 » */
 function resumeEchauffement(lignes) {
   const dernier = lignes.at(-1);
-  return `${pluriel(lignes.length, 'palier')} · last warm-up ${formaterNombre(dernier.charge) || '?'} kg × ${formaterNombre(dernier.repetitions) || '?'}`;
+  return `${pluriel(lignes.length, 'palier')}, last warm-up ${formaterNombre(dernier.charge) || '?'} kg × ${formaterNombre(dernier.repetitions) || '?'}`;
 }
 
 /**
@@ -398,19 +398,17 @@ function carteExerciceSeance(idsJour, exercice, { vitesses, reperes, records }) 
   const lignes = exercice.series
     .map((serie, index) => ligneSerie(ids, exercice, serie, index, vitesses, records.get(`${exercice.id}:${index}`)))
     .join('');
-  const competition = compteDansE1rm(exercice) ? ' · format compétition' : '';
+  const competition = compteDansE1rm(exercice) ? ', format compétition' : '';
   return `
     <section class="carte carte-exercice" id="exercice-${echapper(exercice.id)}">
       <div class="entete-exercice">
-        <div class="titre-exercice">
-          <h2>${echapper(exercice.nom)}</h2>
-          ${surBarre(exercice) ? `<button class="bouton-video" type="button" data-action="ouvrir-disques" ${attributsSerie(ids, 0)} aria-label="Disques à charger, ${echapper(exercice.nom)}">${ICONE_DISQUES}Disques</button>` : ''}
-        </div>
-        <p class="prescription">${resumePrescription(exercice.prescription)}</p>
+        <h2>${echapper(exercice.nom)}</h2>
+        <p class="prescription">${resumePrescription(exercice.prescription).split(BLANC).map((morceau) => `<span>${morceau}</span>`).join('')}</p>
         <p class="texte-secondaire">${MOUVEMENTS[exercice.mouvement] ?? 'Autre'}${competition}</p>
-        ${exercice.consignes ? `<p class="consignes">${echapper(exercice.consignes)}</p>` : ''}
+        ${exercice.consignes ? `<p class="consignes">${echapper(exercice.consignes.split(' · ').join('\n'))}</p>` : ''}
         ${exercice.noteSheets ? `<p class="note-sheets">Noté dans le Sheets : « ${echapper(exercice.noteSheets)} »</p>` : ''}
       </div>
+      ${surBarre(exercice) ? `<button class="bouton-disques" id="disques-${echapper(exercice.id)}" type="button" data-action="ouvrir-disques" ${attributsSerie(ids, 0)}>${contenuDisques(exercice)}</button>` : ''}
       ${htmlReperes(reperes, exercice, attributsSerie(ids, 0))}
       ${sectionEchauffement(ids, exercice, vitesses)}
       ${lignes || '<p class="texte-secondaire">Aucune série prévue.</p>'}
@@ -423,9 +421,21 @@ function carteExerciceSeance(idsJour, exercice, { vitesses, reperes, records }) 
   `;
 }
 
-/** Exercice fait avec une barre : là où « Disques » sert. */
-function surBarre(exercice) {
-  return exercice.mouvement !== 'autre' || /\bbarre\b|\bbarbell\b/i.test(exercice.nom);
+// Pour dessiner la barre de la prochaine série sans tout relire : les disques disponibles,
+// et la charge estimée de chaque exercice de la séance affichée.
+let reglagesBarre = null;
+const estimations = new Map();
+
+/** La demi-barre de la prochaine série, dans le bouton « Disques ». */
+function contenuDisques(exercice) {
+  return `<span class="visuellement-cache">Disques à charger, ${echapper(exercice.nom)} : </span>${htmlDemiBarre(prochaineCharge(exercice, estimations.get(exercice.id) ?? null), reglagesBarre)}`;
+}
+
+function actualiserDisques(jour) {
+  for (const exercice of jour.exercices) {
+    const bouton = document.getElementById(`disques-${exercice.id}`);
+    if (bouton) bouton.innerHTML = contenuDisques(exercice);
+  }
 }
 
 // Records d'avant la séance affichée : une série cochée leur est comparée sans relire tous les blocs.
@@ -456,9 +466,16 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
   recordsPrecedents = recordsAvant(blocs, jour);
   const records = recordsDeLaSeance(jour, recordsPrecedents);
   await chargerReglagesSeance();
-  const prevu = jour.datePrevue ? ` · ${formaterDateCourte(jour.datePrevue)}` : '';
+  reglagesBarre = await lireReglagesBarre();
+  estimations.clear();
+  const quand = [sansCoupure(`Semaine ${formaterNombre(semaine.numero)}`)];
+  if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
   const exercices = jour.exercices.length > 0
-    ? jour.exercices.map((exercice) => carteExerciceSeance(ids, exercice, { vitesses, records, reperes: reperesExercice(dejaFaits, jour, exercice) })).join('')
+    ? jour.exercices.map((exercice) => {
+      const reperes = reperesExercice(dejaFaits, jour, exercice);
+      estimations.set(exercice.id, reperes.estimation);
+      return carteExerciceSeance(ids, exercice, { vitesses, records, reperes });
+    }).join('')
     : carteVide('Aucun exercice', 'Ajoutez des exercices à ce jour dans la page Programme.');
 
   return {
@@ -467,7 +484,7 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
     html: `
       <div class="seance">
       <section class="carte seance-resume">
-        <p class="texte-secondaire">${echapper(bloc.nom)} · ${sansCoupure(`Semaine ${formaterNombre(semaine.numero)}`)}${prevu}</p>
+        <p class="texte-secondaire">${echapper(bloc.nom)}<br>${quand.join(BLANC)}</p>
         <p class="progression" id="progression-seance" style="--part:${partFaite(faites, total)}">${faites}/${total} séries faites</p>
         <p class="texte-secondaire" id="tonnage-seance">${texteTonnage(jour)}</p>
         <div class="rangee">
@@ -490,7 +507,7 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
       </div>
     `,
     actions: `
-      <a class="bouton bouton-secondaire bouton-retour" href="#/seance">‹ Séances</a>
+      <a class="bouton bouton-secondaire bouton-retour" href="#/seance">Séances</a>
       <button class="bouton" type="button" data-action="terminer-seance" data-bloc="${echapper(bloc.id)}" data-semaine="${echapper(semaine.id)}" data-jour="${echapper(jour.id)}">Terminer</button>
     `,
   };
@@ -525,7 +542,7 @@ function actualiserLigne(idExercice, index, serie, prescription, source = null, 
     ligne.querySelector('input[data-champ="charge"]')?.classList.toggle('en-alerte', alertes.some((m) => m.startsWith('Charge')));
     ligne.querySelector('input[data-champ="rpe"]')?.classList.toggle('en-alerte', alertes.some((m) => m.startsWith('RPE')));
     zone.hidden = alertes.length === 0;
-    zone.textContent = alertes.length > 0 ? `⚠︎ ${alertes.join(' · ')}` : '';
+    zone.textContent = alertes.join('\n');
   }
 
   // Série faite ou non (la case compacte d'un palier garde son « ✓ »)
@@ -564,6 +581,7 @@ function actualiserRecords(jour) {
 function actualiserSeance(semaine, jour) {
   actualiserProgression(jour);
   actualiserE1rm(semaine, jour);
+  actualiserDisques(jour);
   document.getElementById('tonnage-seance')?.replaceChildren(texteTonnage(jour));
   for (const exercice of jour.exercices) {
     const boutons = document.getElementById(`charges-${exercice.id}`);
@@ -690,7 +708,7 @@ async function basculerFaite(bouton) {
   const serie = lignesDe(exercice, liste)[index];
   actualiserLigne(idExercice, index, serie, exercice.prescription, null, liste);
   const record = actualiserSeance(semaine, jour).get(`${idExercice}:${index}`);
-  if (serie.faite && serie.charge === null) afficherMessage('Faite — pensez à noter la charge');
+  if (serie.faite && serie.charge === null) afficherMessage('Série faite. Pensez à noter la charge.');
   else if (serie.faite && liste === 'series' && record) afficherMessage(record);
 
   // Repos : après une série de travail de la séance du jour, sauf la toute dernière
@@ -734,20 +752,25 @@ async function mettreCharges(bouton) {
   });
 }
 
-/** Bouton « Disques » : les charges de l'exercice, sur celle de la prochaine série à faire. */
+/** La demi-barre ouvre la fenêtre « Disques » : les charges de l'exercice, sur celle de la prochaine série à faire. */
 async function montrerDisques(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
   const { exercice } = trouver(await lireBloc(idBloc), idSemaine, idJour, idExercice);
-  const lignes = [
-    ...(exercice.echauffement ?? []).map((serie, i, liste) => ({ serie, libelle: i === liste.length - 1 ? 'last warm-up' : `palier ${i + 1}` })),
-    ...exercice.series.map((serie, i) => ({ serie, libelle: `série ${i + 1}` })),
-  ].filter(({ serie }) => aUneValeur(serie.charge));
+  const lignes = lignesNommees(exercice).filter(({ serie }) => aUneValeur(serie.charge));
   // Une seule fois chaque charge, avec le nom de la première ligne qui l'utilise
   const charges = lignes
     .filter(({ serie }, i) => lignes.findIndex((autre) => autre.serie.charge === serie.charge) === i)
     .map(({ serie, libelle }) => ({ charge: serie.charge, libelle }));
-  const prochaine = lignes.find(({ serie }) => !serie.faite) ?? lignes.at(-1);
-  await ouvrirDisques({ titre: exercice.nom, charges, choisie: prochaine?.serie.charge ?? exercice.prescription.chargeMax ?? null });
+  await ouvrirDisques({
+    titre: exercice.nom,
+    charges,
+    choisie: prochaineCharge(exercice, estimations.get(idExercice) ?? null)?.charge ?? null,
+    apres: async (reglages) => {   // autre barre ou autres disques : les dessins de la séance suivent
+      reglagesBarre = reglages;
+      const bloc = await lireBloc(idBloc);
+      if (bloc) actualiserDisques(trouver(bloc, idSemaine, idJour).jour);
+    },
+  });
 }
 
 /** Notes de séance : enregistrées pendant la frappe, sans redessiner l'écran. */
@@ -869,8 +892,8 @@ async function terminerSeance(bouton) {
   const { jour } = trouver(bloc, idSemaine, idJour);
   const records = recordsPrecedents ? recordsDeLaSeance(jour, recordsPrecedents).size : 0;
   const kg = tonnage(jour.exercices);
-  afficherMessage(['Séance terminée', `${faites}/${total} séries`, kg > 0 ? formaterTonnage(kg) : '', records > 0 ? pluriel(records, 'record') : '']
-    .filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(' · '));
+  afficherMessage(`Séance terminée : ${[`${faites}/${total} séries`, kg > 0 ? formaterTonnage(kg) : '', records > 0 ? pluriel(records, 'record') : '']
+    .filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(', ')}`);
   await proposerEnvoiApresSeance(idBloc, idJour);   // si le lien avec le Google Sheets est réglé
   allerA('#/seance');   // v19 : retour à la liste (en arrière si l'on en vient)
 }

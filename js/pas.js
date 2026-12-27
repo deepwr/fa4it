@@ -193,7 +193,7 @@ const MARGE = { gauche: 42, droite: 4, haut: 10, bas: 24 };
 
 /** Une barre aux coins arrondis en haut, posée sur l'axe. */
 function traceBarre(x, y, largeur, bas) {
-  const r = Math.min(4, largeur / 2, bas - y);
+  const r = Math.min(2, largeur / 2, bas - y);
   return `M${x} ${bas}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + largeur - r}Q${x + largeur} ${y} ${x + largeur} ${y + r}V${bas}Z`;
 }
 
@@ -361,7 +361,7 @@ async function ecranPas() {
       ${carteGuide(pas.length === 0)}
     `,
     actions: `
-      <a class="bouton bouton-secondaire bouton-retour" href="#/activite">‹ Activité</a>
+      <a class="bouton bouton-secondaire bouton-retour" href="#/activite">Activité</a>
       <button class="bouton" type="button" data-action="pas-coller">Coller les pas</button>`,
   };
 }

@@ -9,50 +9,46 @@
    Page Activité (voir js/activite.js)
    -------------------------------------------------------------------------- */
 
-/* Les types de séance : une grille de boutons, deux par ligne sur iPhone.
-   L'icône est au-dessus du nom sur un petit écran, devant le nom dès qu'il y a la place. */
-.carte-types { container-type: inline-size; }
-
+/* Les types de séance : une grille de cases jointes, deux par ligne sur iPhone.
+   La dernière prend toute la ligne quand elle est seule. */
 .grille-types {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espace-s);
+  gap: 1px;
+  overflow: clip;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--bordure);
 }
 
 .choix-type {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 4px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
-  min-height: 70px;
-  padding: 0 14px;
-  border-radius: var(--arrondi-champ);
-  background: var(--champ);
+  min-height: 60px;
+  padding: 0 12px;
+  background: var(--carte);
   color: var(--texte);
-  font-size: var(--taille-petite);
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   touch-action: manipulation;
-  transition: transform 0.12s ease;
 }
 
-@container (min-width: 320px) {
-  .grille-types { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
-
-  .choix-type {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
-    min-height: 54px;
-  }
-}
-
-.choix-type:active { transform: scale(0.97); }
+.choix-type:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.choix-type:active { background: var(--bleu-clair); }
+.choix-type:focus-visible { outline-offset: -3px; }
 .choix-type .icone { flex: none; stroke: var(--accent); }
+
+@media (hover: hover) {
+  .choix-type:hover { background: var(--bleu-clair); }
+}
+
+@media (max-width: 359px) {
+  .choix-type { gap: 4px; padding-inline: 8px; font-size: var(--taille-petite); }
+  .choix-type .icone { width: 20px; height: 20px; }
+}
 
 /* Les pas : le dernier nombre à gauche, les sept derniers jours à droite */
 .carte-pas {
@@ -62,11 +58,9 @@
   color: var(--texte);
   text-decoration: none;
   touch-action: manipulation;
-  transition: transform 0.12s ease;
 }
 
-.carte-pas:active { transform: scale(0.99); }
-.carte-pas .chevron { font-size: 24px; }
+.carte-pas:active { background: var(--bleu-clair); }
 
 .carte-pas-texte {
   display: flex;
@@ -77,9 +71,10 @@
 
 .grand-chiffre {
   font-family: var(--police-chiffres);
-  font-size: 32px;
-  font-weight: 750;
-  line-height: 1.15;
+  font-stretch: var(--etroit);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -95,7 +90,7 @@
 .seance-libre {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-m);
+  gap: var(--espace-xl);
 }
 
 /* Une série : numéro, charge, ×, répétitions (ou secondes), retirer */
@@ -103,7 +98,17 @@
   grid-template-columns: 1.5rem minmax(0, 1fr) 1rem minmax(0, 1fr) var(--zone-tactile);
 }
 
-.champ-nom-exercice { font-weight: 700; }
+/* Le nom de l'exercice se lit comme un titre, et se modifie sur place */
+.champ-nom-exercice {
+  border-color: transparent transparent var(--bordure);
+  border-radius: 0;
+  padding-inline: 0;
+  background: none;
+  font-family: var(--police-titre);
+  font-stretch: var(--etroit);
+  font-size: var(--taille-sous-titre);
+  font-weight: 800;
+}
 
 .retirer-serie {
   display: flex;
@@ -112,14 +117,14 @@
   width: var(--zone-tactile);
   height: var(--zone-tactile);
   border: none;
-  border-radius: var(--arrondi-pilule);
+  border-radius: var(--arrondi-champ);
   background: none;
   color: var(--texte-secondaire);
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.retirer-serie:active { background: var(--champ); }
+.retirer-serie:active { background: var(--saumon-clair); color: var(--alerte-texte); }
 
 /* Le champ et son bouton sur une ligne */
 .ajout-exercice { display: flex; gap: var(--espace-s); }
@@ -130,20 +135,18 @@
 .allure-libre { color: var(--texte-secondaire); font-variant-numeric: tabular-nums; }
 .allure-libre strong { color: var(--texte); }
 
-/* Dans les listes : l'icône du type devant le nom, une date un peu différente de la force */
-.titre-libre { display: flex; align-items: center; gap: 6px; }
+/* Dans les listes : l'icône du type devant le nom */
+.titre-libre { display: flex; align-items: center; gap: var(--espace-s); }
 .titre-libre .icone { flex: none; stroke: var(--accent); }
-.ligne-libre .date-seance { background: var(--champ); }
 
 /* --------------------------------------------------------------------------
    Les pas (voir js/pas.js) : le graphique reprend les classes de suivi.css
    -------------------------------------------------------------------------- */
 
-.graphique-pas { border-radius: var(--espace-s); }
 .barre-pas { cursor: pointer; }
 .barre-pas path { fill: var(--courbe-reel); }
 .barre-pas.choisie path { fill: var(--accent); }
-.barre-pas.choisie .axe { fill: var(--texte); font-weight: 700; }
+.barre-pas.choisie .axe { fill: var(--texte); font-weight: 600; }
 .barre-pas.choisie .zone-point { fill: var(--voile); }
 
 .detail-pas {
@@ -155,9 +158,9 @@
 }
 
 .detail-pas-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.detail-pas-texte strong { font-size: var(--taille-texte); font-variant-numeric: tabular-nums; }
+.detail-pas-texte strong { font-family: var(--police-chiffres); font-stretch: var(--etroit); font-size: var(--taille-sous-titre); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
-.tableau-pas th[scope="row"] { height: 38px; border-top: 1px solid var(--voile); color: var(--texte); font-weight: 500; }
+.tableau-pas th[scope="row"] { height: 38px; border-top: 1px solid var(--voile); color: var(--texte); font-weight: 400; }
 .tableau-pas .nombre { text-align: right; }
 
 .guide-pas > p:not(:first-of-type) { margin-top: var(--espace-m); }

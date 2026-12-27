@@ -6,7 +6,7 @@ import { lirePas, lireSeancesLibres } from './db.js';
 import { TYPES_LIBRES, aujourdhui, nouvelId } from './modele.js';
 import { ecrireDureeSeance, iconeType, ligneSeanceLibre, totauxLibres } from './libre.js';
 import { decalerJours, miniBarres, resumePas } from './pas.js';
-import { carteVide, dateLocale, formaterDateCourte, formaterMilliers, formaterNombre, pluriel } from './ui.js';
+import { BLANC, carteVide, dateLocale, formaterDateCourte, formaterMilliers, formaterNombre, pluriel } from './ui.js';
 
 const NB_RECENTES = 6;
 
@@ -18,7 +18,7 @@ function lundi(dateIso) {
 /** Les séances libres de cette semaine (du lundi à aujourd'hui, et celles notées pour les jours qui viennent). */
 const deCetteSemaine = (libres) => libres.filter(({ date }) => date >= lundi(aujourdhui()));
 
-/** « 2 séances libres cette semaine · 8 432 pas hier » : la ligne de la tuile de l'accueil. */
+/** « 2 séances libres cette semaine  8 432 pas hier » : la ligne de la tuile de l'accueil. */
 export function texteActivite(libres, pas) {
   const morceaux = [];
   const semaine = deCetteSemaine(libres).length;
@@ -26,7 +26,7 @@ export function texteActivite(libres, pas) {
   const dernier = pas.at(-1);
   const quand = { [aujourdhui()]: 'aujourd’hui', [decalerJours(aujourdhui(), -1)]: 'hier' }[dernier?.date];
   if (quand) morceaux.push(`${formaterMilliers(dernier.nombre)} pas ${quand}`);
-  if (morceaux.length > 0) return morceaux.join(' · ');
+  if (morceaux.length > 0) return morceaux.map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(BLANC);   // coupure seulement entre les deux
   return libres.length > 0 ? pluriel(libres.length, 'séance libre', 'séances libres') : 'Séances libres et pas';
 }
 

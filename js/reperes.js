@@ -128,7 +128,7 @@ export function htmlReperes({ derniere, estimation }, exercice, attributs) {
   const rpe = derniere ? resumeRpe(derniere.series) : '';
   return `
     <div class="reperes">
-      ${derniere ? `<p class="reperes-texte"><a class="reperes-date" href="${echapper(derniere.adresse)}">Dernière fois, ${formaterDateCourte(derniere.date, { avecJour: false })}</a><span>${sansCoupure(resumeSeries(derniere.series))}${rpe ? ` · ${rpe}` : ''}</span></p>` : ''}
+      ${derniere ? `<p class="reperes-texte"><a class="reperes-date" href="${echapper(derniere.adresse)}">Dernière fois, ${formaterDateCourte(derniere.date, { avecJour: false })}</a><span>${sansCoupure(resumeSeries(derniere.series))}${rpe ? `, ${rpe}` : ''}</span></p>` : ''}
       <div class="puces-charges" id="charges-${echapper(exercice.id)}"${attendUneCharge(exercice) ? '' : ' hidden'}>${boutons.join('')}</div>
     </div>
   `;

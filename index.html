@@ -7,11 +7,12 @@
   <!-- v22 : l'app suit le mode clair ou sombre de l'iPhone. Ces deux couleurs sont celles de
        --fond dans styles.css (clair, puis sombre) : si vous en changez une, changez l'autre. -->
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F1F4F8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0F161E" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5F9FC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E161E" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="FA 4 IT">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>FA 4 IT</title>
+  <meta name="description" content="Carnet d'entraînement de force athlétique : programmation du coach, séances, e1RM et suivi.">
   <!-- PWA : fiche d'identité de l'app, icône de l'écran d'accueil, icône d'onglet -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -29,9 +30,8 @@
        Entre les deux, le titre de l'écran apparaît quand le grand titre a défilé (v22).
        Sur grand écran, cette barre disparaît : le menu est fixe à gauche (v22). -->
   <div class="barre-navigation">
-    <a class="marque" id="marque" href="#/accueil" hidden>
-      <svg width="30" height="30" viewBox="0 0 1000 1000" aria-hidden="true"><polygon class="logo-saumon" points="20,696.5 340.7,696.5 716.3,320.9 716.3,0.2"/><polygon class="logo-bleu" points="716.3,432.8 980,432.8 980,696.5 716.3,696.5 716.3,999.8 452.6,999.8 452.6,696.5"/></svg>
-      <span>FA4IT</span>
+    <a class="marque" id="marque" href="#/accueil" aria-label="FA4IT, accueil" hidden>
+      <svg viewBox="0 0 3706 1000" width="96" height="26" aria-hidden="true"><path class="logo-lettres" fill-rule="evenodd" d="M0 0L600 0L600 264L264 264L264 400L540 400L540 638L264 638L264 1000L0 1000ZM710 1000L710 440L1150 0L1470 0L1470 1000L1206 1000L1206 790L974 790L974 1000ZM974 549L1206 317L1206 560L974 560ZM2612 0L2876 0L2876 1000L2612 1000ZM2986 0L3706 0L3706 264L3478 264L3478 1000L3214 1000L3214 264L2986 264Z"/><polygon class="logo-saumon" points="1552,696 1873,696 2249,321 2249,0"/><polygon class="logo-bleu" points="2249,433 2512,433 2512,696 2249,696 2249,1000 1985,1000 1985,696"/></svg>
     </a>
     <a class="bouton-rond" id="bouton-accueil" href="#/accueil" aria-label="Accueil">
       <svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
@@ -73,10 +73,9 @@
   <div class="menu-fond" id="menu-fond" data-action="menu-fermer" hidden></div>
   <nav class="menu" id="menu" aria-label="Menu" hidden>
     <div class="menu-haut">
-      <!-- Le logo : seulement sur grand écran, où le menu est une colonne fixe -->
+      <!-- Le logo (v24) : les lettres F, A, I, T dessinées autour du « 4 » de l'icône -->
       <a class="marque" href="#/accueil" aria-label="FA4IT, accueil">
-        <svg width="30" height="30" viewBox="0 0 1000 1000" aria-hidden="true"><polygon class="logo-saumon" points="20,696.5 340.7,696.5 716.3,320.9 716.3,0.2"/><polygon class="logo-bleu" points="716.3,432.8 980,432.8 980,696.5 716.3,696.5 716.3,999.8 452.6,999.8 452.6,696.5"/></svg>
-        <span>FA4IT</span>
+        <svg viewBox="0 0 3706 1000" width="96" height="26" aria-hidden="true"><path class="logo-lettres" fill-rule="evenodd" d="M0 0L600 0L600 264L264 264L264 400L540 400L540 638L264 638L264 1000L0 1000ZM710 1000L710 440L1150 0L1470 0L1470 1000L1206 1000L1206 790L974 790L974 1000ZM974 549L1206 317L1206 560L974 560ZM2612 0L2876 0L2876 1000L2612 1000ZM2986 0L3706 0L3706 264L3478 264L3478 1000L3214 1000L3214 264L2986 264Z"/><polygon class="logo-saumon" points="1552,696 1873,696 2249,321 2249,0"/><polygon class="logo-bleu" points="2249,433 2512,433 2512,696 2249,696 2249,1000 1985,1000 1985,696"/></svg>
       </a>
       <button class="bouton-rond bouton-rond-plat" type="button" data-action="menu-fermer" aria-label="Fermer le menu">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke-width="2" stroke-linecap="round"/></svg>

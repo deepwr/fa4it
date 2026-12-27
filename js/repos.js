@@ -213,7 +213,7 @@ function actualiser() {
     ? `Repos ${ecrireFourchette(repos)}`
     : depasse
       ? `${ecrireDuree(repos.max)} dépassées`
-      : repos.max > repos.min ? `OK · max ${ecrireDuree(repos.max)}` : 'Repos terminé';
+      : repos.max > repos.min ? `OK, max ${ecrireDuree(repos.max)}` : 'Repos terminé';
   document.getElementById('repos-etat').textContent = etat;
   document.getElementById('repos-suite').textContent = repos.suite;
   zone.querySelector('.repos-lien').setAttribute('href', repos.adresse || '#/seance');

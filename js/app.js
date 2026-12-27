@@ -6,7 +6,7 @@
 // v19 : transitions entre écrans, bouton ‹ et geste de retour (voir navigation.js).
 
 // « import » récupère des fonctions écrites dans d'autres fichiers (des modules).
-import { annulerDerniereAction, carteErreur, ecrireTitre, suivreDefilement } from './ui.js';
+import { annulerDerniereAction, carteErreur, ecrireTitre, suivreDefilement, ponctuationSansCoupure } from './ui.js';
 import { demanderStockagePersistant } from './db.js';
 import { ecransProgrammation, boutonsProgrammation, changementsProgrammation } from './programmation.js';
 import { ecransSeance, boutonsSeance, changementsSeance } from './seance.js';
@@ -25,6 +25,9 @@ import {
   demarrerPile, noterChangementAdresse, noterTitre, restaurerPositionCourante, jouerTransition,
   preparerBoutonRetour, configurerNavigation, attendreFinGeste, sansAnimation,
 } from './navigation.js';
+
+// Le titre de la barre et les messages ne se cachent au repos que si l'app tourne (styles.css).
+document.documentElement.classList.add('js');
 
 /* --------------------------------------------------------------------------
    1. La liste des écrans
@@ -171,9 +174,10 @@ function allumerAdresse(adresse) {
 /** Met un contenu préparé à l'écran. */
 function appliquerVue(vue, adresse) {
   allumerAdresse(adresse);
-  document.title = `${vue.titre} · FA 4 IT`;
+  document.title = `${vue.titre} | FA 4 IT`;
   ecrireTitre(vue.titre);
   document.getElementById('ecran').innerHTML = vue.html;
+  ponctuationSansCoupure(document.getElementById('ecran'));
   const htmlActions = vue.actions ?? '';
   document.getElementById('actions').innerHTML = htmlActions;
   document.body.classList.toggle('avec-actions', htmlActions !== '');

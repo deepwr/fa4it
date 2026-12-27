@@ -12,7 +12,7 @@
 import { lireBlocs, lireReglage, ecrireReglage, lireSeancesLibres } from './db.js';
 import { TABLE_RPE } from './rpe-table.js';
 import { calculerE1rm, seriesDuBloc, seriesDeLaSemaine, htmlResultats, verifierTable } from './e1rm.js';
-import { echapper, carteVide, dateLocale, formaterNombre, pluriel, sansCoupure, simplifier } from './ui.js';
+import { BLANC, echapper, carteVide, dateLocale, formaterNombre, pluriel, sansCoupure, simplifier } from './ui.js';
 import { exercicesVisibles, ligneSeanceLibre, texteDeRecherche } from './libre.js';
 import { sectionVolume } from './records.js';
 import { resumeSeries } from './reperes.js';
@@ -29,7 +29,7 @@ function formaterVitesse(valeur) {
 /* ==========================================================================
    1. Vitesses enregistrées d'une semaine
    Les séries consécutives à la même charge et au même nombre de répétitions
-   sont regroupées : « 110 kg × 5 : 0,50 · 0,49 · 0,48 m/s ».
+   sont regroupées : « 110 kg × 5 : 0,50  0,49  0,48 m/s ».
    ========================================================================== */
 
 function htmlVitesses(semaine) {
@@ -53,9 +53,9 @@ function htmlVitesses(semaine) {
       }
 
       const lignes = paquets
-        .map((p) => `<span class="texte-secondaire">${formaterNombre(p.charge) || '?'} kg × ${formaterNombre(p.repetitions) || '?'} : ${p.vitesses.map(formaterVitesse).join(' · ')} m/s</span>`)
+        .map((p) => `<span class="texte-secondaire">${formaterNombre(p.charge) || '?'} kg × ${formaterNombre(p.repetitions) || '?'} : ${p.vitesses.map(formaterVitesse).join(BLANC)} m/s</span>`)
         .join('');
-      elements.push(`<li><strong>${echapper(jour.nom)} · ${echapper(exercice.nom)}</strong>${lignes}</li>`);
+      elements.push(`<li><strong>${echapper(jour.nom)}, ${echapper(exercice.nom)}</strong>${lignes}</li>`);
     }
   }
 
@@ -84,7 +84,7 @@ function htmlLastWarmups(semaine) {
       const morceaux = [`${formaterNombre(dernier.charge) || '?'} kg × ${formaterNombre(dernier.repetitions) || '?'}`];
       if (dernier.rpe !== null && dernier.rpe !== undefined) morceaux.push(`RPE ${formaterNombre(dernier.rpe)}`);
       if (dernier.vitesse !== null && dernier.vitesse !== undefined) morceaux.push(`${formaterVitesse(dernier.vitesse)} m/s`);
-      elements.push(`<li><strong>${echapper(jour.nom)} · ${echapper(exercice.nom)}</strong><span class="texte-secondaire">${morceaux.join(' · ')}</span></li>`);
+      elements.push(`<li><strong>${echapper(jour.nom)}, ${echapper(exercice.nom)}</strong><span class="texte-secondaire">${morceaux.join(BLANC)}</span></li>`);
     }
   }
   if (elements.length === 0) return '';
@@ -112,7 +112,7 @@ export function htmlTableRpe() {
 
   const problemes = verifierTable();
   const controle = problemes.length > 0
-    ? `<div class="alerte"><strong>⚠︎ Problème dans js/rpe-table.js</strong><ul class="liste-exclues">${problemes.map((p) => `<li>${echapper(p)}</li>`).join('')}</ul></div>`
+    ? `<div class="alerte"><strong>Problème dans js/rpe-table.js</strong><ul class="liste-exclues">${problemes.map((p) => `<li>${echapper(p)}</li>`).join('')}</ul></div>`
     : '<p class="texte-secondaire">Table contrôlée : toutes les valeurs sont des pourcentages valides, qui diminuent avec les répétitions.</p>';
 
   return `
@@ -250,9 +250,8 @@ function resumeExercice(exercice) {
 
 function ligneSeance({ bloc, semaine, jour, faites, filmees, trouves }, avecBloc) {
   const date = dateLocale(jour.dateRealisee);
-  const details = [pluriel(faites, 'série faite', 'séries faites')];
+  const details = [`Semaine ${formaterNombre(semaine.numero) || '?'}`, pluriel(faites, 'série faite', 'séries faites')];
   if (filmees > 0) details.push(pluriel(filmees, 'filmée', 'filmées'));
-  if (avecBloc) details.push(bloc.nom);
   return `
     <a class="ligne-seance" href="#/seance/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">
       <span class="date-seance" aria-hidden="true">
@@ -260,8 +259,9 @@ function ligneSeance({ bloc, semaine, jour, faites, filmees, trouves }, avecBloc
         <strong>${date.getDate()}</strong>
       </span>
       <span class="ligne-seance-texte">
-        <strong>S${formaterNombre(semaine.numero) || '?'} · ${echapper(jour.nom)}</strong>
-        <span class="texte-secondaire">${echapper(details.join(' · '))}</span>
+        <strong>${echapper(jour.nom)}</strong>
+        <span class="texte-secondaire">${details.map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(BLANC)}</span>
+        ${avecBloc ? `<span class="texte-secondaire">${echapper(bloc.nom)}</span>` : ''}
         ${trouves.map((exercice) => `<span class="ligne-seance-trouve">${echapper(sansCoupure(resumeExercice(exercice)))}</span>`).join('')}
         ${jour.notes ? `<span class="ligne-seance-notes">« ${echapper(jour.notes)} »</span>` : ''}
         <span class="visuellement-cache">${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>

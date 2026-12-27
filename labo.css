@@ -48,7 +48,7 @@
 
 .table-labo th,
 .table-labo td {
-  padding: var(--espace-xs) var(--espace-s);
+  padding: var(--espace-s);
   border-bottom: 1px solid var(--voile);
   text-align: right;
   white-space: nowrap;
@@ -73,4 +73,9 @@
   background: var(--fond-video);
   touch-action: none;
   cursor: grab;
+}
+
+.table-labo .a-verifier {
+  color: var(--alerte-texte);
+  font-weight: 600;
 }

@@ -75,7 +75,7 @@ function resumeDonnees(total) {
   // v23 (absents du résumé d'une copie de secours plus ancienne)
   if (total.seancesLibres > 0) morceaux.push(pluriel(total.seancesLibres, 'séance libre', 'séances libres'));
   if (total.joursDePas > 0) morceaux.push(`${pluriel(total.joursDePas, 'jour')} de pas`);
-  return morceaux.join(' · ');
+  return morceaux.join(', ');
 }
 
 /** Ce que contient l'app, en nombres (sans relire les trajectoires). */
@@ -180,12 +180,12 @@ export async function ecranSauvegarde() {
       <h2>Vos données</h2>
       <p>${resumeDonnees(total)}</p>
       <p class="${rappel ? 'alerte' : 'texte-secondaire'}">
-        ${rappel ? '⚠︎ ' : ''}Dernière sauvegarde : ${derniere ? formaterDateHeure(derniere) : 'jamais'}
+        Dernière sauvegarde : ${derniere ? formaterDateHeure(derniere) : 'jamais'}
       </p>
     </section>
 
     <h2 class="titre-section">Vos réglages</h2>
-    ${await carteJours({ note: 'Sert à dater les séances des prochains imports ; les séances déjà datées ne bougent pas.' })}
+    ${await carteJours({ note: 'Sert à dater les séances des prochains imports\u00a0; les séances déjà datées ne bougent pas.' })}
     ${await carteReglagesSeance()}
     ${await carteReglageSheets()}
 

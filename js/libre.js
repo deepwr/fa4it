@@ -18,7 +18,7 @@ import {
 import { allerA } from './navigation.js';
 import { boutonReposParDefaut, ecrireDuree } from './repos.js';
 import {
-  afficherMessage, carteVide, dateLocale, echapper, ecrireTitre, formaterDateCourte, formaterMilliers, formaterNombre,
+  BLANC, afficherMessage, carteVide, dateLocale, echapper, ecrireTitre, formaterDateCourte, formaterMilliers, formaterNombre,
   pluriel, sansCoupure, simplifier,
 } from './ui.js';
 
@@ -73,7 +73,7 @@ function ecrireAllure(seance) {
   return `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, '0')}\u00a0/${unite}`;
 }
 
-/** « 3 × 12 à 60 kg », « 12 · 10 · 8 », « 3 × 45 s » (séries renseignées seulement). */
+/** « 3 × 12 à 60 kg », « 12, 10, 8 », « 3 × 45 s » (séries renseignées seulement). */
 function ecrireSeries(exercice) {
   const groupes = [];
   for (const { charge, repetitions } of exercice.series) {
@@ -85,7 +85,7 @@ function ecrireSeries(exercice) {
   return groupes.map(({ charge, repetitions, nombre }) => {
     const quoi = exercice.unite === 'temps' ? ecrireDuree(Math.round(repetitions)) : formaterNombre(repetitions);
     return `${nombre > 1 ? `${nombre} × ` : ''}${quoi}${charge ? ` à ${formaterNombre(charge)}\u00a0kg` : ''}`;
-  }).join(' · ');
+  }).join(', ');
 }
 
 /** « Gainage : 3 × 45 s » */
@@ -94,7 +94,7 @@ function resumeExerciceLibre(exercice) {
   return series ? `${exercice.nom} : ${series}` : exercice.nom;
 }
 
-/** Ce qui se lit sous le nom : « 8,2 km · 45 min 30 · 5:33 /km · RPE 6 ». */
+/** Ce qui se lit sous le nom : « 8,2 km  45 min 30  5:33 /km  RPE 6 ». */
 function detailsSeanceLibre(seance) {
   const type = typeDe(seance);
   return [
@@ -104,7 +104,7 @@ function detailsSeanceLibre(seance) {
     ecrireAllure(seance),
     type.exercices && seance.exercices.length > 0 ? pluriel(seance.exercices.length, 'exercice') : '',
     seance.effort ? `RPE\u00a0${formaterNombre(seance.effort)}` : '',
-  ].filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join('\u00a0· ') || 'Sans détail';   // coupures seulement entre deux morceaux
+  ].filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(BLANC) || 'Sans détail';   // coupures seulement entre deux morceaux
 }
 
 /** Une ligne de liste (pages Activité et Historique). « trouves » : les exercices cherchés, à détailler. */
@@ -202,7 +202,7 @@ function carteMesures(seance) {
         <div class="choix">
           <select id="libre-effort" class="champ" data-changement="libre-champ" data-nom="effort">
             <option value="">Non noté</option>
-            ${Object.entries(EFFORTS).map(([n, mot]) => `<option value="${n}"${Number(n) === Math.round(seance.effort ?? 0) ? ' selected' : ''}>${n} · ${mot}</option>`).join('')}
+            ${Object.entries(EFFORTS).map(([n, mot]) => `<option value="${n}"${Number(n) === Math.round(seance.effort ?? 0) ? ' selected' : ''}>${n} (${mot})</option>`).join('')}
           </select>
         </div>
       </div>
@@ -289,7 +289,7 @@ const supprimees = new Set();   // séances supprimées depuis l'ouverture de l'
 
 async function ecranLibre([id, typeDemande]) {
   const enregistree = id ? await lireSeanceLibre(id) : null;
-  const retour = '<a class="bouton bouton-secondaire bouton-retour" href="#/activite">‹ Activité</a>';
+  const retour = '<a class="bouton bouton-secondaire bouton-retour" href="#/activite">Activité</a>';
   if (!enregistree && (!Object.hasOwn(TYPES_LIBRES, typeDemande ?? '') || supprimees.has(id))) {
     return { titre: 'Séance libre', html: carteVide('Cette séance n’existe plus', 'Elle a été supprimée.'), actions: retour };
   }

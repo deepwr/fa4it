@@ -1,6 +1,6 @@
 /* ==========================================================================
    FA 4 IT — historique.css
-   Styles de l'e1RM (page Suivi, section « Dans le bloc », et carte « e1RM de la séance »)
+   Styles de l'e1RM (page Suivi, section « Dans le bloc », et « e1RM de la séance »)
    et, depuis la v18, de la page Historique (liste des séances faites).
    Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
    variables définies en haut de styles.css.
@@ -12,7 +12,7 @@
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 2px var(--espace-s);
-  padding-bottom: var(--espace-s);
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--voile);
 }
 
@@ -27,16 +27,22 @@
 
 .e1rm-valeur {
   font-family: var(--police-chiffres);
-  font-size: 22px;
-  font-weight: 750;
+  font-stretch: var(--etroit);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .e1rm-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espace-m);
   grid-column: 1 / -1;
   color: var(--texte-secondaire);
   font-size: var(--taille-petite);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Listes des séries exclues et des vitesses */
@@ -44,10 +50,12 @@
 .liste-vitesses {
   display: flex;
   flex-direction: column;
-  gap: var(--espace-xs);
+  gap: var(--espace-s);
   margin: var(--espace-s) 0 0;
-  padding-left: var(--espace-l);
+  padding-left: 20px;
 }
+
+.liste-vitesses { padding-left: 0; list-style: none; }
 
 .liste-vitesses li {
   display: flex;
@@ -55,14 +63,36 @@
   gap: 2px;
 }
 
-/* Blocs repliables (vitesses, table) */
-.details summary {
+.liste-vitesses strong { font-weight: 600; }
+
+/* Morceaux repliables (vitesses, table) */
+.details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-height: var(--zone-tactile);
   color: var(--accent);
   font-weight: 600;
-  line-height: var(--zone-tactile);
+  line-height: 1.3;
+  list-style: none;
   cursor: pointer;
 }
+
+.details > summary::-webkit-details-marker { display: none; }
+
+/* La flèche, dessinée : elle pointe à droite, puis vers le bas une fois ouvert */
+.details > summary::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.details[open] > summary::before { transform: rotate(135deg); }
 
 /* Table RPE : défile horizontalement sur petit écran */
 .tableau-defilant {
@@ -79,7 +109,7 @@
 
 .table-rpe th,
 .table-rpe td {
-  padding: var(--espace-xs) var(--espace-s);
+  padding: var(--espace-s);
   border-bottom: 1px solid var(--voile);
   text-align: right;
   white-space: nowrap;
@@ -87,13 +117,14 @@
 
 .table-rpe thead th {
   color: var(--texte-secondaire);
+  font-weight: 600;
 }
 
 /* La colonne RPE reste visible quand on fait défiler la table */
 .table-rpe tbody th {
   position: sticky;
   left: 0;
-  background: var(--carte);
+  background: var(--fond);
 }
 
 /* --------------------------------------------------------------------------
@@ -104,11 +135,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: var(--zone-tactile);
-  padding: 0 4px;
-  font-size: 22px;
-  font-weight: 750;
-  letter-spacing: -0.015em;
+  min-height: 56px;
+  border-top: 2px solid var(--filet);
+  font-size: var(--taille-sous-titre);
   cursor: pointer;
   list-style: none;
 }
@@ -117,24 +146,11 @@
   display: none;
 }
 
-.details-section > summary::after {
-  content: "›";
-  color: var(--texte-secondaire);
-  font-size: 28px;
-  line-height: 1;
-  transform: rotate(90deg);
-  transition: transform 0.2s ease;
-}
-
-.details-section[open] > summary::after {
-  transform: rotate(-90deg);
-}
-
 .details-section-contenu {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   align-items: start;
-  gap: var(--espace-m);
+  gap: var(--espace-l) var(--espace-xl);
   margin-top: var(--espace-s);
 }
 
@@ -144,6 +160,7 @@
 
 .carte-mois {
   gap: var(--espace-xs);
+  padding-bottom: 0;
 }
 
 .liste-seances {
@@ -153,50 +170,45 @@
 
 .ligne-seance {
   display: flex;
-  align-items: center;
-  gap: var(--espace-m);
+  align-items: flex-start;
+  gap: 12px;
   min-height: 60px;
-  padding: var(--espace-s) 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--voile);
   color: var(--texte);
   text-decoration: none;
   touch-action: manipulation;
 }
 
-.ligne-seance + .ligne-seance {
-  border-top: 1px solid var(--voile);
-}
-
 .ligne-seance:active {
-  opacity: 0.6;
+  background: var(--bleu-clair);
 }
 
 @media (hover: hover) {
   .ligne-seance:hover .ligne-seance-texte strong { color: var(--accent); }
 }
 
-/* Pastille de date : jour de la semaine + numéro */
+/* La date en colonne : le numéro du jour, puis le jour de la semaine */
 .date-seance {
   display: flex;
   flex: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--arrondi-champ);
-  background: var(--bleu-clair);
-  line-height: 1.1;
+  flex-direction: column-reverse;
+  width: 44px;
 }
 
 .date-seance-jour {
   color: var(--texte-secondaire);
-  font-size: 12px;
+  font-size: var(--taille-mini);
+  line-height: 1.3;
 }
 
 .date-seance strong {
   font-family: var(--police-chiffres);
-  font-size: 20px;
-  font-weight: 750;
+  font-stretch: var(--etroit);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
 }
 
 .ligne-seance-texte {
@@ -207,8 +219,9 @@
   min-width: 0;
 }
 
-.ligne-seance .chevron {
-  font-size: 24px;
+.ligne-seance-texte > strong {
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 /* Texte lu par VoiceOver mais pas affiché */
@@ -217,7 +230,7 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
@@ -230,25 +243,23 @@
 .recherche .icone {
   position: absolute;
   top: 50%;
-  left: 16px;
+  left: 12px;
   stroke: var(--texte-secondaire);
   transform: translateY(-50%);
   pointer-events: none;
 }
 
 .recherche .champ {
-  padding-left: 46px;
-  border-radius: var(--arrondi-pilule);
+  padding-left: 44px;
   -webkit-appearance: none;
   appearance: none;
-  background: var(--carte);
 }
 
 .liste-mois {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--espace-m);
+  gap: var(--espace-l) var(--espace-xl);
 }
 
 @media (min-width: 700px) {

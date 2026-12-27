@@ -97,7 +97,7 @@ export function recordsAvant(blocs, jour) {
   return calculerRecords(autres);
 }
 
-/** Records battus dans une séance : Map('idExercice:n°' → « Record : 5 reps à 152,5 kg · e1RM 179,2 kg »). */
+/** Records battus dans une séance : Map('idExercice:n°' → « Record : 5 reps à 152,5 kg, e1RM 179,2 kg »). */
 export function recordsDeLaSeance(jour, avant) {
   const records = structuredClone(avant);
   const battus = new Map();
@@ -107,7 +107,7 @@ export function recordsDeLaSeance(jour, avant) {
     if (bat.charge) textes.push(`${formaterNombre(element.serie.charge)}\u00a0kg, votre plus lourd`);
     else if (bat.reps) textes.push(`${pluriel(element.serie.repetitions, 'rep', 'reps')} à ${formaterNombre(element.serie.charge)}\u00a0kg`);
     if (bat.e1rm) textes.push(`e1RM ${formaterE1rm(records[element.mouvement].e1rm.e1rm)}`);
-    if (textes.length > 0) battus.set(element.cle, `Record : ${textes.join(' · ')}`);
+    if (textes.length > 0) battus.set(element.cle, `Record : ${textes.join(', ')}`);
   }
   return battus;
 }

@@ -16,7 +16,7 @@
 //   #/vitesse/<nom de l'exercice>/<charge>/<rang>                           évolution à charge égale
 
 import { lireBlocs, lireBloc } from './db.js';
-import { echapper, carteVide, pluriel, formaterNombre } from './ui.js';
+import { BLANC, echapper, carteVide, pluriel, formaterNombre } from './ui.js';
 import { allerA, remplacerAdresse } from './navigation.js';
 
 /* ==========================================================================
@@ -69,9 +69,9 @@ function jourCourt(nom) {
   return String(nom ?? '').split(/\s[–—-]\s/)[0].trim() || String(nom ?? '');
 }
 
-/** « S3 · J1 » */
+/** « S3 J1 » */
 function seanceCourte(point) {
-  return `S${formaterNombre(point.semaine) || '?'} · ${jourCourt(point.jour)}`;
+  return `S${formaterNombre(point.semaine) || '?'} ${jourCourt(point.jour)}`;
 }
 
 /** « 2e série à 125 kg », « 1re série à 125 kg », « last warm-up à 110 kg ». */
@@ -249,7 +249,7 @@ function adresseDetail(point) {
    ========================================================================== */
 
 /**
- * Ligne « Vidéo · 5 reps · perte 8 % / À charge égale : +0,04 m/s vs 20/11 › Détail ».
+ * Ligne « Vidéo, 5 reps, perte 8 % / À charge égale : +0,04 m/s vs 20/11 › Détail ».
  * Renvoie '' si la série n'a rien à montrer (ni vidéo, ni comparaison).
  */
 export function ligneVitesseSeance(index, ids, liste, numero, serie) {
@@ -258,7 +258,7 @@ export function ligneVitesseSeance(index, ids, liste, numero, serie) {
   const reps = vitessesDesReps(serie);
   if (reps.length === 0 && !comp) return '';
 
-  const morceaux = reps.length > 0 ? [`Vidéo · ${pluriel(reps.length, 'rep')}`] : [`Vitesse notée ${formaterVitesse(point.moyenne)}\u00a0m/s`];
+  const morceaux = reps.length > 0 ? [`Vidéo, ${pluriel(reps.length, 'rep')}`] : [`Vitesse notée ${formaterVitesse(point.moyenne)}\u00a0m/s`];
   const perte = perteDeVitesse(serie);
   if (perte) morceaux.push(textePerte(perte) === 'aucune' ? 'aucune perte' : `perte ${textePerte(perte)}`);
   let seconde = 'Pas encore de comparaison à cette charge';
@@ -268,7 +268,7 @@ export function ligneVitesseSeance(index, ids, liste, numero, serie) {
   return `
     <a class="lien-vitesse" href="${echapper(adresse)}">
       <span class="lien-vitesse-texte">
-        <strong>${morceaux.join(' · ')}</strong>
+        <strong>${morceaux.join(', ')}</strong>
         <span class="texte-secondaire">${seconde}</span>
       </span>
       <span class="chevron" aria-hidden="true">›</span>
@@ -300,9 +300,9 @@ function htmlBarres(reps) {
 
   const barres = reps.map((v, i) => {
     const x = Math.round((xCentre(i) - largeur / 2) * 10) / 10;
-    return `<rect class="barre-rep${i === 0 ? ' barre-reference' : ''}" x="${x}" y="${bas - h(v)}" width="${Math.round(largeur * 10) / 10}" height="${h(v)}" rx="6"/>`
+    return `<rect class="barre-rep${i === 0 ? ' barre-reference' : ''}" x="${x}" y="${bas - h(v)}" width="${Math.round(largeur * 10) / 10}" height="${h(v)}" rx="2"/>`
       + `<text class="valeur-rep" x="${xCentre(i)}" y="128" text-anchor="middle"${petit ? ' font-size="11"' : ''}>${formaterVitesse(v)}</text>`
-      + `<text class="axe" x="${xCentre(i)}" y="145" text-anchor="middle">${i === 0 ? (petit ? '1' : '1 · réf.') : i + 1}</text>`;
+      + `<text class="axe" x="${xCentre(i)}" y="145" text-anchor="middle">${i === 0 ? (petit ? '1' : '1 (réf.)') : i + 1}</text>`;
   }).join('');
   const yRef = bas - h(reps[0]);
   const description = `Vitesse de chaque rep : ${reps.map((v, i) => `rep ${i + 1} ${formaterVitesse(v)}`).join(', ')} m/s. Référence : rep 1.`;
@@ -337,7 +337,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
   const charge = serie.charge !== null && serie.charge !== undefined ? `${formaterNombre(serie.charge)} kg` : 'charge non notée';
   const detailsSerie = [charge + (serie.repetitions ? ` × ${formaterNombre(serie.repetitions)}` : '')];
   if (serie.rpe !== null && serie.rpe !== undefined) detailsSerie.push(`RPE ${formaterNombre(serie.rpe)}`);
-  const quand = [`S${formaterNombre(semaine.numero) || '?'} · ${echapper(jour.nom)}`];
+  const quand = [`S${formaterNombre(semaine.numero) || '?'}, ${echapper(jour.nom)}`];
   if (jour.dateRealisee) quand.push(dateCourte(jour.dateRealisee));
 
   // Carte 1 : les reps
@@ -384,21 +384,21 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
   let carteCharge = '';
   if (point) {
     const comp = comparaison(vitesses, point);
-    const sousTitre = `${echapper(exercice.nom)} · ${libelleRang(point.rang)} à ${formaterNombre(point.charge)} kg`;
+    const sousTitre = `${echapper(exercice.nom)}, ${libelleRang(point.rang)} à ${formaterNombre(point.charge)} kg`;
     if (comp) {
       const sens = comp.ecart > 0 ? 'plus rapide' : comp.ecart < 0 ? 'plus lente' : 'même vitesse';
       carteCharge = `
         <section class="carte">
           <div class="entete-carte-vitesse">
             <h2>À charge égale</h2>
-            <p class="texte-secondaire">${sousTitre} · moyenne de la série</p>
+            <p class="texte-secondaire">${sousTitre}. Moyenne de la série.</p>
           </div>
           <div class="lignes-comparaison">
-            <p><span>${point.date ? dateCourte(point.date) : 'Aujourd’hui'} · ${echapper(seanceCourte(point))}</span><strong>${formaterVitesse(point.moyenne)}</strong></p>
-            <p class="texte-secondaire"><span>${dateCourte(comp.avant.date)} · ${echapper(seanceCourte(comp.avant))}</span><span>${formaterVitesse(comp.avant.moyenne)}</span></p>
+            <p><span>${point.date ? dateCourte(point.date) : 'Aujourd’hui'}, ${echapper(seanceCourte(point))}</span><strong>${formaterVitesse(point.moyenne)}</strong></p>
+            <p class="texte-secondaire"><span>${dateCourte(comp.avant.date)}, ${echapper(seanceCourte(comp.avant))}</span><span>${formaterVitesse(comp.avant.moyenne)}</span></p>
           </div>
           <p class="ecart-vitesse"><strong>${formaterEcart(comp.ecart)}\u00a0m/s</strong> <span class="texte-secondaire">${sens} que le ${dateCourte(comp.avant.date)}</span></p>
-          <a class="bouton bouton-secondaire bouton-large" href="${echapper(adresseEvolution(point))}">Voir l’évolution ›</a>
+          <a class="bouton bouton-secondaire bouton-large" href="${echapper(adresseEvolution(point))}">Voir l’évolution</a>
         </section>
       `;
     } else {
@@ -409,7 +409,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
             <p class="texte-secondaire">${sousTitre}</p>
           </div>
           <p class="texte-secondaire">Pas encore de séance précédente avec cette série à cette charge : la comparaison apparaîtra la prochaine fois.</p>
-          ${groupeDe(vitesses, point).length > 0 ? `<a class="bouton bouton-secondaire bouton-large" href="${echapper(adresseEvolution(point))}">Voir l’évolution ›</a>` : ''}
+          ${groupeDe(vitesses, point).length > 0 ? `<a class="bouton bouton-secondaire bouton-large" href="${echapper(adresseEvolution(point))}">Voir l’évolution</a>` : ''}
         </section>
       `;
     }
@@ -429,8 +429,8 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
       <section class="carte">
         <div class="entete-carte-vitesse">
           <h2>${echapper(exercice.nom)}</h2>
-          <p class="texte-secondaire">${detailsSerie.join(' · ')}</p>
-          <p class="texte-secondaire">${quand.join(' · ')}</p>
+          <p class="texte-secondaire">${detailsSerie.join(BLANC)}</p>
+          <p class="texte-secondaire">${quand.join(BLANC)}</p>
         </div>
       </section>
       ${carteReps}
@@ -441,7 +441,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
         data-bloc="${echapper(idBloc)}" data-semaine="${echapper(idSemaine)}" data-jour="${echapper(idJour)}"
         data-exercice="${echapper(idExercice)}" data-liste="${echapper(liste)}" data-serie="${index}"
         data-adresse="${echapper(`#/seance/${idBloc}/${idSemaine}/${idJour}`)}"
-        data-ligne="${echapper(`${liste === 'series' ? 'serie' : 'echauffement'}-${idExercice}-${index}`)}">‹ Séance</button>
+        data-ligne="${echapper(`${liste === 'series' ? 'serie' : 'echauffement'}-${idExercice}-${index}`)}">Séance</button>
       ${exercice.mouvement === 'autre' ? '' : `<a class="bouton" href="${echapper(adresseMesure)}">${reps.length > 0 ? 'Remesurer en vidéo' : 'Mesurer en vidéo'}</a>`}
     `,
   };
@@ -509,7 +509,7 @@ export function carteVitesseSuivi(blocs) {
         <a class="ligne-vitesse" href="${echapper(adresseEvolution(point))}">
           <span class="ligne-vitesse-texte">
             <strong>${echapper(point.nom)}</strong>
-            <span class="texte-secondaire">${libelleRang(point.rang)} à ${formaterNombre(point.charge)}\u00a0kg · <span class="insecable">${dateCourte(point.date)} vs ${dateCourte(comp.avant.date)}</span></span>
+            <span class="texte-secondaire">${libelleRang(point.rang)} à ${formaterNombre(point.charge)}\u00a0kg, <span class="insecable">${dateCourte(point.date)} vs ${dateCourte(comp.avant.date)}</span></span>
           </span>
           <strong class="ligne-vitesse-ecart">${formaterEcart(comp.ecart)}\u00a0m/s</strong>
           <span class="chevron" aria-hidden="true">›</span>
@@ -598,7 +598,7 @@ async function ecranEvolution([nomEncode = '', chargeTexte = '', rangTexte = '']
   const cle = cleExercice(nom);
   const index = indexDesVitesses(await lireBlocs());
   const tous = index.points.filter((p) => p.cle === cle && p.date);
-  const retour = '<button class="bouton bouton-secondaire bouton-retour" type="button" data-action="vitesse-retour">‹ Retour</button>';
+  const retour = '<button class="bouton bouton-secondaire bouton-retour" type="button" data-action="vitesse-retour">Retour</button>';
   if (tous.length === 0) {
     return { titre: 'Vitesse', html: carteVide('Pas de vitesse', `Aucune série de « ${echapper(nom)} » avec une vitesse et une charge.`), actions: retour };
   }
@@ -631,7 +631,7 @@ async function ecranEvolution([nomEncode = '', chargeTexte = '', rangTexte = '']
   if (points.length > 1) {
     const premier = points[0];
     const dernier = points.at(-1);
-    resume = `<p class="ecart-vitesse"><strong>${formaterEcart(auCentieme(dernier.moyenne - premier.moyenne))}\u00a0m/s</strong> <span class="texte-secondaire">depuis le ${dateCourte(premier.date)} (${formaterVitesse(premier.moyenne)} → ${formaterVitesse(dernier.moyenne)})</span></p>`;
+    resume = `<p class="ecart-vitesse"><strong>${formaterEcart(auCentieme(dernier.moyenne - premier.moyenne))}\u00a0m/s</strong> <span class="texte-secondaire">depuis le ${dateCourte(premier.date)} (de ${formaterVitesse(premier.moyenne)} à ${formaterVitesse(dernier.moyenne)})</span></p>`;
   } else {
     resume = '<p class="texte-secondaire">Une seule séance pour l’instant : la courbe apparaîtra à la prochaine séance à cette charge.</p>';
   }

@@ -176,6 +176,22 @@ export function sansCoupure(texte) {
     .replace(/(Semaine|début) (?=\d)/g, '$1\u00a0');
 }
 
+/**
+ * La même chose pour tout un écran déjà affiché (v24) : aucune ligne ne commence par « : » ou « ; ».
+ * Les champs de saisie ne sont pas touchés.
+ */
+export function ponctuationSansCoupure(zone) {
+  const textes = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT);
+  while (textes.nextNode()) {
+    const noeud = textes.currentNode;
+    if (!/ [;:!?»]|« /.test(noeud.data) || noeud.parentElement.closest('textarea, select, pre, code')) continue;
+    noeud.data = noeud.data.replace(/ (?=[;:!?»])/g, '\u00a0').replaceAll('« ', '«\u00a0');
+  }
+}
+
+/** Large espace entre deux informations d'une même ligne (v24) : « 8,2 km  45 min  RPE 6 ». */
+export const BLANC = '\u2003';
+
 /** Met une majuscule à la première lettre : « accumulation » → « Accumulation ». */
 export function majusculeInitiale(texte) {
   const propre = String(texte ?? '');

@@ -275,14 +275,14 @@ const nomCourt = (titre) => (titre && titre.length <= 12 ? titre : 'Retour');
 
 /**
  * S'il y a un écran d'avant, le bouton ‹ y ramène. S'il va déjà là où le bouton menait
- * (ex. « ‹ Séances » vers la liste), il garde son nom ; sinon il prend le nom de cet écran.
+ * (ex. « Séances » vers la liste), il garde son nom ; sinon il prend le nom de cet écran.
  */
 export function preparerBoutonRetour(n = courant) {
   const bouton = document.querySelector('#actions .bouton-retour');
   const precedent = pile[n - 1];
   if (!bouton || !precedent) return;
   const destinationHabituelle = bouton.getAttribute('href') ?? bouton.dataset.adresse ?? null;
-  if (precedent.h !== destinationHabituelle) bouton.textContent = `‹ ${nomCourt(precedent.titre)}`;
+  if (precedent.h !== destinationHabituelle) bouton.textContent = nomCourt(precedent.titre);   // v24 : la flèche est dessinée par styles.css
   bouton.dataset.retourPile = '';
 }
 

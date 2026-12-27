@@ -11,12 +11,14 @@
 // Versets : Louis Segond 1910 (LSG), texte exact ; « … » = verset cité en partie.
 
 import { lireBlocs, lirePas, lireReglage, lireSeancesLibres } from './db.js';
-import { echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
+import { BLANC, echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
 import { MOUVEMENTS, compter } from './modele.js';
 import { avancement, resumePrescription } from './seance.js';
 import { avancementSeances } from './programmation.js';
 import { texteActivite } from './activite.js';
 import { ORDRE_MOUVEMENTS, pointsDuMouvement, texteEcart } from './suivi.js';
+import { htmlBarreChargee, lireReglagesBarre, prochaineCharge } from './disques.js';
+import { indexDesExercices, reperesExercice } from './reperes.js';
 
 /* ==========================================================================
    1. Les versets
@@ -130,10 +132,19 @@ async function informations() {
   }
   return {
     ...communes,
-    seance: prochaine ? { ...prochaine, bloc } : { vide: 'Tout est fait' },
+    seance: prochaine ? { ...prochaine, bloc, barre: await barreDeLaSeance(blocs, prochaine.jour) } : { vide: 'Tout est fait' },
     suivi: derniersE1rm(blocs),
     programme: bloc.nom,
   };
+}
+
+/** La barre chargée pour la prochaine série de Squat, Bench ou Deadlift (v24). Vide si aucune charge n'est connue. */
+async function barreDeLaSeance(blocs, jour) {
+  const exercice = jour.exercices.find((e) => e.mouvement !== 'autre' && (e.series.length === 0 || e.series.some((serie) => !serie.faite)));
+  if (!exercice) return '';
+  const { estimation } = reperesExercice(indexDesExercices(blocs), jour, exercice);
+  const suivante = prochaineCharge(exercice, estimation, { paliers: false });
+  return suivante ? htmlBarreChargee(suivante, exercice.nom, await lireReglagesBarre()) : '';
 }
 
 /** Pour chaque mouvement : l'e1RM projeté de chaque bloc, du plus ancien au plus récent (comme dans Suivi). */
@@ -146,14 +157,14 @@ function derniersE1rm(blocs) {
     .filter(({ valeurs }) => valeurs.length > 0);
 }
 
-/** « Aujourd’hui », « Hier », « Il y a 3 jours », « Jamais » (⚠︎ après 7 jours s'il y a des séries faites ou des séances libres). */
+/** « Aujourd’hui », « Hier », « Il y a 3 jours », « Jamais ». retard : vrai après 7 jours s'il y a des séries faites ou des séances libres. */
 async function texteSauvegarde(blocs, libres) {
   const derniere = await lireReglage('derniereSauvegarde');
-  if (!derniere) return compter(blocs).seriesFaites + libres.length > 0 ? '⚠︎ Jamais' : 'Jamais';
+  if (!derniere) return { texte: 'Jamais', retard: compter(blocs).seriesFaites + libres.length > 0 };
   const jours = Math.floor((Date.now() - new Date(derniere).getTime()) / 86400000);
-  if (jours <= 0) return 'Aujourd’hui';
-  if (jours === 1) return 'Hier';
-  return `${jours > 7 ? '⚠︎ ' : ''}Il y a ${pluriel(jours, 'jour')}`;
+  if (jours <= 0) return { texte: 'Aujourd’hui' };
+  if (jours === 1) return { texte: 'Hier' };
+  return { texte: `Il y a ${pluriel(jours, 'jour')}`, retard: jours > 7 };
 }
 
 /* ==========================================================================
@@ -175,43 +186,40 @@ export function icone(nom, taille = 28) {
   return `<svg class="icone" width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[nom]}</svg>`;
 }
 
-function tuile(page, titre, detail, classe = '') {
+function tuile(page, titre, detail, { retard = false } = {}) {
   return `
-    <a class="tuile${classe}" href="#/${page}">
+    <a class="tuile" href="#/${page}">
       ${icone(page)}
       <span class="tuile-texte">
         <span class="tuile-titre">${titre}</span>
-        <span class="tuile-detail">${echapper(detail)}</span>
+        <span class="tuile-detail${retard ? ' en-retard' : ''}">${echapper(detail)}</span>
       </span>
     </a>
   `;
 }
 
-/** La tuile bleue : le nom de la prochaine séance, ses exercices et l'avancement du bloc (v22). */
+/** L'aplat bleu : la prochaine séance, sa barre chargée (v24), ses exercices et l'avancement du bloc. */
 function tuileSeance(infos) {
-  const { semaine, jour, bloc, vide } = infos;
-  const entete = (surtitre, titre, detail) => `
-    <span class="tuile-entete">
-      <span class="tuile-texte">
-        ${surtitre ? `<span class="tuile-detail">${surtitre}</span>` : ''}
-        <span class="tuile-titre">${echapper(titre)}</span>
-        <span class="tuile-detail">${detail}</span>
-      </span>
-      <span class="tuile-pastille">${icone('seance', 28)}</span>
+  const { semaine, jour, bloc, barre, vide } = infos;
+  const entete = (titre, details) => `
+    <span class="tuile-texte">
+      <span class="tuile-titre">${echapper(titre)}</span>
+      <span class="tuile-detail">${details.join(BLANC)}</span>
     </span>`;
-  if (vide) return `<a class="tuile tuile-large tuile-seance" href="#/seance">${entete('', 'Séance', vide)}</a>`;
+  if (vide) return `<a class="tuile tuile-seance" href="#/seance">${entete('Séance', [vide])}</a>`;
 
   const { faites, total } = avancement(jour);
-  const quand = [`Semaine ${formaterNombre(semaine.numero) || '?'}`];
-  if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
-  if (faites > 0) quand.push(`${faites}/${total} séries faites`);
+  const quand = [faites > 0 ? 'Séance en cours' : 'Prochaine séance', `Semaine\u00a0${formaterNombre(semaine.numero) || '?'}`];
+  if (faites > 0) quand.push(`${faites}/${total}\u00a0séries faites`);
+  else if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
   const exercices = jour.exercices.slice(0, 5).map((exercice) => `
     <span><span class="apercu-nom">${echapper(exercice.nom)}</span><span class="apercu-prescription">${resumePrescription({ ...exercice.prescription, chargeMax: null })}</span></span>`).join('');
   const reste = jour.exercices.length - 5;
   const dansLeBloc = avancementSeances(bloc.semaines);
   return `
-    <a class="tuile tuile-large tuile-seance" href="#/seance">
-      ${entete(faites > 0 ? 'Séance en cours' : 'Prochaine séance', jour.nom, quand.join(' · '))}
+    <a class="tuile tuile-seance" href="#/seance">
+      ${entete(jour.nom, quand)}
+      ${barre}
       ${exercices ? `<span class="apercu-seance">${exercices}${reste > 0 ? `<span>et ${pluriel(reste, 'autre')}</span>` : ''}</span>` : ''}
       <span class="tuile-avancement">
         ${jauge(dansLeBloc.faites, dansLeBloc.total)}
@@ -248,7 +256,7 @@ function tuileSuivi(mouvements) {
       </span>`;
   }).join('');
   return `
-    <a class="tuile tuile-large tuile-suivi" href="#/suivi">
+    <a class="tuile tuile-suivi" href="#/suivi">
       <span class="tuile-entete">
         <span class="tuile-texte">
           <span class="tuile-titre">Suivi</span>
@@ -267,9 +275,8 @@ async function ecranAccueil() {
     titre: 'Accueil',
     html: `
       <figure class="verset">
-        <svg class="verset-guillemets" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true"><path d="M2 24V14C2 7 6 3 13 2v4c-4 1-6 3-6 7h6v11H2zm19 0V14c0-7 4-11 11-12v4c-4 1-6 3-6 7h6v11H21z"/></svg>
         <blockquote class="verset-texte">${echapper(sansCoupure(verset.texte))}</blockquote>
-        <figcaption class="texte-secondaire">— ${echapper(verset.reference)}</figcaption>
+        <figcaption class="texte-secondaire">${echapper(verset.reference)}</figcaption>
       </figure>
       <nav class="tuiles" aria-label="Pages de l’app">
         ${tuileSeance(infos.seance)}
@@ -277,7 +284,7 @@ async function ecranAccueil() {
         ${tuile('activite', 'Activité', infos.activite)}
         ${tuile('programme', 'Programme', infos.programme)}
         ${tuile('historique', 'Historique', infos.historique)}
-        ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde, infos.suivi.length > 0 ? '' : ' tuile-large tuile-ligne')}
+        ${tuile('sauvegarde', 'Sauvegarde', infos.sauvegarde.texte, infos.sauvegarde)}
       </nav>
     `,
   };

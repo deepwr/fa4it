@@ -5,23 +5,35 @@
    variables définies en haut de styles.css.
    ========================================================================== */
 
-/* Prochaine séance : contour bleu et titre plus grand pour la repérer d'un coup d'œil */
-.carte-prochaine {
-  box-shadow: inset 0 0 0 2px var(--bleu), var(--ombre-legere);
+/* Prochaine séance, dans la liste : l'aplat bleu de l'accueil */
+.carte.carte-prochaine {
+  padding: var(--espace-m);
+  border-top: none;
+  background: var(--bleu);
+  color: var(--sur-bleu);
 }
 
-.carte-prochaine .carte-titre {
-  font-size: 22px;
-  font-weight: 750;
-  letter-spacing: -0.015em;
+.carte-prochaine .carte-titre { font-size: var(--taille-section); }
+
+.carte-prochaine .texte-secondaire,
+.carte-prochaine .carte-lien-quand { color: inherit; }
+
+.carte-prochaine .jauge { background: var(--sur-bleu-filet); }
+.carte-prochaine .jauge::before { background: var(--sur-bleu); }
+
+.carte-prochaine:active { background: var(--bleu-presse); }
+
+@media (hover: hover) {
+  .carte-prochaine.carte-lien:hover .carte-titre { color: inherit; }
 }
 
 /* Avancement « 3/16 séries faites », avec sa jauge (--part, de 0 à 1, est posé par seance.js) */
 .progression {
   font-family: var(--police-chiffres);
-  font-size: 24px;
-  font-weight: 750;
-  line-height: 1.2;
+  font-stretch: var(--etroit);
+  font-size: var(--taille-section);
+  font-weight: 800;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -29,10 +41,9 @@
   content: "";
   display: block;
   height: 8px;
-  margin-top: 10px;
-  border-radius: var(--arrondi-pilule);
+  margin-top: 12px;
   background: linear-gradient(var(--courbe-reel), var(--courbe-reel)) no-repeat 0 0 / calc(var(--part, 0) * 100%) 100% var(--voile);
-  transition: background-size 0.35s ease;
+  transition: background-size 0.35s var(--courbe);
 }
 
 #tonnage-seance:empty { display: none; }
@@ -45,7 +56,7 @@
   color: var(--accent);
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
@@ -59,13 +70,13 @@
 .seance {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-m);
+  gap: var(--espace-xl);
 }
 
 .seance-exercices {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-m);
+  gap: var(--espace-xl);
 }
 
 /* Deux colonnes : iPhone en paysage, iPad en paysage, ordinateur */
@@ -73,20 +84,20 @@
   .seance {
     grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
     grid-template-rows: auto 1fr;
-    gap: var(--espace-m) 24px;
+    gap: var(--espace-l) 40px;
     align-items: start;
   }
 
   .seance-exercices { grid-column: 1; grid-row: 1 / span 2; }
   .seance-resume { grid-column: 2; grid-row: 1; }
-  .seance-e1rm { grid-column: 2; grid-row: 2; position: sticky; top: calc(var(--zone-haut) + 72px); }
+  .seance-e1rm { grid-column: 2; grid-row: 2; position: sticky; top: calc(var(--zone-haut) + 64px); }
 }
 
 @media (min-width: 1000px) {
   .seance-e1rm { top: 32px; }
 }
 
-/* Une carte par exercice ; ses séries se suivent, séparées par un filet */
+/* Une partie par exercice ; ses séries se suivent, séparées par un filet */
 .carte-exercice {
   container-type: inline-size;
 }
@@ -94,34 +105,20 @@
 .entete-exercice {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--espace-xs);
 }
 
-/* Le nom de l'exercice, et « Disques » à droite (v22) */
-.titre-exercice {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--espace-s);
-}
+.carte .entete-exercice h2 { font-size: 34px; line-height: 1; }
 
-.titre-exercice .bouton-video {
-  flex: none;
-  margin: -8px -12px -8px 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-
-.carte .entete-exercice h2 {
-  font-size: 22px;
-  letter-spacing: -0.015em;
-}
-
-/* Ce que demande le coach : « 3 × 3 @ RPE 6 · max 120 kg » */
+/* Ce que demande le coach : « 3 × 3 @ RPE 6 » et la charge max */
 .prescription {
-  font-size: var(--taille-texte);
-  font-weight: 650;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: var(--espace-xs);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
@@ -130,9 +127,9 @@
   margin-top: var(--espace-s);
 }
 
-/* Consignes du coach (repos, fourchettes, indications) : encadré bleu très clair */
+/* Consignes du coach (repos, fourchettes, indications) : une ligne chacune, sur bleu très clair */
 .consignes {
-  padding: 11px 14px;
+  padding: 12px;
   border-radius: var(--arrondi-champ);
   background: var(--bleu-clair);
   color: var(--texte);
@@ -141,30 +138,78 @@
   white-space: pre-line;
 }
 
-/* Texte noté par l'athlète dans le Sheets, repris à l'import (v21) : fond neutre */
+/* Texte noté par l'athlète dans le Sheets, repris à l'import (v21) */
 .note-sheets {
-  padding: 11px 14px;
-  border-radius: var(--arrondi-champ);
-  background: var(--champ);
   color: var(--texte);
   font-size: var(--taille-petite);
   line-height: 1.4;
 }
 
 /* --------------------------------------------------------------------------
-   Échauffement (ramp-up) : bloc repliable au-dessus des séries de travail
+   Les disques à mettre pour la prochaine série (v24, voir js/disques.js) :
+   une moitié de barre à l'échelle, qui ouvre la fenêtre « Disques »
+   -------------------------------------------------------------------------- */
+
+.bouton-disques {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-m);
+  width: 100%;
+  min-height: 72px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--texte);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bouton-disques:active { background: var(--bleu-clair); }
+
+.bouton-disques .barre {
+  --haut-disque: 64px;
+  flex: none;
+}
+
+/* Le bout de la barre que l'on tient : juste de quoi la reconnaître */
+.bouton-disques .barre-axe { flex: none; width: 24px; }
+.bouton-disques .barre-cote { padding-right: 16px; }
+
+.bouton-disques-texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--taille-petite);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.bouton-disques-texte strong {
+  font-family: var(--police-chiffres);
+  font-stretch: var(--etroit);
+  font-size: var(--taille-sous-titre);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.bouton-disques .icone { flex: none; stroke: var(--accent); }
+
+@media (hover: hover) {
+  .bouton-disques:hover strong { color: var(--accent); }
+}
+
+/* --------------------------------------------------------------------------
+   Échauffement (ramp-up) : lignes repliables au-dessus des séries de travail
    -------------------------------------------------------------------------- */
 
 .echauffement {
   display: block;   /* « display: flex » est mal géré par Safari sur <details> */
-  padding: 0 14px 14px;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--bordure);
+  border-block: 1px solid var(--voile);
 }
 
-.echauffement:not([open]) {
-  padding-bottom: 0;
-}
+.echauffement[open] { padding-bottom: var(--espace-m); }
 
 .echauffement > summary {
   display: flex;
@@ -179,24 +224,6 @@
 
 .echauffement > summary::-webkit-details-marker { display: none; }
 
-/* Même flèche que les cartes repliables du programme */
-.echauffement > summary::after {
-  content: "";
-  flex: none;
-  width: 9px;
-  height: 9px;
-  margin: -4px 6px 0 auto;
-  border: solid var(--texte-secondaire);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  transition: transform 0.2s ease;
-}
-
-.echauffement[open] > summary::after {
-  margin-top: 6px;
-  transform: rotate(-135deg);
-}
-
 .echauffement > * + * {
   margin-top: var(--espace-s);
 }
@@ -205,29 +232,32 @@
 .palier,
 .palier-legende {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem 3.75rem var(--zone-tactile);
+  max-width: 480px;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem 4rem var(--zone-tactile);
   align-items: center;
   gap: var(--espace-s);
-}
-
-.palier {
-  padding: 4px var(--espace-s);
-  margin-inline: calc(var(--espace-s) * -1);
-  border-radius: 18px;
-}
-
-.palier.faite {
-  background: var(--bleu-clair);
-}
-
-.palier.faite .champ {
-  background: var(--carte);
 }
 
 .palier .champ {
   min-height: var(--zone-tactile);
   padding: 0 var(--espace-s);
+  font-family: var(--police-chiffres);
+  font-stretch: var(--etroit);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.palier .champ::placeholder {
+  font-size: var(--taille-petite);
+  font-stretch: 100%;
+  font-weight: 400;
+}
+
+.palier.faite .champ {
+  border-color: var(--courbe-reel);
+  background: var(--bleu-clair);
 }
 
 .palier-numero,
@@ -235,7 +265,10 @@
   color: var(--texte-secondaire);
   text-align: center;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
+
+.palier-numero { text-align: left; }
 
 .palier-legende {
   margin: 0;
@@ -243,46 +276,31 @@
   font-size: var(--taille-mini);
 }
 
-.palier-legende span {
-  text-align: center;
-}
+.palier-legende span { text-align: center; }
+.palier-legende span:first-child { text-align: left; }
 
-/* Le last warm-up : même présentation qu'une série, sans filet au-dessus */
-.serie.serie-echauffement {
-  border-top: none;
-}
-
-/* Carte étroite : « Last warm-up » tient sur une ligne, sans l'icône de caméra */
+/* Partie étroite : « Last warm-up » tient sur une ligne, sans l'icône de caméra */
 @container (max-width: 380px) {
   .serie-echauffement .serie-numero { white-space: nowrap; }
-  .serie-echauffement .bouton-video { padding-inline: 6px; }
+  .serie-echauffement .bouton-video { padding-inline: 8px; }
   .serie-echauffement .bouton-video .icone { display: none; }
   .serie-echauffement .bascule-faite { min-width: 0; }
 }
 
 /* --------------------------------------------------------------------------
-   Une série (v22) : un titre, « Vidéo », « À faire », puis quatre cases.
-   Le nom de chaque case est écrit dedans : tout tient en deux rangées,
-   et sur grand écran en une seule.
+   Une série (v22) : un titre, « Vidéo », « À faire », puis quatre cases
+   jointes, comme sur une feuille de match (v24). Le nom de chaque case est
+   écrit dedans : tout tient en deux rangées, et sur grand écran en une seule.
    -------------------------------------------------------------------------- */
 
 .serie {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-inline: calc(var(--espace-m) * -1 + 4px);
-  padding: 12px;
-  border-radius: 20px;
-  transition: background-color 0.2s ease;
+  gap: var(--espace-s);
 }
 
 .serie + .serie {
-  margin-top: -8px;
-}
-
-/* Série faite : fond bleu très clair */
-.serie.faite {
-  background: var(--bleu-clair);
+  margin-top: var(--espace-xs);
 }
 
 .serie-entete {
@@ -294,7 +312,11 @@
 .serie-numero {
   flex: 1;
   min-width: 0;
-  font-weight: 700;
+  font-family: var(--police-titre);
+  font-stretch: var(--etroit);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 /* Bouton « À faire / ✓ Faite » */
@@ -302,53 +324,49 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: var(--espace-s);
   min-height: var(--zone-tactile);
   min-width: 108px;
-  padding: 0 var(--espace-m);
-  border: none;
-  border-radius: var(--arrondi-pilule);
-  background: var(--bleu-clair);
-  color: var(--accent);
+  padding: 0 12px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--carte);
+  color: var(--texte);
   font-size: var(--taille-petite);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.12s ease, background-color 0.15s ease;
+  transition: transform var(--duree-appui) var(--courbe), background-color var(--duree-appui) var(--courbe);
 }
 
-/* Petit rond vide devant « À faire » */
+/* Petite case vide devant « À faire » */
 .bascule-faite[aria-pressed="false"]:not(.bascule-compacte)::before {
   content: "";
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border: 2px solid currentColor;
-  border-radius: var(--arrondi-pilule);
+  border-radius: 2px;
 }
 
 .bascule-faite:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .bascule-faite[aria-pressed="true"] {
+  border-color: transparent;
   background: var(--bleu);
   color: var(--sur-bleu);
 }
 
-/* Case « fait » d'un palier : rond de 44 pt, vide ou bleu avec ✓ */
+/* Case « fait » d'un palier : 44 pt, vide ou bleue avec ✓ */
 .bascule-faite.bascule-compacte {
   width: var(--zone-tactile);
   min-width: var(--zone-tactile);
   padding: 0;
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--accent);
-  color: transparent;   /* « ✓ » invisible tant que le palier n'est pas fait */
 }
 
-.bascule-faite.bascule-compacte[aria-pressed="true"] {
-  background: var(--bleu);
-  box-shadow: none;
-  color: var(--sur-bleu);
+.bascule-faite.bascule-compacte[aria-pressed="false"] {
+  color: transparent;   /* « ✓ » invisible tant que le palier n'est pas fait */
 }
 
 /* Bouton « Vidéo » : mesurer la vitesse de la série */
@@ -356,13 +374,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--espace-s);
   min-height: var(--zone-tactile);
   padding: 0 12px;
-  border-radius: var(--arrondi-pilule);
+  border-radius: var(--arrondi-champ);
   color: var(--accent);
   font-size: var(--taille-petite);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
   touch-action: manipulation;
 }
@@ -372,7 +390,7 @@
 }
 
 .bouton-video:active {
-  background: var(--voile);
+  background: var(--bleu-clair);
 }
 
 /* --------------------------------------------------------------------------
@@ -382,7 +400,11 @@
 .champs-serie {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espace-s);
+  gap: 1px;
+  overflow: clip;
+  border: 1px solid var(--bordure);
+  border-radius: var(--arrondi-champ);
+  background: var(--bordure);      /* les filets entre les cases */
 }
 
 @container (min-width: 560px) {
@@ -392,25 +414,22 @@
 .champs-serie .groupe {
   position: relative;
   gap: 0;
-  height: 62px;
-  border-radius: 16px;
-  background: var(--champ);
-  transition: box-shadow 0.12s ease;
-}
-
-.serie.faite .groupe {
+  height: 64px;
   background: var(--carte);
 }
 
+.serie.faite .champs-serie { border-color: var(--courbe-reel); }
+.serie.faite .groupe { background: var(--bleu-clair); }
+
 .champs-serie .etiquette {
   position: absolute;
-  top: 8px;
+  top: 7px;
   left: 0;
   right: 0;
   z-index: 1;
   overflow: hidden;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--taille-mini);
   line-height: 1.2;
   text-align: center;
   text-overflow: ellipsis;
@@ -425,33 +444,37 @@
   min-height: 0;
   padding: 20px 8px 0;
   border: none;
-  border-radius: inherit;
+  border-radius: 0;
   background: none;
-  box-shadow: none;
   font-family: var(--police-chiffres);
-  font-size: 22px;
-  font-weight: 700;
+  font-stretch: var(--etroit);
+  font-size: 28px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
 .champs-serie .champ::placeholder {
-  font-size: 17px;
-  font-weight: 500;
+  font-size: var(--taille-texte);
+  font-stretch: 100%;
+  font-weight: 400;
 }
 
+.champs-serie .champ:focus,
+.champs-serie .champ:focus-visible { outline: none; }
+
 .champs-serie .groupe:has(.champ:focus) {
-  box-shadow: 0 0 0 2px var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .champs-serie .groupe:has(.en-alerte) {
   background: var(--saumon-clair);
-  box-shadow: inset 0 0 0 1.5px var(--saumon);
 }
 
 /* Champ « −  valeur  + » : les deux boutons prennent toute la hauteur de la case */
 .pas-a-pas .champ {
-  padding-inline: 46px;
+  padding-inline: 44px;
 }
 
 .pas-bouton.bouton {
@@ -459,18 +482,20 @@
   top: 0;
   bottom: 0;
   z-index: 2;
-  width: 46px;
+  width: 44px;
   min-height: 0;
   padding: 0;
-  border-radius: 16px;
+  border: none;
+  border-radius: 0;
   background: none;
   color: var(--accent);
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .pas-bouton[data-sens="-1"] { left: 0; }
 .pas-bouton[data-sens="1"] { right: 0; }
+.pas-bouton:focus-visible { outline-offset: -3px; }
 
 .pas-bouton.bouton:active {
   background: var(--voile);
@@ -479,6 +504,7 @@
 
 .serie-alerte {
   margin: 0;
+  white-space: pre-line;     /* une alerte par ligne */
 }
 
 /* --------------------------------------------------------------------------
@@ -490,23 +516,13 @@
   align-items: center;
   gap: var(--espace-s);
   min-height: var(--zone-tactile);
-  padding: var(--espace-s) var(--espace-m);
-  border-radius: 16px;
-  background: var(--champ);
+  padding: var(--espace-xs) 0;
   color: var(--texte);
   text-decoration: none;
   touch-action: manipulation;
-  transition: transform 0.1s ease;
 }
 
-.lien-vitesse:active {
-  transform: scale(0.98);
-}
-
-/* Sur une série faite (fond bleu clair), la ligne passe en blanc */
-.serie.faite .lien-vitesse {
-  background: var(--carte);
-}
+.lien-vitesse:active { background: var(--bleu-clair); }
 
 .lien-vitesse-texte {
   display: flex;
@@ -519,10 +535,7 @@
 
 .lien-vitesse-texte strong {
   font-size: var(--taille-petite);
-}
-
-.lien-vitesse .chevron {
-  font-size: 24px;
+  font-weight: 600;
 }
 
 /* --------------------------------------------------------------------------
@@ -532,7 +545,7 @@
 .entete-carte-vitesse {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--espace-xs);
 }
 
 /* Barres des reps : bleu ; la 1re (référence) en bleu plus soutenu ;
@@ -550,7 +563,7 @@
 }
 
 .barre-rep {
-  fill: color-mix(in srgb, var(--courbe-reel) 62%, var(--carte));
+  fill: color-mix(in srgb, var(--courbe-reel) 60%, var(--fond));
 }
 
 .barre-reference {
@@ -566,7 +579,7 @@
 .valeur-rep {
   fill: var(--texte);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -575,37 +588,40 @@
   font-size: 11px;
 }
 
-/* Deux tuiles : perte de vitesse et moyenne */
+/* Deux chiffres côte à côte : perte de vitesse et moyenne */
 .tuiles-vitesse {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espace-s);
 }
 
 .tuile-vitesse {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--champ);
+}
+
+.tuile-vitesse + .tuile-vitesse {
+  padding-left: var(--espace-m);
+  border-left: 1px solid var(--voile);
 }
 
 .etiquette-tuile {
   color: var(--texte-secondaire);
-  font-size: 13px;
+  font-size: var(--taille-petite);
 }
 
-.tuile-valeur {
+.tuile-valeur,
+.ecart-vitesse strong {
   font-family: var(--police-chiffres);
-  font-size: 26px;
-  font-weight: 750;
-  line-height: 1.15;
+  font-stretch: var(--etroit);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
 .tuile-vitesse .texte-secondaire {
-  font-size: 13px;
+  font-size: var(--taille-mini);
   font-variant-numeric: tabular-nums;
 }
 
@@ -614,12 +630,10 @@
   display: flex;
   justify-content: space-between;
   gap: var(--espace-s);
+  max-width: none;
   padding: var(--espace-s) 0;
+  border-bottom: 1px solid var(--voile);
   font-variant-numeric: tabular-nums;
-}
-
-.lignes-comparaison p + p {
-  border-top: 1px solid var(--voile);
 }
 
 .ecart-vitesse {
@@ -627,13 +641,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--espace-s);
-}
-
-.ecart-vitesse strong {
-  font-family: var(--police-chiffres);
-  font-size: 26px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Morceau de texte qui ne se coupe pas (ex. « 09/11 vs 02/11 ») */
@@ -648,10 +655,7 @@
 .reperes {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--champ);
+  gap: 12px;
 }
 
 .reperes-texte {
@@ -665,22 +669,20 @@
 /* Le lien vers la séance d'avant : zone d'appui de 44 pt sans écarter les lignes */
 .reperes-date {
   align-self: flex-start;
-  margin-block: -11px;
-  padding-block: 11px;
+  margin-block: -12px;
+  padding-block: 12px;
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: none;
 }
-
-.reperes .puce-charge { background: var(--carte); }
 
 .serie-record {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--espace-s);
   color: var(--accent);
   font-size: var(--taille-petite);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -690,7 +692,9 @@
 }
 
 .etiquette-forte {
+  font-family: var(--police-titre);
+  font-stretch: var(--etroit);
   font-size: var(--taille-sous-titre);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  line-height: 1.1;
 }

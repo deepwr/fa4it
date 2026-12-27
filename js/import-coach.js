@@ -364,7 +364,7 @@ export function lireProgrammeCoach(tableau, joursCoches = JOURS_PAR_DEFAUT, { lu
       }
       if (!exerciceCourant) continue;
 
-      const etiquette = `S${position + 1} · J${jour.creneau} · ${joli(exerciceCourant)}`;
+      const etiquette = `S${position + 1} J${jour.creneau}, ${joli(exerciceCourant)}`;
       const intensite = lireIntensite(lire(l, colonnes.INTENSITE), chargeDuDessus);
       if (intensite.probleme) problemes.push(`${etiquette} : ${intensite.probleme}`);
       const reps = lireRepetitions(repetitions);
@@ -657,7 +657,7 @@ function nomOngletDepuisFichier(nomFichier) {
   return (morceaux.length > 1 ? morceaux.slice(1).join(' - ') : sansExtension).trim() || 'Programme du coach';
 }
 
-/** Une ligne par semaine concernée, ex. « • S2 (23/11) : mis à jour : J2 · déjà commencé, non modifié : J1 ». */
+/** Une ligne par semaine concernée, ex. « • S2 (23/11) : mis à jour : J2 ; déjà commencé, non modifié : J1 ». */
 function lignesRapport(rapport) {
   const textes = [];
   for (const l of rapport.lignes) {
@@ -666,7 +666,7 @@ function lignesRapport(rapport) {
       ? `${l.repris.length > 1 ? 'déjà faits' : 'déjà fait'}, repris du Sheets : ${l.repris.join(', ')}`
       : '';
     if (l.nouvelle) {
-      textes.push(`• ${nom} — nouvelle semaine : ${pluriel(l.ajoutes.length, 'jour')}${dejaFaits ? ` · ${dejaFaits}` : ''}`);
+      textes.push(`• ${nom}, nouvelle semaine : ${pluriel(l.ajoutes.length, 'jour')}${dejaFaits ? ` ; ${dejaFaits}` : ''}`);
       continue;
     }
     const morceaux = [];
@@ -674,7 +674,7 @@ function lignesRapport(rapport) {
     if (l.misAJour.length > 0) morceaux.push(`mis à jour : ${l.misAJour.join(', ')}`);
     if (l.conserves.length > 0) morceaux.push(`${l.conserves.length > 1 ? 'déjà commencés, non modifiés' : 'déjà commencé, non modifié'} : ${l.conserves.join(', ')}`);
     if (dejaFaits) morceaux.push(dejaFaits);
-    if (morceaux.length > 0) textes.push(`• ${nom} : ${morceaux.join(' · ')}`);
+    if (morceaux.length > 0) textes.push(`• ${nom} : ${morceaux.join(' ; ')}`);
   }
   return textes;
 }
