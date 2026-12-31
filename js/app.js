@@ -251,7 +251,7 @@ function aLaDemande(chemin, export_, noms) {
   }]));
 }
 const boutonsLabo = aLaDemande('./labo-vbt.js', 'boutonsLabo',
-  ['labo-choisir', 'labo-analyser', 'labo-arreter', 'labo-revoir', 'labo-ajuster', 'labo-valider',
+  ['labo-filmer', 'labo-choisir', 'labo-garder', 'labo-analyser', 'labo-arreter', 'labo-revoir', 'labo-ajuster', 'labo-valider',
     'labo-creer', 'labo-abandonner', 'labo-telecharger', 'vbt-remplir', 'vbt-retour']);
 const changementsLabo = aLaDemande('./labo-vbt.js', 'changementsLabo', ['labo-video', 'labo-trajectoire', 'vbt-reglage']);
 

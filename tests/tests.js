@@ -10,8 +10,9 @@ import { prochaineCharge } from '../js/disques.js';
 import { indexDesExercices, reperesExercice } from '../js/reperes.js';
 import { seancesFaites } from '../js/historique.js';
 import { resultats, suivre } from '../js/vbt-analyse.js';
-import { etatALInstant, departsDesPassages, coteDuPanneau, dessinerIncrustation, tailleDeSortie } from '../js/vbt-video.js';
-import { ecrireMp4, lireMp4, lecteurDOctets } from '../js/mp4.js';
+import { etatALInstant, departsDesPassages, coteDuPanneau, dessinerIncrustation, tailleDeSortie, reglagesDeLEncodeur } from '../js/vbt-video.js';
+import { ecrireMp4, lireMp4, lecteurDOctets, remettreAuPropre } from '../js/mp4.js';
+import { filmer } from '../js/camera.js';
 
 function egal(obtenu, attendu, quoi) {
   const [a, b] = [JSON.stringify(obtenu), JSON.stringify(attendu)];
@@ -313,6 +314,70 @@ const TESTS = {
     for (const i of [0, 70, 140]) egal([...await lire(son.echantillons[i])], [...morceaux[i].donnees], `son ${i}`);
   },
 
+  // Bug 6 (v29) : dans le Safari du simulateur, l'encodeur « haute qualité » se bloque après quelques images,
+  // et la création restait figée à 2 %.
+  'Vidéo créée : un encodeur qui se bloque est écarté, on prend le suivant': async () => {
+    if (!window.VideoEncoder || !window.VideoFrame) return;
+    const vrai = window.VideoEncoder;
+    const essayes = [];
+    window.VideoEncoder = class {
+      static isConfigSupported() { return Promise.resolve({ supported: true }); }
+      configure({ codec }) { this.codec = codec; essayes.push(codec); }
+      encode() { /* rien ne sort */ }
+      flush() { return this.codec === 'avc1.64002a' ? new Promise(() => {}) : Promise.resolve(); }
+      close() { this.state = 'closed'; }
+    };
+    try {
+      const { codec } = await reglagesDeLEncodeur(1080, 1920);
+      egal([codec, essayes], ['avc1.4d002a', ['avc1.64002a', 'avc1.4d002a']], 'encodeur retenu');
+    } finally {
+      window.VideoEncoder = vrai;
+    }
+  },
+
+  // v29 : filmer dans l'app. L'iPhone écrit alors la vidéo en tranches, avec un petit sommaire chacune.
+  'Film : une vidéo écrite en tranches se lit, et sa copie au propre est identique': async () => {
+    const instants = [0, 1, 3, 2, 4, 5, 6, 8, 7, 9];   // ordre du fichier : deux images sont rangées en avance
+    const images = instants.map((n, i) => ({ donnees: Uint8Array.from({ length: 30 + i }, (_, k) => (i * 17 + k) % 256), temps: n / 30, cle: i % 5 === 0 }));
+    const film = await enTranches(ecrireMp4({
+      video: { largeur: 1920, hauteur: 1080, rotation: 90, description: Uint8Array.of(1, 0x64, 0, 0x2a, 255, 225, 0), images, duree: 10 / 30 },
+    }), images);
+    const propre = await remettreAuPropre(film);
+    egal([film, propre].map((f) => f.size > 0), [true, true], 'fichiers');
+    for (const [nom, fichier] of [['tranches', film], ['copie', propre]]) {
+      const { video } = await lireMp4(fichier);
+      egal([video.largeur, video.hauteur, video.rotation], [1920, 1080, 90], `${nom} : image tournée`);
+      egal(video.echantillons.map((e) => Math.round(e.temps * 30)), instants, `${nom} : instants`);
+      egal(video.echantillons.map((e) => e.cle), images.map((image) => image.cle), `${nom} : images complètes`);
+      const lire = lecteurDOctets(fichier);
+      for (const i of [0, 4, 5, 9]) egal([...await lire(video.echantillons[i])], [...images[i].donnees], `${nom} : image ${i}`);
+    }
+    egal((await propre.text()).includes('moof'), false, 'copie sans tranches');
+  },
+
+  'Film : 1080p à 60 images/s demandés, et la caméra s’éteint quand on ferme': async () => {
+    const appareils = navigator.mediaDevices;
+    if (!appareils || !window.MediaRecorder) return;   // page ouverte sans https : pas de caméra à essayer
+    const piste = document.createElement('canvas').captureStream(1).getVideoTracks()[0];   // jamais la vraie caméra
+    let demande = null;
+    const vraie = Object.getOwnPropertyDescriptor(MediaDevices.prototype, 'getUserMedia');
+    Object.defineProperty(MediaDevices.prototype, 'getUserMedia', {
+      configurable: true, writable: true, value: async (souhaits) => { demande = souhaits; return new MediaStream([piste]); },
+    });
+    try {
+      const film = filmer();
+      while (!demande) await new Promise((suite) => { setTimeout(suite, 10); });
+      await new Promise((suite) => { setTimeout(suite, 10); });
+      document.querySelector('.camera-fermer').click();
+      egal(await film, null, 'fermé sans filmer');
+    } finally {
+      Object.defineProperty(MediaDevices.prototype, 'getUserMedia', vraie);
+    }
+    const { width, height, frameRate, facingMode } = demande.video;
+    egal([width.ideal, height.ideal, frameRate.ideal, facingMode.ideal], [1920, 1080, 60, 'environment'], 'image demandée');
+    egal([piste.readyState, document.querySelector('.camera')], ['ended', null], 'caméra éteinte');
+  },
+
   // Bug 5 (v26) : quand la barre touchait le sol entre deux reps, le suivi glissait sur le bord du disque
   // de derrière et y restait, parfois jusqu'à la fin de la vidéo. Le soubresaut pouvait aussi être pris
   // pour le début de la rep suivante.
@@ -338,6 +403,38 @@ const TESTS = {
     for (const rep of reps) proche(rep.amplitude, 0.5, 0.01, 'course');
   },
 };
+
+/** La même vidéo, écrite en deux tranches de cinq images, comme quand l'iPhone filme dans une page. */
+async function enTranches(fichier, images) {
+  const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const boite = (nom, ...contenus) => [...u32(contenus.flat().length + 8), ...new TextEncoder().encode(nom), ...contenus.flat()];
+  const octets = new Uint8Array(await fichier.arrayBuffer());
+  const vue = new DataView(octets.buffer);
+  const debut = vue.getUint32(0);
+  const sommaire = octets.slice(debut, debut + vue.getUint32(debut));
+  // Le grand sommaire ne liste plus aucune image
+  const texte = [...sommaire].map((o) => String.fromCharCode(o)).join('');
+  for (const nom of ['stts', 'ctts', 'stss', 'stsc', 'stco', 'stsz']) {
+    const p = texte.indexOf(nom) + (nom === 'stsz' ? 12 : 8);
+    sommaire.fill(0, p, p + 4);
+  }
+  const duree = 3000;   // 1/30 s, en 90 000es de seconde : écrite une fois pour toute la piste (trex)
+  const habituels = boite('mvex', boite('trex', u32(0), u32(1), u32(1), u32(duree), u32(0), u32(0)));
+  const tranches = [0, 5].flatMap((premier) => {
+    const lot = images.slice(premier, premier + 5);
+    const lignes = lot.flatMap((image, i) => [
+      ...u32(image.donnees.length),
+      ...u32(image.cle ? 0x02000000 : 0x01010000),
+      ...u32(Math.round(image.temps * 90000) - (premier + i) * duree),
+    ]);
+    const moof = (ecart) => boite('moof', boite('mfhd', u32(0), u32(1 + premier)), boite('traf',
+      boite('tfhd', u32(0x020000), u32(1)),
+      boite('tfdt', u32(0), u32(premier * duree)),
+      boite('trun', u32(0x01000e01), u32(lot.length), u32(ecart), lignes)));
+    return [...moof(moof(0).length + 8), ...boite('mdat', ...lot.map((image) => [...image.donnees]))];
+  });
+  return new Blob([octets.slice(0, debut), Uint8Array.from(boite('moov', [...sommaire.slice(8)], habituels)), Uint8Array.from(tranches)], { type: 'video/mp4' });
+}
 
 export async function lancerTests() {
   const resultatsDesTests = [];

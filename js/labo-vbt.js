@@ -8,6 +8,7 @@
 // jamais envoyée sur internet.
 // v28 : on revoit la série avec la vitesse de chaque rep et le compteur par-dessus, et on peut
 // télécharger cette vidéo (créée sur l'appareil, voir vbt-video.js), avec ou sans la trajectoire.
+// v29 : « Filmer » ouvre la caméra dans l'app (voir camera.js), en bien meilleure qualité que le menu de l'iPhone.
 // v18 : plus d'écran « Labo VBT » d'essai (doublon de la mesure depuis la séance), plus de
 // bloc « Diagnostic » ; ce fichier et vbt-analyse.js ne sont chargés qu'à la première mesure.
 
@@ -15,6 +16,7 @@ import {
   estimerDisque, ajusterCadre, suivre, resultats, champAutour, toileDeTravail, tailleDeTraitement, allerA,
 } from './vbt-analyse.js';
 import { dessinerIncrustation, departsDesPassages, coteDuPanneau, creerVideo } from './vbt-video.js';
+import { filmer, peutFilmer } from './camera.js';
 import { lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
 import { echapper, afficherMessage, pluriel, formaterNombre, formaterTaille, simplifier, ponctuationSansCoupure } from './ui.js';
 import { telecharger } from './sauvegarde.js';
@@ -43,6 +45,7 @@ const REGLAGES = {
 const etat = {
   fichier: null,      // la vidéo choisie
   adresse: null,      // son adresse temporaire en mémoire (blob)
+  pause: null,        // instant de la vidéo, retirée du lecteur pendant qu'on en choisit une autre dans Photos
   taille: null,       // taille de traitement { l, h }
   cale: null,         // cadre du disque { x, y, a, b } : centre, demi-hauteur, demi-largeur (pixels de traitement)
   loupe: null,        // zone agrandie dans la loupe { x0, y0, cote } (pixels de traitement)
@@ -69,11 +72,16 @@ async function lireReglagesVbt() {
   return lus;
 }
 
-/** Bouton pour choisir ou filmer la vidéo (avec le champ fichier caché). */
+/** Boutons pour filmer la série ou choisir une vidéo (avec le champ fichier caché). */
 function boutonVideo() {
+  const filmable = peutFilmer();
   return `
-    <button class="bouton bouton-large" type="button" data-action="labo-choisir">Choisir ou filmer une vidéo</button>
+    <div class="labo-source">
+      ${filmable ? '<button class="bouton" type="button" data-action="labo-filmer">Filmer</button>' : ''}
+      <button class="bouton${filmable ? ' bouton-secondaire' : ''}" type="button" data-action="labo-choisir">Choisir une vidéo</button>
+    </div>
     <input id="labo-fichier" type="file" accept="video/*" data-changement="labo-video" hidden>
+    <p id="labo-aide-photos" class="texte-secondaire" role="status" hidden>Photos n’affiche pas vos vidéos ? Le blocage vient de l’iPhone, pas de votre vidéo. Touchez « Réessayer » ; s’il revient, fermez les autres apps ou redémarrez l’iPhone.</p>
   `;
 }
 
@@ -90,6 +98,7 @@ function htmlOutil(reglages) {
         <canvas id="labo-incrustation" class="labo-incrustation" aria-hidden="true"></canvas>
       </div>
       <p id="labo-infos" class="texte-secondaire"></p>
+      <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="labo-garder" id="labo-garder" hidden>Enregistrer ce film</button>
 
       <div class="groupe">
         <label class="etiquette" for="labo-temps">1. Placez la vidéo juste avant la première rep</label>
@@ -179,7 +188,7 @@ async function ecranMesure([idBloc, idSemaine, idJour, idExercice, liste = 'seri
         <h2>Mesurer en vidéo, ${echapper(nom)}</h2>
         <p class="texte-secondaire">${echapper(jour.nom)}<br>${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</p>
         ${ancienne}
-        <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible (1080p à 60 i/s conseillé). La vidéo n’est jamais envoyée. L’app garde seulement les chiffres, et seulement si vous remplissez la série.</p>
+        <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible.${peutFilmer() ? ' « Filmer » enregistre jusqu’en 1080p à 60 images/s ; évitez « Prendre une vidéo » du menu de l’iPhone, de basse qualité.' : ''} La vidéo n’est jamais envoyée. L’app garde seulement les chiffres, et seulement si vous remplissez la série.</p>
         ${boutonVideo()}
       </section>
       ${htmlOutil(reglages)}
@@ -215,7 +224,7 @@ function oublierVideo() {
   etat.numero += 1;
   etat.arreter = true;
   if (etat.adresse) URL.revokeObjectURL(etat.adresse);
-  Object.assign(etat, { fichier: null, adresse: null, taille: null, cale: null, loupe: null, glisse: null, analyse: null, creation: null, enCours: false });
+  Object.assign(etat, { fichier: null, adresse: null, pause: null, taille: null, cale: null, loupe: null, glisse: null, analyse: null, creation: null, enCours: false });
   const reglage = document.getElementById('labo-reglage');
   if (reglage) reglage.hidden = true;
 }
@@ -243,25 +252,56 @@ function format(nombre, decimales = 2) {
    ========================================================================== */
 
 function choisirVideo() {
-  $('labo-fichier')?.click();
+  const champ = $('labo-fichier');
+  if (!champ) return;
+  $('labo-aide-photos').hidden = true;
+  // Liste refermée sans rien choisir : la vidéo précédente revient, et l'aide s'affiche
+  champ.oncancel = () => {
+    $('labo-aide-photos').hidden = !surTelephone();
+    reprendreLecteur();
+  };
+  champ.click();
+  reposerLecteur();
 }
 
-async function chargerVideo(champ) {
-  const fichier = champ.files?.[0];
-  champ.value = '';   // pour pouvoir rechoisir la même vidéo
-  if (!fichier) return;
-  oublierVideo();   // arrête aussi une analyse en cours sur la vidéo précédente
-  $('labo-analyser').hidden = false;
-  $('labo-arreter').hidden = true;
-  majActions();
+/**
+ * Pendant que Photos est ouvert, la vidéo déjà chargée quitte le lecteur : à court de mémoire, l'iPhone
+ * arrête Photos (« Impossible de charger les vidéos »). Le cadre et les résultats restent.
+ */
+function reposerLecteur() {
   const video = $('labo-lecteur');
-  etat.fichier = fichier;
-  etat.adresse = URL.createObjectURL(fichier);
-  video.src = etat.adresse;
-  $('labo-zone').hidden = false;
-  $('labo-resultats').hidden = true;
-  $('labo-etat').textContent = 'Chargement de la vidéo…';
+  if (!surTelephone() || !etat.adresse || etat.enCours || etat.pause !== null || !video) return;
+  video.pause();
+  etat.pause = video.currentTime;
+  video.removeAttribute('src');
+  video.load();
+  // Filet de sécurité si l'iPhone n'annonce pas la fermeture : toucher la page veut dire que Photos est refermé
+  document.addEventListener('pointerdown', reprendreLecteur, { once: true });
+}
 
+async function reprendreLecteur() {
+  const { pause, adresse } = etat;
+  if (pause === null || !adresse) return;
+  etat.pause = null;
+  const video = $('labo-lecteur');
+  await ouvrirDansLeLecteur(video, adresse);
+  if (etat.adresse === adresse && etat.pause === null) await allerA(video, pause);
+}
+
+/** Attend que l'app soit à l'écran (tout de suite si elle y est). */
+function aLEcran() {
+  return document.hidden
+    ? new Promise((suite) => { document.addEventListener('visibilitychange', suite, { once: true }); })
+    : null;
+}
+
+/** Met la vidéo dans le lecteur, prête à montrer ses images. */
+async function ouvrirDansLeLecteur(video, adresse) {
+  // Film arrêté parce qu'on a quitté l'app : ouvert en arrière-plan, l'iPhone donnerait ensuite à l'analyse
+  // une autre image que celle affichée, et la mesure serait fausse.
+  await aLEcran();
+  if (etat.adresse !== adresse) return;   // autre vidéo, ou écran quitté entre-temps
+  video.src = adresse;
   await new Promise((resoudre, rejeter) => {
     video.addEventListener('loadedmetadata', resoudre, { once: true });
     video.addEventListener('error', () => rejeter(new Error('Cette vidéo ne peut pas être lue sur cet appareil.')), { once: true });
@@ -274,6 +314,41 @@ async function chargerVideo(champ) {
   } catch {
     // sans conséquence : on essaie quand même d'afficher la première image
   }
+}
+
+async function chargerVideo(champ) {
+  const fichier = champ.files?.[0];
+  champ.value = '';   // pour pouvoir rechoisir la même vidéo
+  if (fichier) await montrerVideo(fichier);
+}
+
+async function filmerLaSerie() {
+  if (!etat.enCours) $('labo-lecteur').pause();
+  const film = await filmer();
+  if (film && $('labo-zone')) await montrerVideo(film.fichier, film);
+}
+
+/** Le film n'existe que dans l'app : ce bouton le met dans Photos (ou le télécharge). */
+const garderLeFilm = () => partagerOuTelecharger(etat.fichier);
+
+/** Ouvre une vidéo choisie, ou filmée dans l'app (« film » : { cadence }). */
+async function montrerVideo(fichier, film = null) {
+  oublierVideo();   // arrête aussi une analyse en cours sur la vidéo précédente
+  $('labo-analyser').hidden = false;
+  $('labo-arreter').hidden = true;
+  majActions();
+  const video = $('labo-lecteur');
+  etat.fichier = fichier;
+  etat.adresse = URL.createObjectURL(fichier);
+  $('labo-aide-photos').hidden = true;
+  $('labo-garder').hidden = !film;
+  $('labo-zone').hidden = false;
+  $('labo-resultats').hidden = true;
+  $('labo-etat').textContent = 'Chargement de la vidéo…';
+
+  const { adresse } = etat;
+  await ouvrirDansLeLecteur(video, adresse);
+  if (etat.adresse !== adresse) return;   // autre vidéo, ou écran quitté pendant le chargement
   etat.taille = tailleDeTraitement(video);
   // La vidéo est réduite pour tenir à l'écran avec les réglages (voir labo.css)
   video.closest('.labo-cadre')?.style.setProperty('--ratio', String(video.videoWidth / video.videoHeight));
@@ -287,7 +362,7 @@ async function chargerVideo(champ) {
   await allerA(video, 0.05);
   $('labo-temps-texte').textContent = `${format(video.currentTime)} s`;
 
-  $('labo-infos').textContent = `${video.videoWidth} × ${video.videoHeight} px, ${format(video.duration, 1)} s, ${Math.round(fichier.size / 1048576)} Mo`;
+  $('labo-infos').textContent = `${video.videoWidth} × ${video.videoHeight} px, ${format(video.duration, 1)} s, ${film?.cadence ? `${film.cadence} images/s, ` : ''}${Math.round(fichier.size / 1048576)} Mo`;
   $('labo-cale').textContent = 'Touchez d’abord le disque.';
   $('labo-etat').textContent = 'Placez la vidéo, puis touchez le disque.';
   brancher();
@@ -925,8 +1000,10 @@ async function creerLaVideo() {
   }
 }
 
-async function telechargerLaVideo() {
-  const fichier = etat.creation?.video;
+const telechargerLaVideo = () => partagerOuTelecharger(etat.creation?.video);
+
+/** Sur téléphone, la feuille de partage (« Enregistrer la vidéo » la met dans Photos) ; sinon, un téléchargement. */
+async function partagerOuTelecharger(fichier) {
   if (!fichier) return;
   if (surTelephone() && navigator.canShare?.({ files: [fichier] })) {
     try {
@@ -1035,7 +1112,9 @@ export const ecransLabo = {
 };
 
 export const boutonsLabo = {
+  'labo-filmer': filmerLaSerie,
   'labo-choisir': choisirVideo,
+  'labo-garder': garderLeFilm,
   'labo-analyser': analyser,
   'labo-arreter': arreter,
   'labo-revoir': revoir,

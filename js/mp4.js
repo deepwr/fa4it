@@ -2,11 +2,14 @@
 // Lire et écrire un fichier vidéo MP4 ou MOV, sans bibliothèque ni internet (v28).
 // Un tel fichier est une suite de « boîtes » emboîtées : une taille, un nom de 4 lettres, un contenu.
 //   mdat : les images et le son compressés, bout à bout ;
-//   moov : le sommaire (où commence chaque image, à quel instant l'afficher, comment la décoder…).
+//   moov : le sommaire (où commence chaque image, à quel instant l'afficher, comment la décoder…) ;
+//   moof : un petit sommaire par tranche de vidéo, à la place des listes du grand, quand le fichier est
+//          écrit au fur et à mesure (vidéos filmées dans l'app, v29).
 //
 //   lireMp4(fichier)          → la piste vidéo et la piste son, image par image ;
 //   lecteurDOctets(fichier)   → lit les images dans le fichier, par gros morceaux ;
-//   ecrireMp4({ video, son }) → un nouveau fichier MP4 (vidéo H.264, son AAC).
+//   ecrireMp4({ video, son }) → un nouveau fichier MP4 (vidéo H.264, son AAC) ;
+//   remettreAuPropre(fichier) → la même vidéo, avec un seul sommaire : elle se lit et s'enregistre partout.
 
 /* ==========================================================================
    1. Lire
@@ -35,8 +38,13 @@ function trouver(vue, depart, ...noms) {
   return noms.reduce((b, nom) => b && boites(vue, b.debut, b.fin).find((x) => x.nom === nom), depart);
 }
 
-/** Le sommaire (moov), qui peut être au début ou à la fin du fichier. */
-async function lireSommaire(fichier) {
+/**
+ * Le sommaire (moov), qui peut être au début ou à la fin du fichier, et les petits sommaires (moof), avec
+ * leur position : { moov, tranches: [{ vue, position }] }.
+ */
+async function lireSommaires(fichier) {
+  let moov = null;
+  const tranches = [];
   let p = 0;
   while (p + 8 <= fichier.size) {
     const vue = new DataView(await fichier.slice(p, p + 16).arrayBuffer());
@@ -44,10 +52,74 @@ async function lireSommaire(fichier) {
     if (taille === 1) taille = Number(vue.getBigUint64(8));
     if (taille === 0) taille = fichier.size - p;
     if (taille < 8) break;
-    if (nomDe(vue, 4) === 'moov') return new DataView(await fichier.slice(p, p + taille).arrayBuffer());
+    const nom = nomDe(vue, 4);
+    if (nom === 'moov' || nom === 'moof') {
+      const contenu = new DataView(await fichier.slice(p, p + taille).arrayBuffer());
+      if (nom === 'moof') tranches.push({ vue: contenu, position: p });
+      else moov ??= contenu;
+    }
     p += taille;
   }
-  throw new Error('Sommaire de la vidéo introuvable.');
+  if (!moov) throw new Error('Sommaire de la vidéo introuvable.');
+  return { moov, tranches };
+}
+
+/**
+ * Échantillons d'une piste rangés dans les petits sommaires (voir lireEchantillons). Chaque information est
+ * écrite pour l'échantillon, sinon pour la tranche (tfhd), sinon pour toute la piste (« habituels », trex).
+ */
+function lireTranches(tranches, numero, habituels, echelle, decalage) {
+  const liste = [];
+  let instant = 0;
+  for (const { vue, position } of tranches) {
+    const [moof] = boites(vue, 0, vue.byteLength);
+    let suite = position;   // sans position écrite : à la suite de ce qui précède
+    for (const traf of boites(vue, moof.debut, moof.fin).filter((b) => b.nom === 'traf')) {
+      const entete = trouver(vue, traf, 'tfhd');
+      let p = entete.debut + 8;
+      const options = vue.getUint32(entete.debut) & 0xffffff;
+      const base = options & 1 ? Number(vue.getBigUint64(p)) : position;
+      if (options & 1) p += 8;
+      if (options & 2) p += 4;
+      const lire = (drapeau, habituel) => {
+        if (!(options & drapeau)) return habituel;
+        p += 4;
+        return vue.getUint32(p - 4);
+      };
+      const duree = lire(0x8, habituels.duree);
+      const taille = lire(0x10, habituels.taille);
+      const drapeaux = lire(0x20, habituels.drapeaux);
+      const laPiste = vue.getUint32(entete.debut + 4) === numero;
+      const horloge = trouver(vue, traf, 'tfdt');
+      if (laPiste && horloge) instant = vue.getUint8(horloge.debut) === 1 ? Number(vue.getBigUint64(horloge.debut + 4)) : vue.getUint32(horloge.debut + 4);
+
+      for (const trun of boites(vue, traf.debut, traf.fin).filter((b) => b.nom === 'trun')) {
+        const choix = vue.getUint32(trun.debut) & 0xffffff;
+        let q = trun.debut + 8;
+        const suivant = () => { q += 4; return q - 4; };
+        if (choix & 0x1) suite = base + vue.getInt32(suivant());
+        const premiers = choix & 0x4 ? vue.getUint32(suivant()) : null;
+        for (let i = 0; i < vue.getUint32(trun.debut + 4); i += 1) {
+          const d = choix & 0x100 ? vue.getUint32(suivant()) : duree;
+          const t = choix & 0x200 ? vue.getUint32(suivant()) : taille;
+          const propres = choix & 0x400 ? vue.getUint32(suivant()) : drapeaux;
+          const ecart = choix & 0x800 ? vue.getInt32(suivant()) : 0;
+          if (laPiste) {
+            liste.push({
+              position: suite,
+              taille: t,
+              temps: (instant + ecart) / echelle + decalage,
+              duree: d / echelle,
+              cle: !((i === 0 && premiers !== null ? premiers : propres) & 0x10000),   // « dépend d'une autre image »
+            });
+            instant += d;
+          }
+          suite += t;
+        }
+      }
+    }
+  }
+  return liste;
 }
 
 /** Nom du décodeur H.264 ou HEVC, d'après ses réglages rangés dans le fichier. */
@@ -142,11 +214,11 @@ function lireEchantillons(vue, table, echelle, decalage) {
 
 /**
  * Ouvre une vidéo : { video, son, sonore } (sonore : vrai si elle a du son, même d'un format non géré).
- * video : { codec, description, largeur, hauteur, rotation (0, 90, 180 ou 270°), hdr, fin, echantillons }.
+ * video : { codec, description, largeur, hauteur, rotation (0, 90, 180 ou 270°), hdr, couleurs, fin, echantillons }.
  * son   : { esds, canaux, frequence, saut, attente, fin, echantillons }, ou null s'il n'y a pas de son AAC.
  */
 export async function lireMp4(fichier) {
-  const vue = await lireSommaire(fichier);
+  const { moov: vue, tranches } = await lireSommaires(fichier);
   const [moov] = boites(vue, 0, vue.byteLength);
   const film = trouver(vue, moov, 'mvhd');
   const echelleFilm = vue.getUint32(film.debut + (vue.getUint8(film.debut) === 1 ? 20 : 12));
@@ -163,6 +235,17 @@ export async function lireMp4(fichier) {
     const table = trouver(vue, piste, 'mdia', 'minf', 'stbl');
     const horloge = trouver(vue, piste, 'mdia', 'mdhd');
     const echelle = vue.getUint32(horloge.debut + (vue.getUint8(horloge.debut) === 1 ? 20 : 12));
+    const entete = trouver(vue, piste, 'tkhd');
+    const echantillons = (decalage) => {
+      const liste = lireEchantillons(vue, table, echelle, decalage);
+      if (liste.length > 0 || tranches.length === 0) return liste;
+      const numero = vue.getUint32(entete.debut + (vue.getUint8(entete.debut) === 1 ? 20 : 12));
+      const extension = trouver(vue, moov, 'mvex');
+      const trex = extension && boites(vue, extension.debut, extension.fin)
+        .find((b) => b.nom === 'trex' && vue.getUint32(b.debut + 4) === numero);
+      const [duree, taille, drapeaux] = [12, 16, 20].map((p) => (trex ? vue.getUint32(trex.debut + p) : 0));
+      return lireTranches(tranches, numero, { duree, taille, drapeaux }, echelle, decalage);
+    };
 
     if (genre === 'soun') sonore = true;
     if (genre === 'vide' && !video && entree) {
@@ -171,7 +254,6 @@ export async function lireMp4(fichier) {
       const couleurs = details.find((b) => b.nom === 'colr' && nomDe(vue, b.debut).startsWith('ncl'));
       if (!reglages) continue;
       const montage = lireMontage(vue, piste, echelle, echelleFilm);
-      const entete = trouver(vue, piste, 'tkhd');
       const matrice = entete.debut + (vue.getUint8(entete.debut) === 1 ? 52 : 40);
       const angle = (Math.atan2(vue.getInt32(matrice + 4), vue.getInt32(matrice)) * 180) / Math.PI;
       video = {
@@ -181,8 +263,9 @@ export async function lireMp4(fichier) {
         hauteur: vue.getUint16(entree.debut + 26),
         rotation: (Math.round(angle / 90) * 90 + 360) % 360,
         hdr: couleurs ? [16, 18].includes(vue.getUint16(couleurs.debut + 6)) : false,   // PQ ou HLG
+        couleurs: couleurs ? octets(couleurs) : null,
         fin: montage.fin,
-        echantillons: lireEchantillons(vue, table, echelle, montage.decalage),
+        echantillons: echantillons(montage.decalage),
       };
     } else if (genre === 'soun' && !son && entree?.nom === 'mp4a') {
       // Dans un MOV, les réglages du son (esds) sont rangés plus profond que dans un MP4 : on les cherche
@@ -197,7 +280,7 @@ export async function lireMp4(fichier) {
         saut: Math.round(montage.depart * echelle),
         attente: montage.attente,
         fin: montage.fin,
-        echantillons: lireEchantillons(vue, table, echelle, montage.decalage),
+        echantillons: echantillons(montage.decalage),
       };
     }
   }
@@ -229,7 +312,11 @@ const u16 = (n) => [(n >> 8) & 255, n & 255];
 const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const lettres = (texte) => [...texte].map((c) => c.charCodeAt(0));
 const zeros = (n) => new Array(n).fill(0);
-const MATRICE = [1, 0, 0, 0, 1, 0, 0, 0, 0x4000].flatMap((n, i) => u32(i === 8 ? 0x40000000 : n * 65536));
+/** Comment poser l'image (l × h) à l'écran : tournée de 0, 90, 180 ou 270°, puis ramenée dans le cadre. */
+function matrice(rotation = 0, l = 0, h = 0) {
+  const [a, b, x, y] = { 0: [1, 0, 0, 0], 90: [0, 1, h, 0], 180: [-1, 0, l, h], 270: [0, -1, 0, l] }[rotation];
+  return [...[a, b, 0, -b, a, 0, x, y].flatMap((n) => u32(n * 65536)), ...u32(0x40000000)];
+}
 
 /** Une boîte : sa taille, son nom, puis son contenu (listes d'octets mises bout à bout). */
 function boite(nom, ...contenus) {
@@ -279,7 +366,7 @@ function ecrirePiste(numero, piste, positions) {
   ];
   return boite('trak',
     boite('tkhd', [0, 0, 0, 3], u32(0), u32(0), u32(numero), u32(0), u32(duree + Math.round((piste.attente ?? 0) * ECHELLE)), zeros(8),
-      u16(0), u16(estVideo ? 0 : 1), u16(estVideo ? 0 : 256), u16(0), MATRICE,
+      u16(0), u16(estVideo ? 0 : 1), u16(estVideo ? 0 : 256), u16(0), matrice(piste.rotation, piste.largeur, piste.hauteur),
       u32((piste.largeur ?? 0) * 65536), u32((piste.hauteur ?? 0) * 65536)),
     boite('edts', table('elst', montage)),
     boite('mdia',
@@ -311,14 +398,27 @@ function mettreEnPaquets(piste) {
   return { ...piste, paquets };
 }
 
+/** Les morceaux du nouveau fichier. Avec une vidéo d'origine : les zones à y reprendre, réunies quand elles se suivent. */
+function assembler(contenu, origine) {
+  if (!origine) return contenu;
+  const zones = [];
+  for (const { position, length } of contenu) {
+    if (zones.at(-1)?.fin === position) zones.at(-1).fin += length;
+    else zones.push({ debut: position, fin: position + length });
+  }
+  return zones.map(({ debut, fin }) => origine.slice(debut, fin));
+}
+
 /**
  * Fabrique un fichier MP4 (Blob).
  * video : { largeur, hauteur, description (avcC), images: [{ donnees, temps, cle }], duree } — images dans
- *         l'ordre où l'encodeur les donne, temps et durée en secondes ;
+ *         l'ordre où l'encodeur les donne, temps et durée en secondes ; facultatif : rotation, couleurs (colr) ;
  * son   : { esds, canaux, frequence, morceaux: [{ donnees, duree }], saut, attente, duree } ou null — « saut » :
- *         début à ne pas jouer ; durées des morceaux et saut en échantillons de son, le reste en secondes.
+ *         début à ne pas jouer ; durées des morceaux et saut en échantillons de son, le reste en secondes ;
+ * origine : la vidéo d'où viennent les images et le son, s'ils sont repris tels quels. « donnees » est alors
+ *         { position, length } dans ce fichier, et rien n'est chargé en mémoire.
  */
-export function ecrireMp4({ video, son = null }) {
+export function ecrireMp4({ video, son = null, origine = null }) {
   const affichage = video.images.map((image) => Math.round(image.temps * ECHELLE));
   const decodage = [...affichage].sort((a, b) => a - b);   // l'encodeur peut donner des images dans le désordre
   const fin = Math.max(decodage.at(-1) + 1, Math.round(video.duree * ECHELLE));
@@ -327,13 +427,14 @@ export function ecrireMp4({ video, son = null }) {
     echelle: ECHELLE,
     largeur: video.largeur,
     hauteur: video.hauteur,
+    rotation: video.rotation,
     donnees: video.images.map((image) => image.donnees),
     durees: decodage.map((t, i) => (decodage[i + 1] ?? fin) - t),
     ecarts: affichage.map((t, i) => t - decodage[i]),
     cles: video.images.map((image) => image.cle),
     entree: boite('avc1', zeros(6), u16(1), zeros(16), u16(video.largeur), u16(video.hauteur),
       u32(72 * 65536), u32(72 * 65536), u32(0), u16(1), zeros(32), u16(24), u16(0xffff), boite('avcC', video.description),
-      boite('colr', lettres('nclx'), u16(1), u16(1), u16(1), [0])),   // couleurs habituelles de la vidéo HD (bt709)
+      boite('colr', video.couleurs ?? [...lettres('nclx'), ...u16(1), ...u16(1), ...u16(1), 0])),   // sinon, celles de la vidéo HD (bt709)
   })];
   if (son && son.morceaux.length > 0) {
     pistes.push(mettreEnPaquets({
@@ -364,10 +465,41 @@ export function ecrireMp4({ video, son = null }) {
     }
     const maintenant = Math.floor(Date.now() / 1000) + 2082844800;   // date de création, comptée depuis 1904
     return boite('moov',
-      boite('mvhd', zeros(4), u32(maintenant), u32(maintenant), u32(ECHELLE), u32(fin), u32(65536), u16(256), zeros(10), MATRICE, zeros(24), u32(pistes.length + 1)),
+      boite('mvhd', zeros(4), u32(maintenant), u32(maintenant), u32(ECHELLE), u32(fin), u32(65536), u16(256), zeros(10), matrice(), zeros(24), u32(pistes.length + 1)),
       ...pistes.map((piste, n) => ecrirePiste(n + 1, piste, positions[n])));
   };
   // Le sommaire est placé avant les images : sa taille ne dépend pas des positions qu'il contient
   const avant = identite.length + sommaire(0).length + 8;
-  return new Blob([identite, sommaire(avant), new Uint8Array([...u32(poids + 8), ...lettres('mdat')]), ...contenu], { type: 'video/mp4' });
+  return new Blob([identite, sommaire(avant), new Uint8Array([...u32(poids + 8), ...lettres('mdat')]), ...assembler(contenu, origine)], { type: 'video/mp4' });
+}
+
+/* ==========================================================================
+   3. Remettre au propre
+   ========================================================================== */
+
+/**
+ * La même vidéo, images et son inchangés, dans un fichier MP4 simple. L'iPhone écrit une vidéo filmée dans
+ * une page web en tranches : on peut la lire, mais pas toujours l'enregistrer dans Photos.
+ */
+export async function remettreAuPropre(fichier) {
+  const { video, son } = await lireMp4(fichier);
+  if (!video.codec.startsWith('avc1')) throw new Error(`Format ${video.codec} non géré.`);
+  const endroit = ({ position, taille }) => ({ position, length: taille });
+  const debut = Math.min(...video.echantillons.map((e) => e.temps));   // la vidéo commence à sa première image
+  const images = video.echantillons.map((e) => ({ donnees: endroit(e), temps: e.temps - debut, cle: e.cle }));
+  const fin = Math.max(...video.echantillons.map((e) => e.temps + e.duree)) - debut;
+
+  let piste = null;
+  if (son && son.echantillons.length > 0) {
+    const morceaux = son.echantillons.map((e) => ({ donnees: endroit(e), duree: Math.round(e.duree * son.frequence) }));
+    // Début du son par rapport à celui des images : ce qui est avant n'est pas joué
+    const ecart = son.echantillons[0].temps + son.saut / son.frequence - debut;
+    const saut = son.saut + Math.round(Math.max(0, -ecart) * son.frequence);
+    const total = morceaux.reduce((somme, m) => somme + m.duree, 0);
+    piste = {
+      esds: son.esds, canaux: son.canaux, frequence: son.frequence, morceaux, saut, attente: Math.max(0, ecart),
+      duree: Math.min((total - saut) / son.frequence, fin - Math.max(0, ecart)),
+    };
+  }
+  return ecrireMp4({ video: { ...video, images, duree: fin }, son: piste, origine: fichier });
 }

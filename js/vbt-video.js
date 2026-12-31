@@ -291,14 +291,41 @@ export function tailleDeSortie(largeur, hauteur) {
   return { l: 2 * Math.round((largeur * e) / 2), h: 2 * Math.round((hauteur * e) / 2) };
 }
 
+/**
+ * Vrai si l'encodeur va au bout de 12 images (v29) : dans certains Safari, il se dit prêt, puis se bloque dès
+ * qu'il en a plus de quatre en attente. La création resterait figée au début.
+ */
+async function encodeurRepond(reglages) {
+  const encodeur = new VideoEncoder({ output: () => {}, error: () => {} });
+  try {
+    encodeur.configure(reglages);
+    const toile = document.createElement('canvas');
+    Object.assign(toile, { width: reglages.width, height: reglages.height });
+    toile.getContext('2d').fillRect(0, 0, 1, 1);
+    for (let i = 0; i < 12; i += 1) {
+      const image = new VideoFrame(toile, { timestamp: Math.round((i * 1e6) / IMAGES_PAR_SECONDE) });
+      encodeur.encode(image, { keyFrame: i === 0 });
+      image.close();
+    }
+    return await Promise.race([
+      encodeur.flush().then(() => true),
+      new Promise((suite) => { setTimeout(() => suite(false), 2000); }),
+    ]);
+  } catch {
+    return false;
+  } finally {
+    if (encodeur.state !== 'closed') encodeur.close();
+  }
+}
+
 /** Réglages de l'encodeur : H.264, lu partout (Photos, WhatsApp, Instagram…). */
-async function reglagesDeLEncodeur(l, h) {
+export async function reglagesDeLEncodeur(l, h) {
   // 16 Mbit/s en 1080p : proche de l'original d'un iPhone
   const bitrate = Math.round(Math.max(5e6, 16e6 * ((l * h) / (1080 * 1920))));
   for (const codec of ['avc1.64002a', 'avc1.4d002a', 'avc1.42e02a']) {
     const reglages = { codec, width: l, height: h, bitrate, framerate: IMAGES_PAR_SECONDE, avc: { format: 'avc' } };
     const reponse = await VideoEncoder.isConfigSupported(reglages).catch(() => null);
-    if (reponse?.supported) return reglages;
+    if (reponse?.supported && await encodeurRepond(reglages)) return reglages;
   }
   throw new Error('Cet appareil ne sait pas créer la vidéo.');
 }
