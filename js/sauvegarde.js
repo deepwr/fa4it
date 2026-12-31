@@ -237,7 +237,7 @@ async function noterSauvegarde() {
 }
 
 /** Téléchargement classique (utilisé sur Mac). */
-function telecharger(fichier) {
+export function telecharger(fichier) {
   const adresse = URL.createObjectURL(fichier);
   const lien = document.createElement('a');
   lien.href = adresse;

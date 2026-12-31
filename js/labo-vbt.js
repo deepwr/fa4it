@@ -5,15 +5,19 @@
 //           séance : après confirmation, la vitesse moyenne remplit la série et le
 //           détail de la mesure (reps, trajectoire en chiffres) est gardé avec elle.
 // La vidéo reste en mémoire le temps de l'analyse, puis elle est libérée : elle n'est
-// jamais enregistrée ni envoyée sur internet.
+// jamais envoyée sur internet.
+// v28 : on revoit la série avec la vitesse de chaque rep et le compteur par-dessus, et on peut
+// télécharger cette vidéo (créée sur l'appareil, voir vbt-video.js), avec ou sans la trajectoire.
 // v18 : plus d'écran « Labo VBT » d'essai (doublon de la mesure depuis la séance), plus de
 // bloc « Diagnostic » ; ce fichier et vbt-analyse.js ne sont chargés qu'à la première mesure.
 
 import {
   estimerDisque, ajusterCadre, suivre, resultats, champAutour, toileDeTravail, tailleDeTraitement, allerA,
 } from './vbt-analyse.js';
+import { dessinerIncrustation, departsDesPassages, coteDuPanneau, creerVideo } from './vbt-video.js';
 import { lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
-import { echapper, afficherMessage, pluriel, formaterNombre } from './ui.js';
+import { echapper, afficherMessage, pluriel, formaterNombre, formaterTaille, simplifier, ponctuationSansCoupure } from './ui.js';
+import { telecharger } from './sauvegarde.js';
 import { allerA as allerVers } from './navigation.js';
 
 const DISQUES = [
@@ -37,16 +41,19 @@ const REGLAGES = {
 
 // État de l'outil (une seule vidéo à la fois)
 const etat = {
-  adresse: null,      // adresse temporaire de la vidéo en mémoire (blob)
+  fichier: null,      // la vidéo choisie
+  adresse: null,      // son adresse temporaire en mémoire (blob)
   taille: null,       // taille de traitement { l, h }
   cale: null,         // cadre du disque { x, y, a, b } : centre, demi-hauteur, demi-largeur (pixels de traitement)
   loupe: null,        // zone agrandie dans la loupe { x0, y0, cote } (pixels de traitement)
   glisse: null,       // côté (ou centre) du cadre en train d'être glissé dans la loupe
   analyse: null,      // résultat de suivre() + resultats()
+  avecTrajectoire: true,   // sur la vidéo revue et sur celle à télécharger
+  creation: null,     // vidéo à télécharger : null, {} pendant la création, puis { video, sonPerdu }
   enCours: false,
   arreter: false,
   numero: 0,          // change à chaque nouvelle vidéo ou sortie de l'écran : une analyse en cours s'arrête
-  cible: null,        // série à remplir (écran de mesure) : { bloc, semaine, jour, exercice, liste, index, repetitions }
+  cible: null,        // série à remplir (écran de mesure) : { bloc, semaine, jour, exercice, liste, index, repetitions, nom, charge }
 };
 
 /* ==========================================================================
@@ -80,6 +87,7 @@ function htmlOutil(reglages) {
       <div class="labo-cadre">
         <video id="labo-lecteur" playsinline muted preload="auto"></video>
         <canvas id="labo-dessin" class="labo-dessin"></canvas>
+        <canvas id="labo-incrustation" class="labo-incrustation" aria-hidden="true"></canvas>
       </div>
       <p id="labo-infos" class="texte-secondaire"></p>
 
@@ -154,7 +162,11 @@ async function ecranMesure([idBloc, idSemaine, idJour, idExercice, liste = 'seri
   const index = Number(numero);
   const { jour, exercice, lignes, serie } = trouverSerie(bloc, idSemaine, idJour, idExercice, liste, index);
   const reglages = await lireReglagesVbt();
-  etat.cible = { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice, liste, index, repetitions: serie.repetitions };
+  etat.avecTrajectoire = await lireReglage('vbtTrajectoire', true) !== false;
+  etat.cible = {
+    bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice, liste, index,
+    repetitions: serie.repetitions, nom: exercice.nom, charge: serie.charge,
+  };
 
   const nom = nomDeLaLigne(liste, index, lignes);
   const ancienne = serie.vbt
@@ -167,7 +179,7 @@ async function ecranMesure([idBloc, idSemaine, idJour, idExercice, liste = 'seri
         <h2>Mesurer en vidéo, ${echapper(nom)}</h2>
         <p class="texte-secondaire">${echapper(jour.nom)}<br>${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</p>
         ${ancienne}
-        <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible (1080p à 60 i/s conseillé). La vidéo n’est ni gardée ni envoyée : seuls les chiffres le sont, et seulement si vous remplissez la série.</p>
+        <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible (1080p à 60 i/s conseillé). La vidéo n’est jamais envoyée. L’app garde seulement les chiffres, et seulement si vous remplissez la série.</p>
         ${boutonVideo()}
       </section>
       ${htmlOutil(reglages)}
@@ -203,7 +215,7 @@ function oublierVideo() {
   etat.numero += 1;
   etat.arreter = true;
   if (etat.adresse) URL.revokeObjectURL(etat.adresse);
-  Object.assign(etat, { adresse: null, taille: null, cale: null, loupe: null, glisse: null, analyse: null, enCours: false });
+  Object.assign(etat, { fichier: null, adresse: null, taille: null, cale: null, loupe: null, glisse: null, analyse: null, creation: null, enCours: false });
   const reglage = document.getElementById('labo-reglage');
   if (reglage) reglage.hidden = true;
 }
@@ -243,6 +255,7 @@ async function chargerVideo(champ) {
   $('labo-arreter').hidden = true;
   majActions();
   const video = $('labo-lecteur');
+  etat.fichier = fichier;
   etat.adresse = URL.createObjectURL(fichier);
   video.src = etat.adresse;
   $('labo-zone').hidden = false;
@@ -552,6 +565,7 @@ function dessiner(jusquA = null) {
   if (!dessin) return;
   const ctx = dessin.getContext('2d');
   ctx.clearRect(0, 0, dessin.width, dessin.height);
+  effacerIncrustation();
   const epaisseur = Math.max(2, dessin.width / 120);
 
   if (etat.cale && !etat.analyse) {
@@ -580,6 +594,28 @@ function dessiner(jusquA = null) {
       ctx.stroke();
     }
   }
+}
+
+/** Couleurs de l'incrustation : celles du logo, les mêmes en clair et en sombre. */
+function couleursIncrustation() {
+  return { bleu: couleur('--bleu'), saumon: couleur('--saumon'), encre: couleur('--fond-video'), blanc: couleur('--sur-video') };
+}
+
+function effacerIncrustation() {
+  const toile = $('labo-incrustation');
+  toile?.getContext('2d').clearRect(0, 0, toile.width, toile.height);
+}
+
+/** Vitesses, compteur, charge, logo (et trajectoire) par-dessus la vidéo, comme sur la vidéo à télécharger. */
+function incruster(temps) {
+  const toile = $('labo-incrustation');
+  if (!toile || !etat.analyse) return;
+  const l = Math.round(toile.clientWidth * (window.devicePixelRatio || 1));
+  const h = Math.round(toile.clientHeight * (window.devicePixelRatio || 1));
+  if (toile.width !== l || toile.height !== h) { toile.width = l; toile.height = h; }
+  const ctx = toile.getContext('2d');
+  ctx.clearRect(0, 0, l, h);
+  dessinerIncrustation(ctx, l, h, temps, etat.analyse.incrustation, couleursIncrustation(), { avecTrajectoire: etat.avecTrajectoire });
 }
 
 /* ==========================================================================
@@ -630,6 +666,18 @@ async function analyser() {
     video.pause();
     const resultat = resultats(suivi, depart, diametre);
     etat.analyse = { suivi, resultat, diametre, mode, depart };
+    if (resultat.reps.length > 0) {
+      const { reps, trajectoire } = resultat;
+      etat.analyse.incrustation = {
+        reps,
+        trajectoire,
+        departs: departsDesPassages(trajectoire, reps),
+        cote: coteDuPanneau(trajectoire, depart, etat.taille.l, etat.taille.h),
+        largeur: etat.taille.l,
+        charge: etat.cible?.charge ?? null,
+      };
+    }
+    etat.creation = null;
     $('labo-etat').textContent = etat.arreter ? 'Analyse arrêtée.' : 'Analyse terminée.';
     afficherResultats();
     await allerA(video, debut);
@@ -706,9 +754,11 @@ function afficherResultats() {
         <p class="texte-secondaire">Vitesses en m/s. « Suivi » : netteté du bord du disque pendant la montée, comparée au reste de la vidéo (« à vérifier » : revoyez la vidéo).</p>`}
     ${angleDeVue(etat.analyse.depart) > 0 ? `<p class="texte-secondaire">Filmé de biais (environ ${angleDeVue(etat.analyse.depart)}°) : les vitesses restent justes, car c’est la hauteur du disque qui sert d’échelle${etat.cible ? ' ; le mouvement avant-arrière gardé avec la série est redressé' : ''}.</p>` : ''}
     ${resultat.interrompu !== null ? `<p class="texte-secondaire">Suivi arrêté à ${format(resultat.interrompu, 1)} s : le disque a quitté sa zone (barre reposée, sortie de l’image ou disque caché). Ce qui suit n’est pas compté.</p>` : ''}
-    <button class="bouton bouton-secondaire bouton-large" type="button" data-action="labo-revoir">Revoir avec la trajectoire</button>
+    ${reps.length === 0 ? '<button class="bouton bouton-secondaire bouton-large" type="button" data-action="labo-revoir">Revoir avec la trajectoire</button>' : ''}
     ${htmlRemplir(reps, moyenne)}
+    ${reps.length > 0 ? `<div id="labo-video" class="labo-video">${htmlVideo()}</div>` : ''}
   `;
+  ponctuationSansCoupure(zone);
   zone.hidden = false;
   majActions(reps.length > 0 ? moyenne : null);
 }
@@ -718,29 +768,44 @@ function afficherResultats() {
  * puis s'arrête sur la fin de la dernière rep.
  */
 async function revoir() {
-  if (!etat.analyse || etat.enCours) return;
+  if (etat.enCours) return;
+  if (!etat.analyse) { afficherMessage('Le départ ou le cadre a changé : touchez « Analyser »'); return; }
   const video = $('labo-lecteur');
   const tr = etat.analyse.resultat.trajectoire;
   if (!tr) return;
   const fin = tr.t.at(-1);
   let termine = false;
+  // Avec des reps : le même dessin que sur la vidéo à télécharger. Sans rep : la trajectoire seule.
+  const avecReps = Boolean(etat.analyse.incrustation);
+  const analyse = etat.analyse;
   const terminer = () => {
     if (termine) return;
     termine = true;
     video.pause();
     video.playbackRate = 1;
     video.removeEventListener('timeupdate', surveiller);
-    dessiner();
+    video.removeEventListener('ended', terminer);
+    if (etat.analyse !== analyse) return;   // autre vidéo ou autre calage entre-temps
+    // Vidéo coupée juste à la fin de la dernière rep : elle est comptée quand même
+    if (avecReps) incruster(video.ended ? Infinity : video.currentTime);
+    else dessiner();
   };
   // Filet de sécurité si l'iPhone n'appelle pas requestVideoFrameCallback
   const surveiller = () => { if (video.currentTime >= fin) terminer(); };
   const etape = (maintenant, meta) => {
     if (termine) return;
-    if (meta.mediaTime >= fin || video.paused || video.ended) { terminer(); return; }
-    dessiner(meta.mediaTime);
+    if (meta.mediaTime >= fin || video.paused || video.ended || etat.analyse !== analyse) { terminer(); return; }
+    if (avecReps) incruster(meta.mediaTime);
+    else dessiner(meta.mediaTime);
     video.requestVideoFrameCallback(etape);
   };
   await allerA(video, tr.t[0]);
+  if (avecReps) {
+    const dessin = $('labo-dessin');
+    dessin.getContext('2d').clearRect(0, 0, dessin.width, dessin.height);
+    incruster(tr.t[0]);
+    video.closest('.labo-cadre').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
   video.playbackRate = 0.5;
   video.addEventListener('timeupdate', surveiller);
   video.addEventListener('ended', terminer, { once: true });
@@ -749,7 +814,134 @@ async function revoir() {
 }
 
 /* ==========================================================================
-   7. Remplir la série (écran de mesure seulement)
+   7. La vidéo à télécharger (v28)
+   ========================================================================== */
+
+/** Sur iPhone, on passe par la feuille de partage ; sur Mac, par un téléchargement classique. */
+const surTelephone = () => window.matchMedia('(pointer: coarse)').matches;
+
+/** Réglage de la trajectoire, aperçu, puis création et téléchargement. */
+function htmlVideo() {
+  const { creation } = etat;
+  const enCreation = Boolean(creation && !creation.video);
+  const prete = Boolean(creation?.video);
+  let suite;
+  if (enCreation) {
+    suite = `
+      <span id="labo-avancement" class="jauge" role="progressbar" aria-label="Création de la vidéo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span>
+      <p class="texte-secondaire">Création de la vidéo… Laissez l’app ouverte à l’écran.</p>
+      <button class="bouton bouton-secondaire bouton-large" type="button" data-action="labo-abandonner">Arrêter</button>`;
+  } else if (prete) {
+    suite = `
+      <button class="bouton bouton-large" type="button" data-action="labo-telecharger">Télécharger la vidéo</button>
+      <p class="texte-secondaire">Vidéo prête : ${formaterTaille(creation.video.size)}${creation.sonPerdu ? ', sans le son (il n’a pas pu être copié)' : ''}.${surTelephone() ? ' Touchez ensuite «\u00a0Enregistrer la vidéo\u00a0» pour la retrouver dans Photos.' : ''}</p>`;
+  } else {
+    suite = '<button class="bouton bouton-large" type="button" data-action="labo-creer">Créer la vidéo à télécharger</button>';
+  }
+  return `
+    <h2>Vidéo avec les vitesses</h2>
+    <label class="ligne-reglage">
+      <span class="ligne-reglage-texte"><strong>Trajectoire de la barre</strong><span class="texte-secondaire">Ici et sur la vidéo à télécharger.</span></span>
+      <input type="checkbox" role="switch" class="interrupteur" data-changement="labo-trajectoire"${etat.avecTrajectoire ? ' checked' : ''}${enCreation ? ' disabled' : ''}>
+    </label>
+    <button class="bouton bouton-secondaire bouton-large" type="button" data-action="labo-revoir"${enCreation ? ' disabled' : ''}>Revoir au ralenti</button>
+    ${suite}
+  `;
+}
+
+function majVideo() {
+  const zone = $('labo-video');
+  if (zone) zone.innerHTML = htmlVideo();
+}
+
+/** Trajectoire affichée ou non : retenu pour la prochaine fois ; une vidéo déjà créée est à refaire. */
+async function changerTrajectoire(champ) {
+  etat.avecTrajectoire = champ.checked;
+  if (etat.creation?.video) {
+    etat.creation = null;
+    majVideo();
+  }
+  const video = $('labo-lecteur');
+  if (video.paused && etat.analyse?.incrustation) {
+    const dessin = $('labo-dessin');
+    dessin.getContext('2d').clearRect(0, 0, dessin.width, dessin.height);
+    incruster(video.currentTime);
+  }
+  await ecrireReglage('vbtTrajectoire', etat.avecTrajectoire);
+}
+
+/** « fa4it-squat-140kg.mp4 » */
+function nomDeLaVideo() {
+  const { nom = '', charge = null } = etat.cible ?? {};
+  const morceaux = ['fa4it', simplifier(nom).replace(/[^a-z0-9]+/g, '-'), charge ? `${String(charge).replace('.', ',')}kg` : ''];
+  return `${morceaux.join('-').replace(/-+/g, '-').replace(/^-|-$/g, '')}.mp4`;
+}
+
+async function creerLaVideo() {
+  if (etat.enCours) return;
+  if (!etat.analyse?.incrustation) { afficherMessage('Le départ ou le cadre a changé : touchez « Analyser »'); return; }
+  const video = $('labo-lecteur');
+  const { fichier, numero, avecTrajectoire } = etat;
+  const { incrustation, depart, resultat } = etat.analyse;
+  const abandonnee = () => etat.numero !== numero;
+  video.pause();
+  etat.enCours = true;
+  etat.arreter = false;
+  etat.creation = {};
+  $('labo-analyser').disabled = true;
+  majVideo();
+  majActions();   // « Remplir » revient à la fin : quitter l'écran arrêterait la création
+  const couleurs = couleursIncrustation();
+  const verrou = await navigator.wakeLock?.request('screen').catch(() => null);   // l'écran ne s'éteint pas
+  try {
+    const creee = await creerVideo({
+      fichier,
+      video,
+      dessiner: (ctx, l, h, temps) => dessinerIncrustation(ctx, l, h, temps, incrustation, couleurs, { avecTrajectoire }),
+      avancer: (part) => {
+        const barre = $('labo-avancement');
+        if (!barre || abandonnee()) return;
+        barre.style.setProperty('--part', part.toFixed(3));
+        barre.setAttribute('aria-valuenow', Math.round(100 * part));
+      },
+      jusquA: incrustation.reps.at(-1).fin + 1.5,
+      arret: () => etat.arreter || abandonnee(),
+    });
+    if (abandonnee()) return;
+    etat.creation = creee && { video: new File([creee.fichier], nomDeLaVideo(), { type: 'video/mp4' }), sonPerdu: creee.sonPerdu };
+  } catch (erreur) {
+    if (abandonnee()) return;
+    etat.creation = null;
+    console.error(erreur);
+    afficherMessage('La vidéo n’a pas pu être créée. Gardez l’app ouverte à l’écran, puis réessayez.');
+  } finally {
+    verrou?.release().catch(() => {});
+    if (!abandonnee()) {
+      etat.enCours = false;
+      $('labo-analyser').disabled = false;
+      majVideo();
+      majActions(vitesseDeLaSerie(resultat.reps));
+    }
+  }
+}
+
+async function telechargerLaVideo() {
+  const fichier = etat.creation?.video;
+  if (!fichier) return;
+  if (surTelephone() && navigator.canShare?.({ files: [fichier] })) {
+    try {
+      await navigator.share({ files: [fichier] });
+      return;
+    } catch (erreur) {
+      if (erreur.name === 'AbortError') return;   // feuille de partage fermée sans rien choisir
+      // Autre problème : on se rabat sur le téléchargement classique ci-dessous.
+    }
+  }
+  telecharger(fichier);
+}
+
+/* ==========================================================================
+   8. Remplir la série (écran de mesure seulement)
    ========================================================================== */
 
 /**
@@ -835,7 +1027,7 @@ async function retourSeance() {
 }
 
 /* ==========================================================================
-   8. Ce que app.js utilise
+   9. Ce que app.js utilise
    ========================================================================== */
 
 export const ecransLabo = {
@@ -849,11 +1041,15 @@ export const boutonsLabo = {
   'labo-revoir': revoir,
   'labo-ajuster': ajusterAuBord,
   'labo-valider': validerCadre,
+  'labo-creer': creerLaVideo,
+  'labo-abandonner': arreter,
+  'labo-telecharger': telechargerLaVideo,
   'vbt-remplir': remplir,
   'vbt-retour': retourSeance,
 };
 
 export const changementsLabo = {
   'labo-video': chargerVideo,
+  'labo-trajectoire': changerTrajectoire,
   'vbt-reglage': enregistrerReglageVbt,
 };

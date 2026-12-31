@@ -79,3 +79,40 @@
   color: var(--alerte-texte);
   font-weight: 600;
 }
+
+/* v28 : la vidéo avec l'incrustation (vitesses, compteur, logo, trajectoire).
+   Les deux toiles prennent les lettres étroites de l'app : Safari lit cette largeur ici. */
+.labo-incrustation,
+.labo-toile-cachee {
+  font-stretch: var(--etroit);
+}
+
+/* Par-dessus la vidéo pendant qu'on la revoit : elle laisse passer les touchers */
+.labo-incrustation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* La toile où chaque image est dessinée pour la vidéo à télécharger : dans la page, mais invisible */
+.labo-toile-cachee {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* La partie « Vidéo avec les vitesses », sous les résultats */
+.labo-video {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-m);
+  margin-top: var(--espace-m);
+  padding-top: var(--espace-l);
+  border-top: 1px solid var(--voile);
+}

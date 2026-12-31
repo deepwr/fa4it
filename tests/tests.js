@@ -10,6 +10,8 @@ import { prochaineCharge } from '../js/disques.js';
 import { indexDesExercices, reperesExercice } from '../js/reperes.js';
 import { seancesFaites } from '../js/historique.js';
 import { resultats, suivre } from '../js/vbt-analyse.js';
+import { etatALInstant, departsDesPassages, coteDuPanneau, dessinerIncrustation, tailleDeSortie } from '../js/vbt-video.js';
+import { ecrireMp4, lireMp4, lecteurDOctets } from '../js/mp4.js';
 
 function egal(obtenu, attendu, quoi) {
   const [a, b] = [JSON.stringify(obtenu), JSON.stringify(attendu)];
@@ -239,6 +241,76 @@ const TESTS = {
     // La barre s'enfonce de 3 mm pendant la pause, puis part vraiment à 3 s
     const { reps: [rep] } = mesurer([[0, 22], [1, 22], [2, 0.3], [2.5, 0], [2.9, 0.3], [3, 0.3], [4.2, 22], [5, 22]]);
     proche(rep.debut, 3, 0.1, 'début');
+  },
+
+  // v28 : l'incrustation sur la vidéo
+  'Incrustation : une rep est comptée à sa fin, pas à son début': () => {
+    const reps = [{ debut: 1, fin: 2.2, vitesseMoyenne: 0.43 }, { debut: 4, fin: 5.5, vitesseMoyenne: 0.38 }];
+    const vu = (temps) => { const { faites, total, rep } = etatALInstant(reps, temps); return [faites, total, rep?.vitesseMoyenne ?? null]; };
+    egal(vu(0), [0, 2, null], 'avant la série');
+    egal(vu(1.5), [0, 2, null], 'pendant la 1re montée');
+    egal(vu(2.2), [1, 2, 0.43], 'à la fin de la 1re rep');
+    egal(vu(5.4), [1, 2, 0.43], 'pendant la 2e montée');
+    egal(vu(9), [2, 2, 0.38], 'après la série');
+  },
+
+  'Incrustation : la trajectoire repart à chaque rep, au squat comme au deadlift': () => {
+    const squat = mesurer([[0, 50], [1, 50], [2, 0], [3.2, 50], [4.5, 50], [5.5, 0], [6.7, 50], [7.5, 50]]);
+    const departsSquat = departsDesPassages(squat.trajectoire, squat.reps);
+    egal(departsSquat.length, 2, 'squat : passages');
+    proche(departsSquat[1], 4.6, 0.25, 'squat : 2e passage au début de la 2e descente');
+    const deadlift = mesurer([[0, 0], [1, 0], [2.2, 50], [3, 50], [3.8, 0], [5, 0], [6.2, 50], [7, 50]]);
+    const departsDeadlift = departsDesPassages(deadlift.trajectoire, deadlift.reps);
+    egal(departsDeadlift.length, 2, 'deadlift : passages');
+    proche(departsDeadlift[1], deadlift.reps[1].debut, 0.01, 'deadlift : 2e passage au début de la 2e montée');
+  },
+
+  'Incrustation : le panneau change de côté pour ne pas cacher le disque': () => {
+    const chemin = (x, y) => ({ t: [0, 1], x: [x, x], y: [y, y - 200] });
+    const disque = { a: 60, b: 55 };
+    egal(coteDuPanneau(chemin(240, 500), disque, 480, 854), 'gauche', 'disque au milieu');
+    egal(coteDuPanneau(chemin(100, 760), disque, 480, 854), 'droite', 'disque en bas à gauche');
+    egal(coteDuPanneau(chemin(380, 760), disque, 480, 854), 'gauche', 'disque en bas à droite');
+  },
+
+  'Incrustation : la charge de la série est écrite, et rien si elle n’est pas notée': () => {
+    const textes = (charge) => {
+      const ctx = document.createElement('canvas').getContext('2d');
+      const ecrits = [];
+      ctx.fillText = (texte) => ecrits.push(texte);
+      const reps = [{ debut: 1, fin: 2, vitesseMoyenne: 0.43 }];
+      dessinerIncrustation(ctx, 480, 854, 3, { reps, cote: 'gauche', charge }, { bleu: 'blue', saumon: 'pink', encre: 'black', blanc: 'white' });
+      return ecrits;
+    };
+    egal(textes(92.5), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s', '92,5 kg'], 'charge notée');
+    egal(textes(null), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s'], 'charge non notée');
+  },
+
+  'Vidéo créée : jamais plus de 1080p, côtés pairs': () => {
+    egal(tailleDeSortie(2160, 3840), { l: 1080, h: 1920 }, '4K debout');
+    egal(tailleDeSortie(1920, 1080), { l: 1920, h: 1080 }, '1080p couché');
+    egal(tailleDeSortie(480, 853), { l: 480, h: 854 }, 'petite vidéo');
+  },
+
+  'Vidéo créée : images, instants et son se relisent à l’identique': async () => {
+    const octets = (n, taille) => Uint8Array.from({ length: taille }, (_, i) => (n * 31 + i) % 256);
+    // 3 s d'images à 30 i/s, dont deux rendues dans le désordre par l'encodeur, et 3 s de son
+    const images = Array.from({ length: 90 }, (_, i) => ({ donnees: octets(i, 40 + i), temps: i / 30, cle: i % 60 === 0 }));
+    [images[4], images[5]] = [images[5], images[4]];
+    const morceaux = Array.from({ length: 141 }, (_, i) => ({ donnees: octets(i, 20 + (i % 7)), duree: 1024 }));
+    const fichier = ecrireMp4({
+      video: { largeur: 1080, hauteur: 1920, description: Uint8Array.of(1, 0x64, 0, 0x2a, 255, 225, 0), images, duree: 3 },
+      son: { esds: octets(3, 30), canaux: 2, frequence: 48000, morceaux, saut: 1024, attente: 0, duree: 2.98 },
+    });
+    const { video, son } = await lireMp4(fichier);
+    egal([video.codec, video.largeur, video.hauteur, video.rotation], ['avc1.64002a', 1080, 1920, 0], 'réglages');
+    egal(video.echantillons.map((e) => Math.round(e.temps * 30)), images.map((image) => Math.round(image.temps * 30)), 'instants');
+    egal(video.echantillons.map((e) => e.cle), images.map((image) => image.cle), 'images complètes');
+    const lire = lecteurDOctets(fichier);
+    for (const i of [0, 4, 5, 89]) egal([...await lire(video.echantillons[i])], [...images[i].donnees], `image ${i}`);
+    egal([son.canaux, son.frequence, son.saut, son.echantillons.length], [2, 48000, 1024, 141], 'son');
+    egal([...son.esds], [...octets(3, 30)], 'réglages du son');
+    for (const i of [0, 70, 140]) egal([...await lire(son.echantillons[i])], [...morceaux[i].donnees], `son ${i}`);
   },
 
   // Bug 5 (v26) : quand la barre touchait le sol entre deux reps, le suivi glissait sur le bord du disque

@@ -461,7 +461,7 @@ export async function allerA(video, temps) {
 }
 
 /** Estime le nombre d'images par seconde en faisant défiler la vidéo un court instant. */
-async function estimerCadence(video, debut) {
+export async function estimerCadence(video, debut) {
   if (!('requestVideoFrameCallback' in video)) return 30;
   await allerA(video, debut);
   const temps = [];
