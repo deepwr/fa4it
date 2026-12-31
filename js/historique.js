@@ -4,6 +4,7 @@
 // v22 : recherche par exercice, séance, bloc ou note ; les charges de l'exercice cherché
 // s'affichent sous chaque séance.
 // v23 : les séances libres (renforcement, course…) sont dans la même liste, avec un filtre.
+// v25 : une séance en cours n'y est pas encore ; elle arrive quand elle est faite (modele.js).
 // Ce fichier fournit aussi à la page Suivi (suivi.js) :
 //   - sectionsDuBloc : e1RM par mouvement sur tout le bloc et pour chaque semaine,
 //     séries exclues, last warm-ups (repère de forme du jour), vitesses enregistrées ;
@@ -16,6 +17,7 @@ import { BLANC, echapper, carteVide, dateLocale, formaterNombre, pluriel, sansCo
 import { exercicesVisibles, ligneSeanceLibre, texteDeRecherche } from './libre.js';
 import { sectionVolume } from './records.js';
 import { resumeSeries } from './reperes.js';
+import { etatSeance } from './modele.js';
 
 function signalerChangement() {
   window.dispatchEvent(new CustomEvent('donnees-modifiees', { detail: { cible: null } }));
@@ -205,12 +207,12 @@ function moisEnTitre(date) {
  * Toutes les séances, de la plus récente à la plus ancienne : { date, bloc, semaine, jour, faites,
  * filmees } pour la force, { date, libre } pour une séance libre.
  */
-function seancesFaites(blocs, libres) {
+export function seancesFaites(blocs, libres) {
   const seances = libres.map((libre) => ({ date: libre.date, libre }));
   for (const bloc of blocs) {
     for (const semaine of bloc.semaines) {
       for (const jour of semaine.jours) {
-        if (!jour.dateRealisee) continue;
+        if (etatSeance(jour) !== 'faite') continue;
         let faites = 0;
         let filmees = 0;
         for (const exercice of jour.exercices) {

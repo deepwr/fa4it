@@ -12,8 +12,8 @@
 
 import { lireBlocs, lirePas, lireReglage, lireSeancesLibres } from './db.js';
 import { BLANC, echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
-import { MOUVEMENTS, compter } from './modele.js';
-import { avancement, resumePrescription } from './seance.js';
+import { MOUVEMENTS, avancement, compter, etatSeance, seancesAFaire } from './modele.js';
+import { resumePrescription } from './seance.js';
 import { avancementSeances } from './programmation.js';
 import { texteActivite } from './activite.js';
 import { ORDRE_MOUVEMENTS, pointsDuMouvement, texteEcart } from './suivi.js';
@@ -125,11 +125,7 @@ async function informations() {
   // Même bloc et même « prochaine séance » que l'écran Séance
   const idChoisi = await lireReglage('blocSeance');
   const bloc = blocs.find((b) => b.id === idChoisi) ?? blocs[0];
-  let prochaine = null;
-  for (const semaine of bloc.semaines) {
-    const jour = semaine.jours.find((j) => !j.dateRealisee);
-    if (jour) { prochaine = { semaine, jour }; break; }
-  }
+  const [prochaine] = seancesAFaire(bloc);
   return {
     ...communes,
     seance: prochaine ? { ...prochaine, bloc, barre: await barreDeLaSeance(blocs, prochaine.jour) } : { vide: 'Tout est fait' },
@@ -198,7 +194,7 @@ function tuile(page, titre, detail, { retard = false } = {}) {
   `;
 }
 
-/** L'aplat bleu : la prochaine séance, sa barre chargée (v24), ses exercices et l'avancement du bloc. */
+/** L'aplat bleu : la séance en cours (v25) ou la prochaine, sa barre chargée (v24), ses exercices et l'avancement du bloc. */
 function tuileSeance(infos) {
   const { semaine, jour, bloc, barre, vide } = infos;
   const entete = (titre, details) => `
@@ -209,8 +205,9 @@ function tuileSeance(infos) {
   if (vide) return `<a class="tuile tuile-seance" href="#/seance">${entete('Séance', [vide])}</a>`;
 
   const { faites, total } = avancement(jour);
-  const quand = [faites > 0 ? 'Séance en cours' : 'Prochaine séance', `Semaine\u00a0${formaterNombre(semaine.numero) || '?'}`];
-  if (faites > 0) quand.push(`${faites}/${total}\u00a0séries faites`);
+  const enCours = etatSeance(jour) === 'en-cours';
+  const quand = [enCours ? 'En cours' : 'Prochaine séance', `Semaine\u00a0${formaterNombre(semaine.numero) || '?'}`];
+  if (enCours) quand.push(`${faites}/${total}\u00a0séries faites`);
   else if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
   const exercices = jour.exercices.slice(0, 5).map((exercice) => `
     <span><span class="apercu-nom">${echapper(exercice.nom)}</span><span class="apercu-prescription">${resumePrescription({ ...exercice.prescription, chargeMax: null })}</span></span>`).join('');

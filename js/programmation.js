@@ -19,7 +19,8 @@
 
 import { lireBlocs, lireBloc, modifierBloc, supprimerBloc } from './db.js';
 import {
-  MOUVEMENTS, OBJECTIFS, compter, lireNombre, devinerMouvement, estFormatCompetition, nouvelExercice,
+  MOUVEMENTS, OBJECTIFS, compter, lireNombre, devinerMouvement, estFormatCompetition, etatSeance, nouvelExercice,
+  suivreSeance,
 } from './modele.js';
 import { boutonsImportCoach, changementsImportCoach } from './import-coach.js';
 import { lectureSheetsPossible } from './sheets.js';
@@ -180,6 +181,8 @@ async function modifierChamp(saisie) {
       valeur = lireChemin(cible, nom);   // champ vidé : on garde l'ancienne valeur
     }
     ecrireChemin(cible, nom, valeur);
+    if (nom === 'dateRealisee' && valeur) jour.dateCommencee = null;   // date choisie à la main : la séance est close
+    if (nom === 'prescription.nbSeries') suivreSeance(jour);
     if (nom === 'numero') {
       bloc.semaines.sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0));
     }
@@ -277,6 +280,7 @@ function carteSemaine(bloc, semaine) {
 function carteJour(bloc, semaine, jour) {
   const quand = jour.dateRealisee
     ? `✓ Fait ${formaterDateCourte(jour.dateRealisee)}`
+    : etatSeance(jour) === 'en-cours' ? 'En cours'
     : (jour.datePrevue ? `Prévu ${formaterDateCourte(jour.datePrevue)}` : 'Pas de date prévue');
   const noms = jour.exercices.map((exercice) => exercice.nom).join(', ') || 'Aucun exercice';
   return `
@@ -504,6 +508,7 @@ async function ajouterExercice(bouton) {
     const { jour } = localiser(bloc, idSemaine, idJour);
     const nouveau = nouvelExercice(propre, devinerMouvement(propre));
     jour.exercices.push(nouveau);
+    suivreSeance(jour);
     return nouveau;
   });
   exercicesOuverts.add(exercice.id);   // déplié, prêt à remplir
@@ -521,6 +526,7 @@ async function supprimerLExercice(bouton) {
   await modifierBloc(idBloc, (b) => {
     const { jour } = localiser(b, idSemaine, idJour);
     jour.exercices = jour.exercices.filter((e) => e.id !== idExercice);
+    suivreSeance(jour);
   });
   afficherMessage('Exercice supprimé');
   signalerChangement();

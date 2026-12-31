@@ -18,6 +18,7 @@
 import { lireBlocs, lireBloc } from './db.js';
 import { BLANC, echapper, carteVide, pluriel, formaterNombre } from './ui.js';
 import { allerA, remplacerAdresse } from './navigation.js';
+import { dateDeSeance } from './modele.js';
 
 /* ==========================================================================
    1. Petits outils
@@ -165,7 +166,7 @@ export function indexDesVitesses(blocs) {
             lignes.forEach((serie, index) => {
               const moyenne = moyenneSerie(serie);
               if (moyenne === null || serie.charge === null || serie.charge === undefined) return;
-              const date = jour.dateRealisee || (serie.vbt?.date ? dateLocale(serie.vbt.date) : null);
+              const date = dateDeSeance(jour) || (serie.vbt?.date ? dateLocale(serie.vbt.date) : null);
               const point = {
                 nom: exercice.nom,
                 cle,
@@ -338,7 +339,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
   const detailsSerie = [charge + (serie.repetitions ? ` × ${formaterNombre(serie.repetitions)}` : '')];
   if (serie.rpe !== null && serie.rpe !== undefined) detailsSerie.push(`RPE ${formaterNombre(serie.rpe)}`);
   const quand = [`S${formaterNombre(semaine.numero) || '?'}, ${echapper(jour.nom)}`];
-  if (jour.dateRealisee) quand.push(dateCourte(jour.dateRealisee));
+  if (dateDeSeance(jour)) quand.push(dateCourte(dateDeSeance(jour)));
 
   // Carte 1 : les reps
   const reps = vitessesDesReps(serie);

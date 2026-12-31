@@ -7,7 +7,8 @@
 //  └─ semaines : [ Semaine ]
 //       ├─ numero, notes
 //       └─ jours : [ Jour ]
-//            ├─ nom, datePrevue, dateRealisee
+//            ├─ nom, datePrevue, dateRealisee (seulement quand la séance est faite)
+//            ├─ dateCommencee : jour de la première case cochée (v25, ou null ; voir « État d'une séance »)
 //            ├─ envoiSheets : date et heure du dernier envoi au Google Sheets du coach (ou null)
 //            ├─ notes : texte libre de l'athlète sur la séance (v22), jamais envoyé au coach
 //            ├─ repriseSheets : date et heure où la séance a été reprise du Sheets, déjà faite là-bas (v21, ou null)
@@ -157,7 +158,7 @@ export function nouvelleSemaine(numero) {
 }
 
 export function nouveauJour(nom = 'Nouveau jour') {
-  return { id: nouvelId(), nom, datePrevue: null, dateRealisee: null, notes: '', exercices: [] };
+  return { id: nouvelId(), nom, datePrevue: null, dateRealisee: null, dateCommencee: null, notes: '', exercices: [] };
 }
 
 export function nouvelExercice(nom = 'Nouvel exercice', mouvement = 'autre') {
@@ -280,6 +281,7 @@ function normaliserJour(brut) {
     nom: lireTexte(brut?.nom) || 'Jour sans nom',
     datePrevue: lireDate(brut?.datePrevue),
     dateRealisee: lireDate(brut?.dateRealisee),
+    dateCommencee: lireDate(brut?.dateCommencee),   // v25 ; absent des sauvegardes plus anciennes
     envoiSheets: lireTexte(brut?.envoiSheets) || null,
     repriseSheets: lireTexte(brut?.repriseSheets) || null,
     notes: lireTexte(brut?.notes),   // v22 ; absent des sauvegardes plus anciennes
@@ -391,6 +393,76 @@ export function normaliserBloc(brut) {
 /* --------------------------------------------------------------------------
    Comptages et fichiers de sauvegarde
    -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   État d'une séance (v25)
+   « à faire », puis « en cours » dès la première case cochée (échauffement compris), puis
+   « faite » quand toutes les séries de travail sont cochées, ou avec « Terminer ».
+   Seule une séance faite a une dateRealisee : c'est elle que lisent l'Historique, Suivi,
+   les records et l'avancement du bloc.
+   Une séance faite SANS dateCommencee est close : terminée avec « Terminer », reprise du
+   Sheets, datée à la main ou enregistrée avant la v25. Cocher ou décocher une case ne
+   change plus son état ni sa date.
+   -------------------------------------------------------------------------- */
+
+/** Nombre de séries de travail faites et prévues pour un jour. */
+export function avancement(jour) {
+  let faites = 0;
+  let total = 0;
+  for (const exercice of jour.exercices) {
+    faites += exercice.series.filter((serie) => serie.faite).length;
+    total += Math.max(exercice.series.length, exercice.prescription.nbSeries ?? 0);
+  }
+  return { faites, total };
+}
+
+function uneCaseCochee(jour) {
+  return jour.exercices.some((exercice) =>
+    [...exercice.series, ...(exercice.echauffement ?? [])].some((serie) => serie.faite));
+}
+
+/** 'a-faire', 'en-cours' ou 'faite'. */
+export function etatSeance(jour) {
+  if (jour.dateRealisee) return 'faite';
+  return uneCaseCochee(jour) ? 'en-cours' : 'a-faire';
+}
+
+/** Le jour où la séance a eu lieu (ou a commencé), ou null. */
+export function dateDeSeance(jour) {
+  return jour.dateRealisee ?? jour.dateCommencee ?? null;
+}
+
+/** À appeler après chaque case cochée ou décochée, et chaque ligne ajoutée ou retirée. */
+export function suivreSeance(jour) {
+  if (jour.dateRealisee && !jour.dateCommencee) return;   // close
+  if (!uneCaseCochee(jour)) {
+    jour.dateCommencee = null;
+    jour.dateRealisee = null;
+    return;
+  }
+  jour.dateCommencee ??= aujourdhui();
+  const { faites, total } = avancement(jour);
+  jour.dateRealisee = total > 0 && faites >= total ? jour.dateCommencee : null;
+}
+
+/** « Terminer » : la séance est faite, à la date où elle a commencé, même s'il reste des séries. */
+export function cloreSeance(jour) {
+  jour.dateRealisee ??= jour.dateCommencee ?? aujourdhui();
+  jour.dateCommencee = null;
+}
+
+/**
+ * Les séances d'un bloc pas encore faites : [{ semaine, jour }]. D'abord celles en cours (la
+ * dernière commencée en tête), puis les autres dans l'ordre du programme.
+ */
+export function seancesAFaire(bloc) {
+  const restantes = bloc.semaines
+    .flatMap((semaine) => semaine.jours.map((jour) => ({ semaine, jour })))
+    .filter(({ jour }) => etatSeance(jour) !== 'faite');
+  const enCours = restantes.filter(({ jour }) => etatSeance(jour) === 'en-cours')
+    .sort((a, b) => (b.jour.dateCommencee ?? '').localeCompare(a.jour.dateCommencee ?? ''));
+  return [...enCours, ...restantes.filter((seance) => !enCours.includes(seance))];
+}
 
 /**
  * Compte les blocs, semaines, jours, exercices et séries faites ; et, s'ils sont donnés,

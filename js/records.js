@@ -9,7 +9,7 @@
 // Volume : variantes comprises (un squat pause est du travail de squat).
 
 import { compteDansE1rm, evaluerSerie, formaterE1rm } from './e1rm.js';
-import { MOUVEMENTS } from './modele.js';
+import { MOUVEMENTS, dateDeSeance } from './modele.js';
 import { echapper, formaterDate, formaterNombre, pluriel } from './ui.js';
 
 const ORDRE = ['squat', 'bench', 'deadlift'];
@@ -86,7 +86,7 @@ export function calculerRecords(blocs) {
 
 /** Records d'avant une séance : la base à laquelle ses séries sont comparées. */
 export function recordsAvant(blocs, jour) {
-  const jusquA = jour.dateRealisee ?? '9999';
+  const jusquA = dateDeSeance(jour) ?? '9999';
   const autres = blocs.map((bloc) => ({
     ...bloc,
     semaines: bloc.semaines.map((semaine) => ({
@@ -102,7 +102,7 @@ export function recordsDeLaSeance(jour, avant) {
   const records = structuredClone(avant);
   const battus = new Map();
   for (const element of seriesRecord(jour)) {
-    const bat = compterSerie(records, element, jour.dateRealisee, '');
+    const bat = compterSerie(records, element, dateDeSeance(jour), '');
     const textes = [];
     if (bat.charge) textes.push(`${formaterNombre(element.serie.charge)}\u00a0kg, votre plus lourd`);
     else if (bat.reps) textes.push(`${pluriel(element.serie.repetitions, 'rep', 'reps')} à ${formaterNombre(element.serie.charge)}\u00a0kg`);

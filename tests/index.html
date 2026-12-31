@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FA 4 IT : tests</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+    ol { padding-left: 1.5rem; }
+    .rate { color: light-dark(#B3261E, #FFB4AB); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- À ouvrir avec Live Server (voir mise-a-jour.md). N'ouvre pas la base de données de l'app. -->
+  <h1>Tests</h1>
+  <p id="bilan" role="status">Tests en cours…</p>
+  <ol id="liste"></ol>
+  <script type="module">
+    import { lancerTests } from './tests.js';
+    const resultats = lancerTests();
+    const rates = resultats.filter(({ erreur }) => erreur).length;
+    document.getElementById('bilan').textContent = rates === 0 ? `✓ ${resultats.length} tests réussis` : `✗ ${rates} sur ${resultats.length} en échec`;
+    for (const { nom, erreur } of resultats) {
+      const ligne = document.createElement('li');
+      ligne.textContent = erreur ? `✗ ${nom} : ${erreur}` : `✓ ${nom}`;
+      if (erreur) ligne.className = 'rate';
+      document.getElementById('liste').append(ligne);
+    }
+  </script>
+</body>
+</html>

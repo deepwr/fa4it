@@ -3,6 +3,7 @@
 // Une petite fenêtre s'ouvre depuis un exercice de la séance, avec un dessin de la barre
 // et les charges de l'exercice (échauffement et séries) à portée de pouce.
 // v24 : la barre de la prochaine série est aussi dessinée sur l'accueil et dans la séance.
+// v25 : une charge prescrite par le coach passe avant la charge estimée.
 //
 // Les couleurs sont celles des disques de compétition IPF (--disque-… dans styles.css).
 
@@ -54,8 +55,9 @@ export function lignesNommees(exercice) {
 
 /**
  * La charge à mettre ensuite sur la barre : { charge, libelle, exacte }, ou null si rien n'est connu.
- * Dans l'ordre : la prochaine ligne à faire qui a une charge, la charge estimée (reperes.js),
- * la charge max du coach, la dernière ligne faite. « exacte » est faux pour une estimation.
+ * Dans l'ordre : la prochaine ligne à faire qui a une charge, la charge max du coach, la charge
+ * estimée (reperes.js) si le coach n'en donne pas, la dernière ligne faite.
+ * « exacte » est faux pour une estimation.
  */
 export function prochaineCharge(exercice, estimation = null, { paliers = true } = {}) {
   const connue = (valeur) => valeur !== null && valeur !== undefined;
@@ -63,8 +65,8 @@ export function prochaineCharge(exercice, estimation = null, { paliers = true } 
   const suivante = lignes.find(({ serie }) => !serie.faite && connue(serie.charge));
   if (suivante) return { charge: suivante.serie.charge, libelle: suivante.libelle, exacte: true };
   const reste = lignes.some(({ serie }) => !serie.faite) || lignes.length === 0;
-  if (reste && connue(estimation)) return { charge: estimation, libelle: 'charge estimée', exacte: false };
   if (reste && connue(exercice.prescription.chargeMax)) return { charge: exercice.prescription.chargeMax, libelle: 'charge max', exacte: true };
+  if (reste && connue(estimation)) return { charge: estimation, libelle: 'charge estimée', exacte: false };
   const derniere = lignes.findLast(({ serie }) => connue(serie.charge));
   return derniere ? { charge: derniere.serie.charge, libelle: derniere.libelle, exacte: true } : null;
 }

@@ -27,7 +27,7 @@ Ce fichier n'est pas utilisé par l'app : c'est le mode d'emploi pour ne jamais 
 1. Sur l'iPhone : exporter une sauvegarde.
 2. Sur le Mac : remplacer les fichiers dans VS Code et enregistrer (⌘S).
 3. Dans `sw.js` : augmenter `VERSION` (par exemple `'v3'` → `'v4'`) et ajouter chaque nouveau fichier à la liste `FICHIERS`.
-4. Tester sur le Mac avec Live Server : Programme, Séance, Historique, Sauvegarde. Console de Safari sans erreur rouge.
+4. Tester sur le Mac avec Live Server : Programme, Séance, Historique, Sauvegarde. Console de Safari sans erreur rouge. Ouvrir aussi la page `tests/` : toutes les lignes doivent être marquées « ✓ » (elle ne touche à aucune donnée).
 5. GitHub Desktop : commit, puis Push origin.
 6. Attendre une à deux minutes, puis ouvrir https://deepwr.github.io/fa4it/sw.js : la nouvelle `VERSION` doit apparaître.
 7. Sur l'iPhone, avec du réseau : ouvrir l'app (message « Nouvelle version installée »), la fermer, la rouvrir. Vérifier la version dans Sauvegarde › Application.

@@ -4,6 +4,8 @@
 // Chaque exercice a deux listes de lignes : « echauffement » (ramp-up, la
 // dernière ligne étant le last warm-up) et « series » (séries de travail).
 // Les boutons et champs indiquent leur liste avec data-liste.
+// v25 : une séance commencée reste « En cours » jusqu'à sa dernière série cochée, ou jusqu'à
+// « Terminer » (voir « État d'une séance » dans modele.js).
 // v24 : la barre chargée de la prochaine série, sous le nom de chaque exercice (disques.js).
 // v22 : minuteur de repos (repos.js), repères de la dernière fois (reperes.js), disques à
 // charger (disques.js), records battus (records.js) et notes de séance.
@@ -14,7 +16,10 @@
 
 import { carteRappelSauvegarde } from './sauvegarde.js';
 import { lireBlocs, lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
-import { MOUVEMENTS, lireNombre, nouvelleSerie, aujourdhui } from './modele.js';
+import {
+  MOUVEMENTS, lireNombre, nouvelleSerie, aujourdhui, avancement, cloreSeance, dateDeSeance, etatSeance,
+  seancesAFaire, suivreSeance,
+} from './modele.js';
 import {
   BLANC, echapper, carteVide, afficherMessage, pluriel, formaterDateCourte, formaterDateHeure,
   formaterNombre, arrondirAuDemi, jauge, partFaite, sansCoupure,
@@ -99,17 +104,6 @@ function completerSeries(exercice) {
   return ajout;
 }
 
-/** Nombre de séries faites et prévues pour un jour. */
-export function avancement(jour) {
-  let faites = 0;
-  let total = 0;
-  for (const exercice of jour.exercices) {
-    faites += exercice.series.filter((serie) => serie.faite).length;
-    total += Math.max(exercice.series.length, exercice.prescription.nbSeries ?? 0);
-  }
-  return { faites, total };
-}
-
 /** Les alertes d'une série : charge max dépassée, RPE au-dessus de la cible, reps de la vidéo ≠ reps notées. */
 function alertesSerie(serie, prescription, liste = 'series') {
   const messages = [];
@@ -179,16 +173,17 @@ function lignesDe(exercice, liste) {
 function carteSeance(bloc, { semaine, jour }, prochaine = false) {
   const { faites, total } = avancement(jour);
   const envoyee = jour.envoiSheets ? ', envoyée au Sheets' : (jour.repriseSheets ? ', reprise du Sheets' : '');
-  const etat = jour.dateRealisee || faites > 0
-    ? `${jour.dateRealisee ? '' : 'En cours, '}${faites}/${total} séries${envoyee}`
+  const enCoursDeSaisie = etatSeance(jour) === 'en-cours';
+  const etat = jour.dateRealisee || enCoursDeSaisie
+    ? `${enCoursDeSaisie ? 'En cours, ' : ''}${faites}/${total} séries${envoyee}`
     : echapper(jour.exercices.map((exercice) => exercice.nom).join(', ')) || 'Aucun exercice';
-  const date = jour.dateRealisee ?? jour.datePrevue;
+  const date = dateDeSeance(jour) ?? jour.datePrevue;
   return `
     <a class="carte carte-lien${prochaine ? ' carte-prochaine' : ''}" href="${adresseSeance(bloc.id, semaine.id, jour.id)}">
       <span class="carte-lien-texte">
         <strong class="carte-titre">${echapper(jour.nom)}</strong>
         <span class="texte-secondaire">${etat}</span>
-        ${prochaine && faites > 0 ? jauge(faites, total) : ''}
+        ${prochaine && enCoursDeSaisie ? jauge(faites, total) : ''}
       </span>
       <span class="carte-lien-quand">
         ${date ? `<span>${formaterDateCourte(date)}</span>` : ''}
@@ -220,20 +215,19 @@ async function ecranListe() {
     `
     : '';
 
-  // Tous les jours du bloc, dans l'ordre du programme
-  const jours = bloc.semaines.flatMap((semaine) => semaine.jours.map((jour) => ({ semaine, jour })));
-  const aFaire = jours.filter(({ jour }) => !jour.dateRealisee);
-  const faits = jours
+  const [prochaine, ...suivantes] = seancesAFaire(bloc);
+  const dejaCommencee = Boolean(prochaine) && etatSeance(prochaine.jour) === 'en-cours';
+  const faits = bloc.semaines
+    .flatMap((semaine) => semaine.jours.map((jour) => ({ semaine, jour })))
     .filter(({ jour }) => jour.dateRealisee)
     .sort((a, b) => b.jour.dateRealisee.localeCompare(a.jour.dateRealisee))
     .slice(0, 6);
-  const [prochaine, ...suivantes] = aFaire;
 
   const html = `
     ${await carteRappelSauvegarde()}
     ${choixBloc}
     ${prochaine
-      ? `<h2 class="titre-section">Prochaine séance</h2>${carteSeance(bloc, prochaine, true)}`
+      ? `<h2 class="titre-section">${dejaCommencee ? 'En cours' : 'Prochaine séance'}</h2>${carteSeance(bloc, prochaine, true)}`
       : carteVide('Tout est fait', 'Toutes les séances de ce bloc sont réalisées.')}
     ${suivantes.length > 0
       ? `<h2 class="titre-section">Ensuite</h2><div class="liste-cartes">${suivantes.slice(0, 6).map((j) => carteSeance(bloc, j)).join('')}</div>`
@@ -247,7 +241,7 @@ async function ecranListe() {
     titre: 'Séance',
     html,
     actions: prochaine
-      ? `<a class="bouton" href="${adresseSeance(bloc.id, prochaine.semaine.id, prochaine.jour.id)}">Commencer la séance</a>`
+      ? `<a class="bouton" href="${adresseSeance(bloc.id, prochaine.semaine.id, prochaine.jour.id)}">${dejaCommencee ? 'Reprendre' : 'Commencer'} la séance</a>`
       : '',
   };
 }
@@ -700,8 +694,7 @@ async function basculerFaite(bouton) {
     const serie = lignesDe(trouve.exercice, liste)[index];
     if (!serie) throw new Error('Cette ligne n’existe plus.');
     serie.faite = !serie.faite;
-    // Première ligne cochée (échauffement compris) : la séance est datée d'aujourd'hui.
-    if (serie.faite && !trouve.jour.dateRealisee) trouve.jour.dateRealisee = aujourdhui();
+    suivreSeance(trouve.jour);   // en cours, ou faite si c'était la dernière série
     return trouve;
   });
 
@@ -793,12 +786,13 @@ async function ajouterSerie(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour, exercice: idExercice } = bouton.dataset;
   const liste = bouton.dataset.liste ?? 'series';
   const index = await modifierBloc(idBloc, (bloc) => {
-    const { exercice } = trouver(bloc, idSemaine, idJour, idExercice);
+    const { jour, exercice } = trouver(bloc, idSemaine, idJour, idExercice);
     const lignes = lignesDe(exercice, liste);
     // Nouvelle série : répétitions prévues ; nouveau palier : 1 répétition. Reprend la dernière charge.
     const nouvelle = nouvelleSerie(liste === 'series' ? exercice.prescription.repetitions : 1);
     nouvelle.charge = lignes.at(-1)?.charge ?? null;
     lignes.push(nouvelle);
+    suivreSeance(jour);
     return lignes.length - 1;
   });
   signalerChangement(idLigne(idExercice, index, liste));
@@ -831,7 +825,9 @@ async function retirerSerie(bouton) {
   if (derniere.vbt && !window.confirm(`${nom} de « ${exercice.nom} » : effacer ses valeurs et sa mesure vidéo ?`)) return;
 
   await modifierBloc(idBloc, (b) => {
-    lignesDe(trouver(b, idSemaine, idJour, idExercice).exercice, liste).pop();
+    const trouve = trouver(b, idSemaine, idJour, idExercice);
+    lignesDe(trouve.exercice, liste).pop();
+    suivreSeance(trouve.jour);
   });
   if (travail) annulerReposDe(`${idExercice}:${index}`);
   signalerChangement(`exercice-${idExercice}`);
@@ -840,9 +836,11 @@ async function retirerSerie(bouton) {
   afficherMessage(`${nom} ${prevue ? 'remise à zéro' : travail ? 'retirée' : 'retiré'}`, {
     annuler: async () => {
       await modifierBloc(idBloc, (b) => {
-        const actuelles = lignesDe(trouver(b, idSemaine, idJour, idExercice).exercice, liste);
+        const trouve = trouver(b, idSemaine, idJour, idExercice);
+        const actuelles = lignesDe(trouve.exercice, liste);
         // À sa place, en remplaçant la ligne vide qui l'a peut-être remplacée entre-temps
         actuelles.splice(index, actuelles[index] && estVide(actuelles[index]) ? 1 : 0, derniere);
+        suivreSeance(trouve.jour);
       });
       signalerChangement(`exercice-${idExercice}`);
     },
@@ -884,10 +882,7 @@ async function terminerSeance(bouton) {
   const { faites, total } = avancement(trouver(bloc, idSemaine, idJour).jour);
   if (faites < total && !window.confirm(`${total - faites} série(s) ne sont pas cochées « Faite ». Terminer quand même ?`)) return;
 
-  await modifierBloc(idBloc, (b) => {
-    const { jour } = trouver(b, idSemaine, idJour);
-    if (!jour.dateRealisee) jour.dateRealisee = aujourdhui();
-  });
+  await modifierBloc(idBloc, (b) => { cloreSeance(trouver(b, idSemaine, idJour).jour); });
   arreterRepos();
   const { jour } = trouver(bloc, idSemaine, idJour);
   const records = recordsPrecedents ? recordsDeLaSeance(jour, recordsPrecedents).size : 0;

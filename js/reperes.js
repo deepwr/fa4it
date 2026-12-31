@@ -7,7 +7,7 @@
 // Ce sont des repères : rien n'est rempli sans un appui de votre part.
 
 import { evaluerSerie, pourcentage1RM } from './e1rm.js';
-import { aujourdhui } from './modele.js';
+import { aujourdhui, dateDeSeance } from './modele.js';
 import { echapper, formaterDateCourte, formaterNombre, sansCoupure } from './ui.js';
 import { cleExercice } from './vitesse.js';
 
@@ -82,7 +82,7 @@ function e1rmMoyen(series) {
  * estimation : charge pour la prescription du jour, jamais au-dessus de la charge max du coach.
  */
 export function reperesExercice(index, jour, exercice) {
-  const jusquA = jour.dateRealisee ?? aujourdhui();
+  const jusquA = dateDeSeance(jour) ?? aujourdhui();
   const avant = (index.get(cleExercice(exercice.nom)) ?? [])
     .filter((fois) => fois.idJour !== jour.id && fois.date <= jusquA);
   const derniere = avant.at(-1) ?? null;
