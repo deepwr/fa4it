@@ -37,9 +37,13 @@ export const REGLAGES_VBT = {
   amplitudeMax: 1.0,          // … et d'au plus 1 m
   vitesseMax: 2.5,            // vitesse moyenne de montée au plus 2,5 m/s
   seuilVitesse: 0.03,         // en dessous de 0,03 m/s, la barre est considérée immobile
+  tensionAvant: 0.2,          // début de montée : la barre peut avoir quitté le bas jusqu'à 0,2 s avant de décoller…
+  tensionMin: 0.0035,         // …si elle avait alors déjà monté d'au moins 3,5 mm (mise en tension au deadlift)
   dureeMin: 0.3,              // une montée dure au moins 0,3 s
   tenueFin: 0.2,              // fin de montée : la barre ne remonte plus pendant au moins 0,2 s…
   remonteeMax: 0.003,         // …c'est-à-dire pas de plus de 3 mm (tolère les petits sauts du suivi)
+  monteeImpossible: 4,        // une barre qui « monte » à plus de 4 m/s : le suivi a sauté ailleurs, le disque est perdu…
+  dureeSaut: 0.03,            // …vitesse mesurée sur au moins 0,03 s, pour ignorer les petits sauts d'une image
   scoreDouteux: 0.35,         // score de suivi < 35 % de l'habituel pendant la montée : rep à vérifier
 };
 
@@ -687,7 +691,8 @@ export function deriver(y, pas) {
 
 /**
  * Repère les montées d'au moins 15 cm. Début : dernier instant avant le pic de vitesse où la
- * barre est quasi immobile près du bas ; fin : premier instant après le pic où elle l'est près du haut.
+ * barre est quasi immobile près du bas, ou la mise en tension juste avant (deadlift) ;
+ * fin : premier instant après le pic où elle l'est près du haut.
  */
 export function trouverReps(t, y, pas, R = REGLAGES_VBT, vitesses = null) {
   const v = vitesses ?? deriver(y, pas);
@@ -718,6 +723,14 @@ export function trouverReps(t, y, pas, R = REGLAGES_VBT, vitesses = null) {
     for (let i = i1; i <= i2; i += 1) if (v[i] > v[ip]) ip = i;
     let a = ip;
     while (a > i1 && !(v[a] < R.seuilVitesse && y[a] < bas + 0.15 * (haut - bas))) a -= 1;
+    // Mise en tension : la barre monte de quelques millimètres, marque un temps, puis décolle.
+    // Si elle était nettement plus bas juste avant, la montée commence quand elle quitte ce point bas.
+    let creux = a;
+    for (let i = a; i >= Math.max(i1, a - Math.round(R.tensionAvant / pas)); i -= 1) if (y[i] < y[creux]) creux = i;
+    if (y[a] - y[creux] >= R.tensionMin) {
+      a = creux;
+      while (y[a + 1] - y[creux] <= 0.001) a += 1;
+    }
     // Fin : la barre est près du haut, quasi immobile, ET ne remonte pas de plus de 3 mm
     // dans les 0,2 s qui suivent. Un simple ralentissement avant le verrouillage ne coupe
     // donc pas la rep, et les petits sauts du suivi après le verrouillage ne l'allongent pas.
@@ -770,15 +783,20 @@ function affiner8(t, y, v) {
 /**
  * Jusqu'où le suivi est fiable : on s'arrête quand le disque s'éloigne de plus de
  * deux rayons sur le côté (barre reposée au rack, on marche avec), ou quand son bord
- * n'est plus net pendant 3 images (disque caché, ou sorti de l'image pour plus de moitié).
+ * n'est plus net pendant 3 images (disque caché, ou sorti de l'image pour plus de moitié),
+ * ou juste avant qu'il « monte » plus vite qu'aucune barre (barre lâchée : le suivi a sauté ailleurs).
  * Un disque un peu coupé par le bord de l'image reste suivi normalement.
  */
-function finDuSuivi(suivi, depart) {
-  const { X, S, C } = suivi;
+function finDuSuivi(suivi, depart, metresParPixel) {
+  const { t, X, Y, S, C } = suivi;
   const habituel = mediane(S);
   let faibles = 0;
+  let avant = 0;   // l'image d'il y a au moins 0,03 s
   for (let i = 1; i < X.length; i += 1) {
     if (Math.abs(X[i] - X[0]) > 2 * depart.b) return i;
+    while (t[i] - t[avant + 1] >= REGLAGES_VBT.dureeSaut) avant += 1;
+    const duree = t[i] - t[avant];
+    if (duree >= REGLAGES_VBT.dureeSaut && ((Y[avant] - Y[i]) * metresParPixel) / duree > REGLAGES_VBT.monteeImpossible) return avant + 1;
     // Bord flou : on coupe, sauf si la face du disque est bien reconnue (v14)
     const faceSure = C && C[i] >= REGLAGES_VBT.faceSure;
     faibles = S[i] < 0.35 * habituel && !faceSure ? faibles + 1 : 0;
@@ -788,7 +806,8 @@ function finDuSuivi(suivi, depart) {
 }
 
 export function resultats(suiviComplet, depart, diametre) {
-  const coupe = finDuSuivi(suiviComplet, depart);
+  const metresParPixel = diametre / 2 / depart.a;
+  const coupe = finDuSuivi(suiviComplet, depart, metresParPixel);
   const suivi = {
     t: suiviComplet.t.slice(0, coupe),
     X: suiviComplet.X.slice(0, coupe),
@@ -797,8 +816,7 @@ export function resultats(suiviComplet, depart, diametre) {
   };
   const interrompu = coupe < suiviComplet.t.length ? suiviComplet.t[coupe] : null;
   const { t, X, Y, S } = suivi;
-  if (t.length < 10) return { reps: [], trajectoire: null, metresParPixel: diametre / 2 / depart.a, interrompu };
-  const metresParPixel = diametre / 2 / depart.a;
+  if (t.length < 10) return { reps: [], trajectoire: null, metresParPixel, interrompu };
   const hauteur = Y.map((y) => -(y - Y[0]) * metresParPixel);
   const ry = regulariser(t, hauteur);
   const rx = regulariser(t, X);

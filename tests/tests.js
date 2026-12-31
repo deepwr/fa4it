@@ -1,5 +1,5 @@
 // FA 4 IT — tests/tests.js
-// Un test par bug corrigé, sur des séances inventées. Rien n'est lu ni écrit dans la base de l'app.
+// Un test par bug corrigé, sur des séances et des trajectoires de barre inventées. Rien n'est lu ni écrit dans la base de l'app.
 // Pour les lancer : ouvrir tests/ avec Live Server.
 
 import {
@@ -9,6 +9,7 @@ import {
 import { prochaineCharge } from '../js/disques.js';
 import { indexDesExercices, reperesExercice } from '../js/reperes.js';
 import { seancesFaites } from '../js/historique.js';
+import { resultats } from '../js/vbt-analyse.js';
 
 function egal(obtenu, attendu, quoi) {
   const [a, b] = [JSON.stringify(obtenu), JSON.stringify(attendu)];
@@ -39,6 +40,31 @@ function cocher(jour, serie, faite = true) {
 }
 
 const noms = (seances) => seances.map(({ jour }) => jour.nom);
+
+/**
+ * Mesure vidéo d'une barre inventée, comme si l'app l'avait suivie : points = [[seconde, hauteur en cm], …],
+ * reliés en douceur ; saut = disque perdu, [seconde, cm] ajoutés d'un coup à partir de cet instant.
+ */
+function mesurer(points, { cadence = 60, saut = null, premiereImage = 0 } = {}) {
+  const rayon = 50;   // pixels
+  const cmParPixel = 22.5 / rayon;
+  const suivi = { t: [], X: [], Y: [], S: [], C: [] };
+  for (let i = 0; i / cadence <= points.at(-1)[0]; i += 1) {
+    const t = i / cadence;
+    const k = Math.max(1, points.findIndex(([seconde]) => seconde >= t));
+    const [[t0, h0], [t1, h1]] = [points[k - 1], points[k]];
+    let hauteur = h0 + ((h1 - h0) * (1 - Math.cos((Math.PI * (t - t0)) / (t1 - t0)))) / 2;
+    if (saut && t >= saut[0]) hauteur += saut[1];
+    if (i === 0) hauteur += premiereImage;
+    suivi.t.push(t); suivi.X.push(200); suivi.Y.push(500 - hauteur / cmParPixel); suivi.S.push(100); suivi.C.push(0.95);
+  }
+  return resultats(suivi, { a: rayon, b: rayon }, 0.45);
+}
+
+/** Vérifie un nombre à une tolérance près. */
+function proche(obtenu, attendu, tolerance, quoi) {
+  if (!(Math.abs(obtenu - attendu) <= tolerance)) throw new Error(`${quoi} : ${obtenu?.toFixed?.(3)} au lieu de ${attendu} (± ${tolerance})`);
+}
 
 const TESTS = {
   // Bug 1 (v24) : 65 kg à RPE 8 la semaine d'avant → l'app estimait 65 kg et l'affichait à la
@@ -111,6 +137,44 @@ const TESTS = {
     cocher(j1, j1.exercices[0].series[1]);
     cocher(j1, j1.exercices[0].series[1], false);
     egal(JSON.stringify(j1), avant, 'case cochée puis décochée');
+  },
+
+  // Bug 3 (v25) : barre lâchée après un deadlift → le suivi saute sur le mur, et l'app comptait
+  // près d'un mètre de course dans la rep, sans la signaler.
+  'Vidéo : disque perdu quand la barre est lâchée, la rep d’avant reste juste': () => {
+    const deadlift = [[0, 0], [1, 0], [3, 50], [4.5, 50], [6, 50]];
+    for (const cadence of [30, 60, 120]) {
+      const { reps, interrompu } = mesurer(deadlift, { cadence, saut: [4.5, 45] });
+      egal(reps.length, 1, `reps à ${cadence} i/s`);
+      proche(reps[0].amplitude, 0.5, 0.01, `course à ${cadence} i/s`);
+      proche(reps[0].vitesseMoyenne, 0.26, 0.02, `vitesse à ${cadence} i/s`);
+      proche(interrompu, 4.5, 0.05, `suivi arrêté à ${cadence} i/s`);
+    }
+  },
+
+  'Vidéo : une barre qui retombe vite et rebondit n’arrête pas le suivi': () => {
+    // Descente jusqu'à 3 m/s, rebond de 12 cm, puis une 2e rep ; la 1re image est mal calée (4 cm)
+    const serie = [[0, 0], [1, 0], [2.5, 50], [3, 50], [3.26, 0], [3.36, 12], [3.46, 0], [5, 0], [6.5, 50], [7.5, 50]];
+    for (const cadence of [30, 60, 120]) {
+      const { reps, interrompu } = mesurer(serie, { cadence, premiereImage: 4 });
+      egal([reps.length, interrompu], [2, null], `reps et arrêt à ${cadence} i/s`);
+    }
+  },
+
+  // Bug 4 (v25) : au deadlift, la barre monte de quelques millimètres (mise en tension), marque un
+  // temps, puis décolle. L'app ne comptait qu'à partir du décollage : vitesse trop haute.
+  'Vidéo : la rep commence à la mise en tension de la barre': () => {
+    for (const cadence of [30, 60, 120]) {
+      const { reps: [rep] } = mesurer([[0, 0], [1, 0], [1.1, 0.8], [1.2, 0.8], [2.4, 50], [3.5, 50]], { cadence });
+      proche(rep.debut, 1, 0.05, `début à ${cadence} i/s`);
+      proche(rep.vitesseMoyenne, 0.36, 0.02, `vitesse à ${cadence} i/s`);
+    }
+  },
+
+  'Vidéo : au bench, une barre qui bouge à peine pendant la pause n’avance pas le début': () => {
+    // La barre s'enfonce de 3 mm pendant la pause, puis part vraiment à 3 s
+    const { reps: [rep] } = mesurer([[0, 22], [1, 22], [2, 0.3], [2.5, 0], [2.9, 0.3], [3, 0.3], [4.2, 22], [5, 22]]);
+    proche(rep.debut, 3, 0.1, 'début');
   },
 };
 
