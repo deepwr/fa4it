@@ -9,6 +9,8 @@
 //      qui ne ressemble ni à un genou ni à une cuisse), puis on affine sur son bord,
 //      là où la « marche » de luminosité (le gradient) le long de l'ellipse est la
 //      plus forte. Si la face est méconnaissable, on se fie au bord seul.
+//      Si elle est visible ailleurs (v27 : au contact du sol, le suivi glissait sur le
+//      bord du disque de derrière), on y revient.
 //   3. Échelle : hauteur réelle du disque ÷ hauteur en pixels (juste aussi de biais).
 //   4. La hauteur est lissée (filtre de Butterworth, 4 Hz), puis on repère chaque montée.
 
@@ -31,6 +33,10 @@ export const REGLAGES_VBT = {
   ressemblanceDepart: 0.4,    // …et encore à plus de 0,4 à celle du départ
   poidsMaj: 0.1,              // part de l'image actuelle mélangée au modèle
   faceSure: 0.85,             // face reconnue sans doute à plus de 0,85 : elle peut corriger le bord, et un bord flou ne coupe pas le suivi
+  faceAilleurs: 0.6,          // face vue à plus de 0,6 ailleurs que l'endroit trouvé : le suivi a glissé sur un autre bord, on y revient (v27)
+  rayonRetour: 0.5,           // elle est alors cherchée jusqu'à un demi-rayon tout autour…
+  pauseRetour: 0.1,           // …toutes les 0,1 s au plus (cette recherche est plus longue)…
+  anglesRetour: [-30, -20, -10, 10, 20, 30],   // …et tournée d'autant de degrés : le disque roule en touchant le sol
   frequenceCoupure: 4,        // lissage : on garde les mouvements plus lents que 4 Hz
   hysteresis: 0.06,           // 6 cm : écart minimal entre un creux et un sommet
   amplitudeMin: 0.15,         // une rep monte d'au moins 15 cm
@@ -281,6 +287,32 @@ export function chercherApparence(champ, modele, px, py, rayonX, rayonY = rayonX
   return meilleur;
 }
 
+/** Le même modèle, tourné de « degres » sur la face du disque ; disque = { a, b } (demi-axes en pixels). */
+function tournerModele(modele, degres, { a, b }) {
+  const angle = (degres * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return {
+    ...modele,
+    dx: modele.dx.map((x, k) => b * ((x / b) * cos - (modele.dy[k] / a) * sin)),
+    dy: modele.dy.map((y, k) => a * ((modele.dx[k] / b) * sin + (y / a) * cos)),
+  };
+}
+
+/**
+ * Cherche la face du disque plus loin que d'habitude, autour de (px, py), puis essaie de la
+ * tourner sur place. Renvoie { x, y, ressemblance, modele } : la meilleure vue et son modèle.
+ */
+function chercherPlusLoin(champ, modele, px, py, rayon, disque) {
+  const vue = chercherApparence(champ, modele, px, py, rayon);
+  let meilleure = { ...vue, modele };
+  for (const degres of REGLAGES_VBT.anglesRetour) {
+    const tourne = tournerModele(modele, degres, disque);
+    const essai = chercherApparence(champ, tourne, vue.x, vue.y, 4);
+    if (essai.ressemblance > meilleure.ressemblance) meilleure = { ...essai, modele: tourne };
+  }
+  return meilleure;
+}
+
 /** Ressemblance avec la face telle qu'au départ (mêmes points que le modèle). */
 function ressemblanceAuDepart(champ, modele, initial, x, y) {
   return ressemblance(champ, { ...modele, v: initial }, x, y, 2);
@@ -469,10 +501,13 @@ export async function suivre(video, depart, { mode = 'lecture', debut = 0, surIm
   const V = [];
   const ecarts = [];
   const C = [];        // ressemblance avec la face du disque (v14)
+  const retours = [];  // images où le suivi est revenu d'un coup sur le disque (v27)
   let modele = null;
   let initial = null;   // la face telle qu'au départ (garde-fou du modèle qui évolue)
   let sansFace = 0;
   let corrections = 0;
+  let surFace = false;          // le suivi a déjà glissé sur un autre bord : la face passe avant lui (v27)
+  let dernierRetour = -Infinity;   // dernière recherche de la face plus loin
   let px = depart.x;
   let py = depart.y;
   let vx = 0;
@@ -497,6 +532,7 @@ export async function suivre(video, depart, { mode = 'lecture', debut = 0, surIm
     const champ = champAutour(travail, video, prevuX, prevuY, depart.b + marge, depart.a + marge);
     let r;
     let c = 1;
+    let retour = false;
     if (dernierTemps === null) {
       r = localiser(champ, ellipse, px, py, 2);
       modele = modeleApparence(champ, r.x, r.y, depart.a, depart.b);
@@ -512,31 +548,58 @@ export async function suivre(video, depart, { mode = 'lecture', debut = 0, surIm
         const face = chercherApparence(champ, modele, prevuX, prevuY,
           Math.max(6, Math.round(REGLAGES_VBT.rechercheFaceCote * depart.a * facteur)), rayonFace);
         if (face.ressemblance < REGLAGES_VBT.ressemblanceMin) sansFace += 1;
+        const recaler = (zone, vue) => {
+          const affine = localiser(zone, ellipse, vue.x, vue.y, 3);
+          r = Math.hypot(affine.x - vue.x, affine.y - vue.y) <= 3.5 ? affine : { ...affine, x: vue.x, y: vue.y };
+          c = vue.ressemblance;
+          corrections += 1;
+          corrige = true;
+        };
+        const ailleurs = (vue) => vue.ressemblance >= REGLAGES_VBT.faceAilleurs
+          && (surFace || Math.abs(vue.x - r.x) > REGLAGES_VBT.rechercheFaceCote * depart.a);
         // 3. Si la face est reconnue sans doute possible ET ressemble nettement plus au disque
         //    que l'endroit trouvé par le bord (genou, cuisse…), on se recale sur la face, puis on
         //    affine sur son bord tout près. Sinon (face qui tourne, main, incrustation…), le bord décide.
+        // 4. Si cet endroit ne ressemble pas du tout à la face, et qu'elle est visible à côté, le suivi a
+        //    glissé sur un autre bord, souvent le disque de derrière au contact du sol (v27) : on revient
+        //    sur la face, en la cherchant plus loin s'il le faut. L'écart doit être sur le côté, où la
+        //    barre ne peut pas bouger si vite ; après un premier glissement, la face suffit.
         if (face.ressemblance >= REGLAGES_VBT.faceSure && face.ressemblance - c > REGLAGES_VBT.ecartRessemblance) {
-          const affine = localiser(champ, ellipse, face.x, face.y, 3);
-          r = Math.hypot(affine.x - face.x, affine.y - face.y) <= 3.5 ? affine : { ...affine, x: face.x, y: face.y };
-          c = face.ressemblance;
-          corrections += 1;
-          corrige = true;
+          recaler(champ, face);
+        } else if (c < REGLAGES_VBT.ressemblanceMin && ailleurs(face)) {
+          surFace = true;
+          recaler(champ, face);
+        } else if (c < REGLAGES_VBT.ressemblanceMin && face.ressemblance < REGLAGES_VBT.faceAilleurs
+          && temps - dernierRetour >= REGLAGES_VBT.pauseRetour) {
+          dernierRetour = temps;
+          const loin = Math.round(REGLAGES_VBT.rayonRetour * depart.a);
+          const zone = champAutour(travail, video, px, py, depart.b + loin + 6, depart.a + loin + 6);
+          const vue = chercherPlusLoin(zone, modele, px, py, loin, depart);
+          if (ailleurs(vue)) {
+            modele = vue.modele;
+            surFace = true;
+            retour = true;
+            recaler(zone, vue);
+          }
         }
       }
-      // 4. Le modèle suit lentement la face (lumière, angle), seulement quand le bord a trouvé
+      // 5. Le modèle suit lentement la face (lumière, angle), seulement quand le bord a trouvé
       //    seul le disque (sinon le modèle pourrait dériver avec ses propres erreurs).
       if (!corrige && c >= REGLAGES_VBT.ressemblanceMaj && ressemblanceAuDepart(champ, modele, initial, r.x, r.y) >= REGLAGES_VBT.ressemblanceDepart) {
         rafraichirModele(champ, modele, r.x, r.y, REGLAGES_VBT.poidsMaj);
       }
     }
-    if (dt > 0) {
+    if (retour) {   // ce saut n'est pas un mouvement de la barre
+      vx = 0;
+      vy = 0;
+    } else if (dt > 0) {
       vx = (0.7 * (r.x - px)) / dt;
       vy = (0.7 * (r.y - py)) / dt;
     }
     px = r.x;
     py = r.y;
     dernierTemps = temps;
-    t.push(temps); X.push(r.x); Y.push(r.y); S.push(r.valeur); V.push(r.visibilite); C.push(c);
+    t.push(temps); X.push(r.x); Y.push(r.y); S.push(r.valeur); V.push(r.visibilite); C.push(c); retours.push(retour);
     calcul += performance.now() - debutCalcul;
     surImage?.({ temps, x: r.x, y: r.y, valeur: r.valeur, nombre: t.length });
   };
@@ -582,7 +645,7 @@ export async function suivre(video, depart, { mode = 'lecture', debut = 0, surIm
 
   const duree = (performance.now() - debutReel) / 1000;
   return {
-    t, X, Y, S, V, C,
+    t, X, Y, S, V, C, retours,
     diagnostic: {
       mode: modeReel,
       sansFace,
@@ -690,7 +753,7 @@ export function deriver(y, pas) {
    ========================================================================== */
 
 /**
- * Repère les montées d'au moins 15 cm. Début : dernier instant avant le pic de vitesse où la
+ * Repère les montées d'au moins 15 cm. Début : dernier instant avant la mi-hauteur où la
  * barre est quasi immobile près du bas, ou la mise en tension juste avant (deadlift) ;
  * fin : premier instant après le pic où elle l'est près du haut.
  */
@@ -719,9 +782,9 @@ export function trouverReps(t, y, pas, R = REGLAGES_VBT, vitesses = null) {
     const bas = y[i1];
     const haut = y[i2];
     if (haut - bas < R.amplitudeMin) continue;
-    let ip = i1;
-    for (let i = i1; i <= i2; i += 1) if (v[i] > v[ip]) ip = i;
-    let a = ip;
+    // Début : en redescendant depuis la mi-hauteur, pour ignorer un rebond ou un soubresaut au sol (v27)
+    let a = i2;
+    while (a > i1 && y[a] > (bas + haut) / 2) a -= 1;
     while (a > i1 && !(v[a] < R.seuilVitesse && y[a] < bas + 0.15 * (haut - bas))) a -= 1;
     // Mise en tension : la barre monte de quelques millimètres, marque un temps, puis décolle.
     // Si elle était nettement plus bas juste avant, la montée commence quand elle quitte ce point bas.
@@ -740,6 +803,8 @@ export function trouverReps(t, y, pas, R = REGLAGES_VBT, vitesses = null) {
       for (let j = i; j <= Math.min(y.length - 1, i + tenue); j += 1) if (y[j] - y[i] > R.remonteeMax) return false;
       return true;
     };
+    let ip = a;   // le pic de vitesse
+    for (let i = a; i <= i2; i += 1) if (v[i] > v[ip]) ip = i;
     let b = ip;
     while (b < i2 && !(y[b] > bas + 0.85 * (haut - bas) && arretee(b))) b += 1;
     const duree = t[b] - t[a];
@@ -788,13 +853,14 @@ function affiner8(t, y, v) {
  * Un disque un peu coupé par le bord de l'image reste suivi normalement.
  */
 function finDuSuivi(suivi, depart, metresParPixel) {
-  const { t, X, Y, S, C } = suivi;
+  const { t, X, Y, S, C, retours } = suivi;
   const habituel = mediane(S);
   let faibles = 0;
   let avant = 0;   // l'image d'il y a au moins 0,03 s
   for (let i = 1; i < X.length; i += 1) {
     if (Math.abs(X[i] - X[0]) > 2 * depart.b) return i;
-    while (t[i] - t[avant + 1] >= REGLAGES_VBT.dureeSaut) avant += 1;
+    if (retours?.[i]) avant = i;   // le suivi revient sur le disque : ce saut-là n'est pas une perte
+    while (avant < i && t[i] - t[avant + 1] >= REGLAGES_VBT.dureeSaut) avant += 1;
     const duree = t[i] - t[avant];
     if (duree >= REGLAGES_VBT.dureeSaut && ((Y[avant] - Y[i]) * metresParPixel) / duree > REGLAGES_VBT.monteeImpossible) return avant + 1;
     // Bord flou : on coupe, sauf si la face du disque est bien reconnue (v14)

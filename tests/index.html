@@ -19,7 +19,7 @@
   <ol id="liste"></ol>
   <script type="module">
     import { lancerTests } from './tests.js';
-    const resultats = lancerTests();
+    const resultats = await lancerTests();
     const rates = resultats.filter(({ erreur }) => erreur).length;
     document.getElementById('bilan').textContent = rates === 0 ? `✓ ${resultats.length} tests réussis` : `✗ ${rates} sur ${resultats.length} en échec`;
     for (const { nom, erreur } of resultats) {

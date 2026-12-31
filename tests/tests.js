@@ -9,7 +9,7 @@ import {
 import { prochaineCharge } from '../js/disques.js';
 import { indexDesExercices, reperesExercice } from '../js/reperes.js';
 import { seancesFaites } from '../js/historique.js';
-import { resultats } from '../js/vbt-analyse.js';
+import { resultats, suivre } from '../js/vbt-analyse.js';
 
 function egal(obtenu, attendu, quoi) {
   const [a, b] = [JSON.stringify(obtenu), JSON.stringify(attendu)];
@@ -59,6 +59,70 @@ function mesurer(points, { cadence = 60, saut = null, premiereImage = 0 } = {}) 
     suivi.t.push(t); suivi.X.push(200); suivi.Y.push(500 - hauteur / cmParPixel); suivi.S.push(100); suivi.C.push(0.95);
   }
   return resultats(suivi, { a: rayon, b: rayon }, 0.45);
+}
+
+/**
+ * Une vidéo de deadlift entièrement dessinée, 2 reps de 50 cm : une toile qui se comporte comme une balise
+ * <video> et redessine la scène à l'instant demandé. À chaque contact du sol, la face est floue pendant
+ * 0,1 s : seul le disque de derrière, décalé de 6 cm, garde un bord net. Le disque a aussi roulé un peu.
+ */
+function videoDessinee() {
+  const rayon = 60;   // pixels
+  const cm = rayon / 22.5;
+  const etapes = [[0, 0], [0.5, 0], [1.7, 50], [2, 50], [2.4, 0], [3, 0], [4.2, 50], [4.5, 50], [4.9, 0], [5.4, 0]];
+  const sols = [2.4, 4.9];
+  const hauteur = (t) => {
+    const k = Math.max(1, etapes.findIndex(([seconde]) => seconde >= t));
+    const [[t0, h0], [t1, h1]] = [etapes[k - 1], etapes[k]];
+    return h0 + ((h1 - h0) * (1 - Math.cos((Math.PI * (t - t0)) / (t1 - t0)))) / 2;
+  };
+  const toile = document.createElement('canvas');
+  toile.width = 480;
+  toile.height = 480;
+  const ctx = toile.getContext('2d');
+  const disque = (x, y, couleur, bord) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, 0.8 * rayon, rayon, 0, 0, 2 * Math.PI);
+    ctx.fillStyle = couleur;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = bord;
+    ctx.stroke();
+  };
+  const dessiner = (t) => {
+    const y = 360 - hauteur(t) * cm;
+    const flou = sols.some((sol) => t >= sol - 0.05 && t <= sol + 0.05);
+    ctx.fillStyle = '#404040';
+    ctx.fillRect(0, 0, 480, 480);
+    disque(200 + 6 * cm, y, '#6a6a6a', '#e0e0e0');
+    disque(200, y, '#6a6a6a', flou ? '#6a6a6a' : '#a0a0a0');
+    if (flou) return;
+    // La face : des marques claires et sombres, inégales, qui tournent avec le disque
+    ctx.save();
+    ctx.translate(200, y);
+    ctx.scale(0.8, 1);
+    ctx.rotate(sols.filter((sol) => t > sol).length * 0.35);
+    [[0, '#fff'], [0.9, '#111'], [2.2, '#fff'], [3.1, '#ddd'], [4.6, '#111']].forEach(([angle, couleur]) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, 0.62 * rayon, angle, angle + 0.5);
+      ctx.lineWidth = 0.28 * rayon;
+      ctx.strokeStyle = couleur;
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+  let temps = 0;
+  Object.defineProperties(toile, {
+    videoWidth: { value: 480 },
+    videoHeight: { value: 480 },
+    duration: { value: etapes.at(-1)[0] },
+    currentTime: {
+      get: () => temps,
+      set: (t) => { temps = t; dessiner(t); queueMicrotask(() => toile.dispatchEvent(new Event('seeked'))); },
+    },
+  });
+  dessiner(0);
+  return { video: toile, cadre: { x: 200, y: 360, a: rayon, b: 0.8 * rayon }, cm };
 }
 
 /** Vérifie un nombre à une tolérance près. */
@@ -176,15 +240,42 @@ const TESTS = {
     const { reps: [rep] } = mesurer([[0, 22], [1, 22], [2, 0.3], [2.5, 0], [2.9, 0.3], [3, 0.3], [4.2, 22], [5, 22]]);
     proche(rep.debut, 3, 0.1, 'début');
   },
+
+  // Bug 5 (v26) : quand la barre touchait le sol entre deux reps, le suivi glissait sur le bord du disque
+  // de derrière et y restait, parfois jusqu'à la fin de la vidéo. Le soubresaut pouvait aussi être pris
+  // pour le début de la rep suivante.
+  'Vidéo : un soubresaut au contact du sol n’avance pas le début de la rep suivante': () => {
+    // Au sol, le suivi passe un instant sous le sol (−6 cm) et remonte d'un coup ; la 2e rep part à 4,3 s
+    const serie = [[0, 0], [1, 0], [2.2, 50], [2.6, 50], [3, -6], [3.08, 7], [3.25, 0], [4.3, 0], [6.3, 50], [7, 50]];
+    for (const cadence of [30, 60, 120]) {
+      const { reps } = mesurer(serie, { cadence });
+      egal(reps.length, 2, `reps à ${cadence} i/s`);
+      proche(reps[1].debut, 4.3, 0.12, `début de la 2e rep à ${cadence} i/s`);
+    }
+  },
+
+  'Vidéo : au contact du sol, le suivi reste sur le disque de devant': async () => {
+    const { video, cadre, cm } = videoDessinee();
+    const suivi = await suivre(video, cadre, { mode: 'image' });
+    for (const instant of [2.8, 3.6, 4.35, 5.3]) {
+      const i = suivi.t.findIndex((t) => t >= instant);
+      proche((suivi.X[i] - cadre.x) / cm, 0, 1, `décalage sur le côté à ${instant} s, en cm`);
+    }
+    const { reps, interrompu } = resultats(suivi, cadre, 0.45);
+    egal([reps.length, interrompu], [2, null], 'reps et arrêt');
+    for (const rep of reps) proche(rep.amplitude, 0.5, 0.01, 'course');
+  },
 };
 
-export function lancerTests() {
-  return Object.entries(TESTS).map(([nom, test]) => {
+export async function lancerTests() {
+  const resultatsDesTests = [];
+  for (const [nom, test] of Object.entries(TESTS)) {
     try {
-      test();
-      return { nom, erreur: null };
+      await test();
+      resultatsDesTests.push({ nom, erreur: null });
     } catch (erreur) {
-      return { nom, erreur: erreur.message };
+      resultatsDesTests.push({ nom, erreur: erreur.message });
     }
-  });
+  }
+  return resultatsDesTests;
 }
