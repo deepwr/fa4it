@@ -8,7 +8,7 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v30';
+const VERSION = 'v31';
 const CACHE = `fa4it-${VERSION}`;
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
@@ -76,13 +76,33 @@ const EN_DEVELOPPEMENT = ['localhost', '127.0.0.1'].includes(self.location.hostn
    -------------------------------------------------------------------------- */
 
 self.addEventListener('install', (evenement) => {
-  evenement.waitUntil(
-    caches.open(CACHE)
-      // { cache: 'reload' } : on contourne le cache du navigateur pour avoir la vraie dernière version
-      .then((cache) => cache.addAll(FICHIERS.map((fichier) => new Request(fichier, { cache: 'reload' }))))
-      .then(() => self.skipWaiting())   // la nouvelle version prend le relais sans attendre
-  );
+  evenement.waitUntil(installer());
 });
+
+async function installer() {
+  const cache = await caches.open(CACHE);
+  // { cache: 'reload' } : on contourne le cache du navigateur pour avoir la vraie dernière version
+  await cache.addAll(FICHIERS.map((fichier) => new Request(fichier, { cache: 'reload' })));
+  for (const page of ['./', 'index.html']) {
+    const html = adressesDeLaVersion(await (await cache.match(page)).text());
+    await cache.put(page, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+  }
+  await self.skipWaiting();   // la nouvelle version prend le relais sans attendre
+}
+
+/**
+ * v31 : la page demande « styles.css?v31 », « js/app.js?v31 »… Safari garde quelques minutes en mémoire
+ * les fichiers déjà ouverts : à adresse égale, il mélangeait la nouvelle page et l'ancien code.
+ * La liste « importmap » fait la même chose pour les fichiers que le code importe lui-même.
+ * Rien à faire à la main : tout suit VERSION et FICHIERS.
+ */
+function adressesDeLaVersion(html) {
+  const modules = FICHIERS.filter((fichier) => fichier.startsWith('js/'));
+  const imports = Object.fromEntries(modules.map((fichier) => [`./${fichier}`, `./${fichier}?${VERSION}`]));
+  return html
+    .replace('<meta charset="utf-8">', `$&\n  <script type="importmap">${JSON.stringify({ imports })}</script>`)
+    .replace(/((?:href|src)="[\w/-]+\.(?:css|js))"/g, `$1?${VERSION}"`);
+}
 
 /* --------------------------------------------------------------------------
    2. Activation : on supprime les copies des anciennes versions

@@ -448,6 +448,28 @@ const TESTS = {
     egal(petiteUnite('<i>–'), '&lt;i&gt;–', 'sans unité');
     egal(htmlNom('J1 – Squat/<b>Bench'), 'J1\u00a0–\u00a0Squat/<wbr>&lt;b&gt;Bench', 'nom de séance');
   },
+
+  'mise à jour : chaque version a ses propres adresses de fichiers (v31)': async () => {
+    const lire = async (chemin) => (await fetch(new URL(`../${chemin}`, import.meta.url))).text();
+    // sw.js n'est pas un module : on l'exécute ici sans l'installer
+    const { VERSION, adressesDeLaVersion } = new Function('self', `${await lire('sw.js')}; return { VERSION, adressesDeLaVersion };`)({ location, addEventListener() {} });
+    const page = new DOMParser().parseFromString(adressesDeLaVersion(await lire('index.html')), 'text/html');
+
+    const adresses = [...page.querySelectorAll('link[rel="stylesheet"], script[src]')].map((e) => e.getAttribute('href') ?? e.getAttribute('src'));
+    egal(adresses.length, 8, 'styles et scripts de la page');
+    egal(adresses.filter((adresse) => !adresse.endsWith(`?${VERSION}`)), [], 'adresses sans version');
+
+    // Les fichiers importés par d'autres fichiers, y compris ceux chargés au premier usage
+    const carte = page.querySelector('script');
+    egal(carte.type, 'importmap', 'premier script de la page');
+    const { imports } = JSON.parse(carte.textContent);
+    const modules = new Set(['app.js', 'pwa.js']);
+    for (const nom of modules) {
+      for (const [, importe] of (await lire(`js/${nom}`)).matchAll(/(?:from |\()'\.\/([\w-]+\.js)'/g)) modules.add(importe);
+    }
+    egal(modules.has('vbt-video.js'), true, 'modules chargés au premier usage suivis');
+    egal([...modules].filter((nom) => imports[`./js/${nom}`] !== `./js/${nom}?${VERSION}`), [], 'modules sans version');
+  },
 };
 
 /** La même vidéo, écrite en deux tranches de cinq images, comme quand l'iPhone filme dans une page. */
