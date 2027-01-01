@@ -1,367 +1,89 @@
 /* ==========================================================================
-   FA 4 IT — suivi.css
-   Styles de l'onglet « Suivi » (graphiques par mouvement).
-   Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
-   variables définies en haut de styles.css (bleu = réel, saumon = e1RM).
+   FA4IT — suivi.css
+   La page Suivi : courbes par mouvement, records, volume, vitesse à charge égale.
+   Aucune couleur n'est écrite ici : tout vient des variables de styles.css
+   (réel : --encre, e1RM : --rouge-trait).
    ========================================================================== */
 
-/* Choix de la période : trois cases jointes, la choisie en bleu */
-.periodes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  overflow: clip;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--bordure);
-}
+/* Les cartes : l'une sous l'autre sur iPhone, côte à côte dès qu'il y a la place */
+.grille-suivi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.grille-compacte { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
 
-@media (min-width: 700px) {
-  .periodes { width: 360px; }
-}
+.legende-suivi { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--t-second); }
+.pastille { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; }
+.pastille-reel { background: var(--encre); }
+.pastille-e1rm { background: var(--rouge-trait); }
 
-.puce-periode {
-  min-height: var(--zone-tactile);
-  border: none;
-  background: var(--carte);
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
+/* Les trois nombres en haut de chaque carte : leur taille suit la largeur disponible */
+.carte-suivi, .carte-totaux { container-type: inline-size; }
+.chiffres-suivi { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
+.chiffres-suivi div { display: grid; align-content: end; gap: 4px; }
+.chiffres-suivi strong { font-size: clamp(18px, 6.9cqi, 28px); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1.05; white-space: nowrap; }
+.chiffres-suivi small, .e1rm-valeur small, .tuile-valeur small { font-size: max(13px, .6em); font-weight: 700; letter-spacing: 0; }
+.etiquette-chiffre { color: var(--sec); font-size: var(--t-legende); line-height: 1.25; }
+.carte-totaux .chiffres-suivi { grid-template-columns: repeat(2, auto); justify-content: start; gap: 8px clamp(24px, 8vw, 56px); }
+.carte-totaux .chiffres-suivi strong { font-size: clamp(22px, 9.6cqi, 46px); }
 
-.puce-periode:focus-visible { outline-offset: -3px; }
+/* --------------------------------------------------------------------------
+   Les courbes (js/suivi.js et js/vitesse.js)
+   -------------------------------------------------------------------------- */
 
-.puce-periode.active {
-  background: var(--bleu);
-  color: var(--sur-bleu);
-}
+/* Au-delà de 520 px, textes et points deviendraient énormes */
+.graphique-suivi { display: block; width: 100%; max-width: 520px; height: auto; overflow: visible; }
+.graphique-suivi .grille { stroke: var(--filet); stroke-width: 1; }
+.graphique-suivi .grille-mois { stroke-dasharray: 2 5; }
+.graphique-suivi .axe { fill: var(--sec); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+/* Le nom au bout de chaque courbe ; le liseré le détache des lignes qu'il croise */
+.nom-courbe { fill: var(--encre); stroke: var(--carte); stroke-width: 4; paint-order: stroke; font-size: 13px; font-weight: 700; pointer-events: none; }
 
-/* Les trois mouvements : l'un sous l'autre sur iPhone, côte à côte dès qu'il y a la place */
-.grille-suivi {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: var(--espace-xl);
-}
-
-/* Légende des deux courbes */
-.legende-suivi {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espace-xs) var(--espace-m);
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-}
-
-.pastille {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  margin-right: var(--espace-xs);
-  border-radius: var(--arrondi-pilule);
-  vertical-align: -1px;
-}
-
-.pastille-reel { background: var(--courbe-reel); }
-.pastille-e1rm { background: var(--courbe-e1rm); }
-
-/* Les trois chiffres en haut de chaque partie : leur taille suit la largeur disponible */
-.carte-suivi { container-type: inline-size; }
-
-.chiffres-suivi {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: space-between;
-  gap: var(--espace-s);
-}
-
-.chiffres-suivi div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.chiffres-suivi strong {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: clamp(22px, 7.9cqi, 34px);
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.etiquette-chiffre {
-  white-space: nowrap;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-}
-
-/* Le graphique */
-.graphique-suivi {
-  display: block;
-  width: 100%;
-  max-width: 520px;             /* au-delà, textes et points deviendraient énormes */
-  height: auto;
-  overflow: visible;
-}
-
-.graphique-suivi .grille {
-  stroke: var(--voile);
-  stroke-width: 1;
-}
-
-.graphique-suivi .axe {
-  fill: var(--texte-secondaire);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.courbe-reel,
-.courbe-e1rm {
-  fill: none;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.courbe-reel { stroke: var(--courbe-reel); }
-.courbe-e1rm { stroke: var(--courbe-e1rm); }
-
-.rond-reel,
-.rond-e1rm {
-  stroke: var(--fond);
-  stroke-width: 2;
-}
-
-.rond-reel { fill: var(--courbe-reel); }
-.rond-e1rm { fill: var(--courbe-e1rm); }
+.courbe-reel, .courbe-e1rm, .courbe-vitesse { fill: none; stroke: var(--encre); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.courbe-e1rm { stroke: var(--rouge-trait); }
+.rond-reel, .rond-e1rm, .rond-vitesse { fill: var(--encre); stroke: var(--carte); stroke-width: 2; }
+.rond-e1rm { fill: var(--rouge-trait); }
 
 /* Zone invisible autour de chaque point, pour le toucher facilement.
    « cursor: pointer » : sans lui, l'iPhone n'envoie pas le toucher. */
-.point-suivi {
-  cursor: pointer;
-}
+.point-suivi { cursor: pointer; }
+.zone-point { fill: transparent; }
+/* Le point choisi est plus gros (js/suivi.js), et cerclé */
+.point-suivi.choisi .rond-reel, .point-suivi.choisi .rond-e1rm, .rond-vitesse.choisi { stroke: var(--carte); stroke-width: 2.5; }
 
-.zone-point {
-  fill: transparent;
-}
-
-/* Le point choisi (plus gros, voir js/suivi.js) : cerclé de la couleur du texte */
-.point-suivi.choisi .rond-reel,
-.point-suivi.choisi .rond-e1rm {
-  stroke: var(--texte);
-}
-
-/* Détail du point choisi, sous le graphique */
-.detail-point {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: auto;              /* cartes côte à côte : les détails s'alignent en bas */
-  padding: 12px 0;
-  border-block: 1px solid var(--voile);
-  font-size: var(--taille-petite);
-}
+/* Détail du point choisi : cartes côte à côte, les détails s'alignent en bas */
+.detail-point { display: grid; gap: 2px; margin-top: auto; padding: 12px 14px; border-radius: var(--rond-ligne); background: var(--ligne); font-size: var(--t-second); }
 
 /* --------------------------------------------------------------------------
-   Vitesse à charge égale (v15, voir js/vitesse.js)
+   Une ligne qui ouvre un écran : records, vitesses
    -------------------------------------------------------------------------- */
 
-/* Carte de l'onglet : une ligne par exercice */
-.liste-vitesse {
-  display: flex;
-  flex-direction: column;
-}
-
-.ligne-vitesse {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-s);
-  min-height: 56px;
-  padding: var(--espace-s) 0;
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.ligne-vitesse + .ligne-vitesse {
-  border-top: 1px solid var(--voile);
-}
-
-.ligne-vitesse-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ligne-vitesse-ecart {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 24px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Choix du rang de série : pilules (comme la période) */
-.rangs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espace-s);
-}
-
-.rangs .puce-periode {
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-}
-
-.rangs .puce-periode.active { border-color: transparent; }
-
-.puce-rang {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--zone-tactile);
-  padding: 0 var(--espace-m);
-  text-decoration: none;
-}
-
-/* Courbe de la moyenne à charge égale : bleu */
-.courbe-vitesse {
-  fill: none;
-  stroke: var(--courbe-reel);
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.rond-vitesse {
-  fill: var(--courbe-reel);
-  stroke: var(--fond);
-  stroke-width: 2;
-}
-
-.rond-vitesse.choisi {
-  stroke: var(--texte);
-  stroke-width: 1.5;
-}
-
-/* Tableau Date · Séance · Moyenne · Perte */
-.tableau-vitesse {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--taille-petite);
-  font-variant-numeric: tabular-nums;
-}
-
-.tableau-vitesse th {
-  padding: var(--espace-s) 4px;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-  font-weight: 600;
-  text-align: left;
-}
-
-.tableau-vitesse td {
-  padding: 0 4px;
-  border-top: 1px solid var(--voile);
-}
-
-.tableau-vitesse .nombre {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.tableau-vitesse .fort {
-  font-weight: 600;
-}
-
-.tableau-vitesse .lien {
-  font-weight: 600;
-}
-
-/* --------------------------------------------------------------------------
-   Records et volume (v22, voir js/records.js)
-   -------------------------------------------------------------------------- */
-
-.ligne-record {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-s);
-  min-height: 60px;
-  padding: var(--espace-s) 0;
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.ligne-record + .ligne-record { border-top: 1px solid var(--voile); }
-.ligne-record:active,
-.ligne-vitesse:active { background: var(--bleu-clair); }
-
-.ligne-record-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
+.liste-vitesse { display: grid; margin-bottom: -12px; }
+.ligne-vitesse, .ligne-record { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 12px 0; border-top: 1px solid var(--filet); text-decoration: none; }
+.ligne-vitesse-texte, .ligne-record-texte { display: grid; flex: 1; gap: 2px; min-width: 0; font-variant-numeric: tabular-nums; }
+.ligne-vitesse-ecart { font-size: min(20rem / 17, 28px); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
 .ligne-record .e1rm-valeur { white-space: nowrap; }
 
-.carte-records .tableau-vitesse td,
-.carte-records .tableau-vitesse tbody th { height: 38px; border-top: 1px solid var(--voile); }
+/* Le rang de la série : des pilules qui vont à la ligne */
+.rangs { display: flex; flex-wrap: wrap; gap: 6px; }
+.rangs .puce-periode { min-width: 52px; padding: 0 16px; background: var(--ligne); }
+.rangs .puce-periode.active { background: var(--action); }
 
-/* Trois cartes simples côte à côte dès que la page fait 780 px */
-.grille-compacte { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.tableau-vitesse { width: 100%; border-collapse: collapse; font-size: var(--t-second); font-variant-numeric: tabular-nums; }
+.tableau-vitesse th { padding: 6px 4px; color: var(--sec); font-size: var(--t-legende); font-weight: 500; text-align: left; }
+.tableau-vitesse td, .tableau-vitesse tbody th { height: 46px; padding: 0 4px; border-top: 1px solid var(--filet); }
+.tableau-vitesse :is(th, td):first-child { padding-left: 0; }
+.tableau-vitesse :is(th, td):last-child { padding-right: 0; }
+.tableau-vitesse .nombre { text-align: right; white-space: nowrap; }
+.tableau-vitesse .fort { font-weight: 750; }
 
-.carte-totaux .chiffres-suivi { grid-template-columns: repeat(2, auto); justify-content: start; gap: var(--espace-s) clamp(24px, 8vw, 56px); }
-.carte-totaux .chiffres-suivi strong { font-size: clamp(28px, 11.5cqi, 44px); }
+/* --------------------------------------------------------------------------
+   Le volume : une barre par semaine, avec ses nombres à côté
+   -------------------------------------------------------------------------- */
 
-/* Une barre par semaine, avec ses nombres à côté */
-.volume {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.volume li,
-.volume-entete {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) 3.6rem 3.1rem;
-  align-items: center;
-  gap: var(--espace-s);
-  font-size: var(--taille-petite);
-  font-variant-numeric: tabular-nums;
-}
-
-.volume li { min-height: 28px; }
-
-.volume-entete {
-  margin-bottom: -12px;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-  text-align: right;
-}
-
-.volume-semaine { color: var(--texte-secondaire); font-weight: 600; }
-.volume-tonnage { text-align: right; white-space: nowrap; }
-.volume-series { color: var(--texte-secondaire); text-align: right; white-space: nowrap; }
-
-.volume-piste { overflow: hidden; }
-
-.volume-barre {
-  display: block;
-  height: 14px;
-  background: var(--courbe-reel);
-  transform: scaleX(var(--part, 0));
-  transform-origin: left;
-}
+.volume { display: grid; margin: 0; padding: 0; list-style: none; }
+.volume li, .volume-entete { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 3.7rem 3.1rem; align-items: center; gap: 10px; font-size: var(--t-second); font-variant-numeric: tabular-nums; }
+.volume li { min-height: 34px; }
+.volume-entete { margin-bottom: -10px; color: var(--sec); font-size: var(--t-mini); text-align: right; }
+.volume-semaine { color: var(--sec); }
+.volume-tonnage { font-weight: 700; text-align: right; white-space: nowrap; }
+.volume-series { color: var(--sec); text-align: right; white-space: nowrap; }
+.volume-piste { overflow: hidden; border-radius: 5px; }
+.volume-barre { display: block; height: 16px; border-radius: 5px; background: var(--encre); transform: translateX(calc((var(--part, 0) - 1) * 100%)); }

@@ -1,12 +1,11 @@
 // FA 4 IT — js/app.js
 // Point d'entrée de l'application.
 // Rôle : lire l'adresse (la partie après le « # »), afficher l'écran
-// correspondant, gérer le menu ☰ et le bouton ⌂, et réagir aux boutons et aux champs.
-// v16 : plus de barre d'onglets en bas ; l'app s'ouvre sur l'accueil (voir accueil.js).
-// v19 : transitions entre écrans, bouton ‹ et geste de retour (voir navigation.js).
+// correspondant, gérer les onglets et le menu, et réagir aux boutons et aux champs.
+// Transitions entre écrans, bouton et geste de retour : voir navigation.js.
 
 // « import » récupère des fonctions écrites dans d'autres fichiers (des modules).
-import { annulerDerniereAction, carteErreur, ecrireTitre, suivreDefilement, ponctuationSansCoupure } from './ui.js';
+import { annulerDerniereAction, carteErreur, ecrireTitre, poserActions, prevenir, suivreDefilement, ponctuationSansCoupure } from './ui.js';
 import { demanderStockagePersistant } from './db.js';
 import { ecransProgrammation, boutonsProgrammation, changementsProgrammation } from './programmation.js';
 import { ecransSeance, boutonsSeance, changementsSeance } from './seance.js';
@@ -26,16 +25,15 @@ import {
   preparerBoutonRetour, configurerNavigation, attendreFinGeste, sansAnimation,
 } from './navigation.js';
 
-// Le titre de la barre et les messages ne se cachent au repos que si l'app tourne (styles.css).
-document.documentElement.classList.add('js');
-
 /* --------------------------------------------------------------------------
    1. La liste des écrans
    Chaque écran indique la page à allumer dans le menu (onglet) et une fonction « afficher »
    qui renvoie { titre, html, actions } :
    - titre   : le grand titre en haut ;
    - html    : le contenu de l'écran ;
-   - actions : les gros boutons du bas, au niveau du pouce (facultatif) ;
+   - actions : les gros boutons du bas, à la place des onglets (facultatif) ; un bouton
+               « bouton-retour » va en haut à gauche (voir poserActions dans ui.js) ;
+   - coin    : ce qui reste visible en haut à droite, ex. « 3/10 séries » (v30, facultatif) ;
    - ecranAllume : vrai si l'iPhone ne doit pas se verrouiller sur cet écran (v22, facultatif).
    -------------------------------------------------------------------------- */
 
@@ -81,24 +79,39 @@ function lireAdresse(adresse = location.hash) {
    3. Afficher l'écran demandé
    -------------------------------------------------------------------------- */
 
-/** Allume la page en cours dans le menu ; sur l'accueil, le logo remplace le bouton ⌂. */
+const ONGLETS = ['accueil', 'seance', 'suivi', 'activite'];
+
+/** Allume la page en cours dans les onglets et le menu. */
 function allumerPage(nomPage) {
-  for (const lien of document.querySelectorAll('.menu-lien')) {
-    if (lien.dataset.page === nomPage) {
-      lien.setAttribute('aria-current', 'page');
-    } else {
-      lien.removeAttribute('aria-current');
-    }
+  for (const lien of document.querySelectorAll('.onglet, .menu-lien')) {
+    if (lien.dataset.page === nomPage) lien.setAttribute('aria-current', 'page');
+    else lien.removeAttribute('aria-current');
   }
-  const surAccueil = nomPage === 'accueil';
-  document.body.classList.toggle('page-accueil', surAccueil);
-  document.body.classList.toggle('page-bienvenue', nomPage === 'bienvenue');   // v20 : sans la barre ⌂ ☰
-  document.getElementById('bouton-accueil').hidden = surAccueil;
-  document.getElementById('marque').hidden = !surAccueil;
+  const rang = ONGLETS.indexOf(nomPage);
+  document.getElementById('bouton-menu').toggleAttribute('aria-current', rang < 0);
+  glisserLaGoutte(rang);
+  document.body.classList.toggle('page-bienvenue', nomPage === 'bienvenue');   // sans onglets ni menu
+}
+
+/** La goutte de verre glisse sous l'onglet en cours, en s'étirant un peu. */
+function glisserLaGoutte(rang) {
+  const goutte = document.getElementById('goutte');
+  const cachee = goutte.style.opacity === '0';
+  const avant = Number(goutte.dataset.rang ?? 0);
+  goutte.style.opacity = rang < 0 ? '0' : '1';
+  if (rang < 0) return;
+  goutte.dataset.rang = rang;
+  goutte.style.transform = `translateX(${rang * 100}%)`;
+  if (rang === avant || cachee || sansAnimation()) return;
+  goutte.animate([
+    { transform: `translateX(${avant * 100}%)` },
+    { transform: `translateX(${(avant + rang) * 50}%) scale(1.28, .86)`, offset: 0.45 },
+    { transform: `translateX(${rang * 100}%)` },
+  ], { duration: 430, easing: 'cubic-bezier(.33, 1, .68, 1)' });
 }
 
 /* --------------------------------------------------------------------------
-   Le menu ☰
+   Le menu des autres pages (bouton « … »)
    -------------------------------------------------------------------------- */
 
 let minuteurMenu;
@@ -107,15 +120,15 @@ function ouvrirMenu() {
   clearTimeout(minuteurMenu);
   for (const id of ['menu', 'menu-fond']) {
     document.getElementById(id).classList.remove('se-ferme');
-    document.getElementById(id).hidden = false;   // il apparaît en fondu (styles.css)
+    document.getElementById(id).hidden = false;   // il sort du bouton (styles.css)
   }
   document.getElementById('bouton-menu').setAttribute('aria-expanded', 'true');
   // On place le focus sur la page en cours (ou la première) : pratique au clavier et avec VoiceOver
   const menu = document.getElementById('menu');
-  (menu.querySelector('.menu-lien[aria-current="page"]') ?? menu.querySelector('.menu-lien'))?.focus();
+  (menu.querySelector('.menu-lien[aria-current="page"]:not(.en-onglet)') ?? menu.querySelector('.menu-lien:not(.en-onglet)'))?.focus({ preventScroll: true });
 }
 
-/** Ferme le menu : en fondu (0,18 s), ou tout de suite quand on change d'écran. */
+/** Ferme le menu : en fondu (0,16 s), ou tout de suite quand on change d'écran. */
 function fermerMenu({ rendreLeFocus = false, toutDeSuite = false } = {}) {
   const menu = document.getElementById('menu');
   const fond = document.getElementById('menu-fond');
@@ -133,15 +146,22 @@ function fermerMenu({ rendreLeFocus = false, toutDeSuite = false } = {}) {
     cacher();
   } else {
     menu.classList.add('se-ferme');
-    fond.classList.add('se-ferme');
-    minuteurMenu = setTimeout(cacher, 180);
+    minuteurMenu = setTimeout(cacher, 160);
   }
   if (rendreLeFocus) bouton.focus();
 }
 
-// Touche Échap (clavier) : ferme le menu
+// Au clavier : Échap ferme le menu, et la touche Tab y reste tant qu'il est ouvert
 document.addEventListener('keydown', (evenement) => {
+  const menu = document.getElementById('menu');
+  if (menu.hidden) return;
   if (evenement.key === 'Escape') fermerMenu({ rendreLeFocus: true });
+  if (evenement.key !== 'Tab') return;
+  const liens = [...menu.querySelectorAll('.menu-lien:not(.en-onglet)')];
+  const bout = evenement.shiftKey ? liens[0] : liens.at(-1);
+  if (document.activeElement !== bout && liens.includes(document.activeElement)) return;
+  evenement.preventDefault();
+  (evenement.shiftKey ? liens.at(-1) : liens[0]).focus();
 });
 
 // Numéro du dernier affichage demandé : si l'on change d'écran pendant qu'un
@@ -164,11 +184,11 @@ async function preparerVue(adresse) {
   }
 }
 
-/** Allume dans le menu la page d'une adresse (et ⌂ ou le logo). */
+/** Allume la page d'une adresse dans les onglets et le menu. */
 function allumerAdresse(adresse) {
   const { nom } = lireAdresse(adresse);
   allumerPage((ecrans[nom] || ecrans.accueil).onglet);
-  document.body.dataset.ecran = ecrans[nom] ? nom : 'accueil';   // mise en page sur grand écran (v22, voir styles.css)
+  document.getElementById('page').dataset.ecran = ecrans[nom] ? nom : 'accueil';   // mise en page de cet écran (styles.css)
 }
 
 /** Met un contenu préparé à l'écran. */
@@ -176,11 +196,15 @@ function appliquerVue(vue, adresse) {
   allumerAdresse(adresse);
   document.title = `${vue.titre} | FA 4 IT`;
   ecrireTitre(vue.titre);
-  document.getElementById('ecran').innerHTML = vue.html;
-  ponctuationSansCoupure(document.getElementById('ecran'));
-  const htmlActions = vue.actions ?? '';
-  document.getElementById('actions').innerHTML = htmlActions;
-  document.body.classList.toggle('avec-actions', htmlActions !== '');
+  const ecran = document.getElementById('ecran');
+  ecran.innerHTML = vue.html;
+  ponctuationSansCoupure(ecran);
+  document.getElementById('haut-droite').innerHTML = vue.coin ?? '';
+  // Programme, Historique, Sauvegarde : pas des onglets, on y entre et on en sort
+  const nom = lireAdresse(adresse).nom;
+  const profond = ecrans[nom] && !ONGLETS.includes(nom) && !['bienvenue', 'installer'].includes(nom);
+  poserActions(vue.actions, { retourParDefaut: profond ? '#/accueil' : '' });
+  document.getElementById('page').dataset.allume = vue.ecranAllume === true ? 'oui' : 'non';
   garderEcranAllume(vue.ecranAllume === true);
 }
 
@@ -222,6 +246,7 @@ async function afficherEcran(evenement) {
     preparerBoutonRetour();
     positionner(evenement, changement);
   }, changement ?? {});
+  requestAnimationFrame(() => document.body.classList.add('pret'));   // à partir de là, les barres du bas entrent en glissant
 }
 
 /* --------------------------------------------------------------------------
@@ -256,7 +281,8 @@ const boutonsLabo = aLaDemande('./labo-vbt.js', 'boutonsLabo',
 const changementsLabo = aLaDemande('./labo-vbt.js', 'changementsLabo', ['labo-video', 'labo-trajectoire', 'vbt-reglage']);
 
 const actionsBoutons = {
-  'menu-ouvrir': ouvrirMenu,
+  'aller-au-contenu': () => document.getElementById('titre').focus(),
+  'menu-ouvrir': () => (document.getElementById('menu').hidden ? ouvrirMenu() : fermerMenu({ rendreLeFocus: true })),
   'menu-fermer': () => fermerMenu({ rendreLeFocus: true }),
   'message-annuler': annulerDerniereAction,
   ...boutonsProgrammation,   // « ... » ajoute ici toutes les actions de programmation.js
@@ -289,7 +315,7 @@ async function lancer(action, element) {
     await action(element);
   } catch (erreur) {
     console.error(erreur);
-    window.alert(`Oups : ${erreur?.message ?? erreur}`);
+    await prevenir('Un problème est survenu', erreur?.message ?? String(erreur));
   }
 }
 
@@ -332,6 +358,7 @@ configurerNavigation({
   preparerVue,
   appliquerVue,
   allumerAdresse,
+  garderEcranAllume,
   gesteAutorise: () => !location.hash.startsWith('#/vbt/'),   // pas pendant une mesure vidéo
 });
 

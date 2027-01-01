@@ -16,6 +16,7 @@
 // modifications de champs, l'ajout et le retrait d'un exercice, la suppression d'un bloc.
 // v22 : les semaines, les jours et les exercices d'abord ; les champs à modifier se
 // déplient à la demande.
+// v30 : les trois lampes sur chaque bloc et chaque semaine, allumées quand tout est fait.
 
 import { lireBlocs, lireBloc, modifierBloc, supprimerBloc } from './db.js';
 import {
@@ -25,9 +26,10 @@ import {
 import { boutonsImportCoach, changementsImportCoach } from './import-coach.js';
 import { lectureSheetsPossible } from './sheets.js';
 import { allerA as allerVers } from './navigation.js';
+import { lampes } from './lampes.js';
 import { resumePrescription } from './seance.js';
 import {
-  BLANC, echapper, carteVide, afficherMessage, pluriel, formaterDateCourte,
+  BLANC, echapper, carteVide, afficherMessage, confirmer, demander, pluriel, formaterDateCourte,
   formaterNombre, arrondirAuDemi, majusculeInitiale, ecrireTitre, jauge, sansCoupure,
 } from './ui.js';
 
@@ -213,8 +215,8 @@ async function modifierChamp(saisie) {
    ========================================================================== */
 
 function filAriane(etapes) {
-  const liens = etapes.map((etape) => `<a href="${etape.adresse}">${echapper(etape.libelle)}</a>`);
-  return `<nav class="fil" aria-label="Chemin">${liens.join('<span aria-hidden="true">›</span>')}</nav>`;
+  const liens = etapes.map((etape, i) => `<span>${i > 0 ? '<span aria-hidden="true">›</span>' : ''}<a href="${etape.adresse}">${echapper(etape.libelle)}</a></span>`);
+  return `<nav class="fil" aria-label="Chemin">${liens.join('')}</nav>`;
 }
 
 /** Les gros boutons du bas : « Retour » à gauche, l'action principale à droite. */
@@ -231,13 +233,18 @@ export function avancementSeances(semaines) {
   return { faites: jours.filter((jour) => jour.dateRealisee).length, total: jours.length };
 }
 
-/** « 9/12 séances faites » et sa jauge (v22). */
+/** La jauge et « 9/12 séances faites » (v22). */
 function htmlAvancement({ faites, total }) {
   if (total === 0) return '';
   return `
-    <span class="texte-secondaire">${faites}/${total} séances faites</span>
     ${jauge(faites, total)}
+    <span>${faites}/${total} séances faites</span>
   `;
+}
+
+/** Le nom à gauche, les trois lampes à droite : allumées quand toutes les séances sont faites (v30). */
+function enteteAvecLampes(nom, { faites, total }) {
+  return `<span class="carte-entete"><strong class="carte-titre">${nom}</strong>${total > 0 ? lampes(faites === total) : ''}</span>`;
 }
 
 /** Les champs d'un bloc, d'une semaine ou d'un jour : repliés, à ouvrir pour modifier (v22). */
@@ -251,28 +258,28 @@ function repliModifier(titre, contenu) {
 }
 
 function carteBloc(bloc) {
+  const avancement = avancementSeances(bloc.semaines);
   return `
-    <a class="carte carte-lien" href="${adresse.bloc(bloc.id)}">
+    <a class="carte carte-lien carte-avancement" href="${adresse.bloc(bloc.id)}">
       <span class="carte-lien-texte">
-        <strong class="carte-titre">${echapper(bloc.nom)}</strong>
+        ${enteteAvecLampes(echapper(bloc.nom), avancement)}
         <span class="texte-secondaire">${[echapper(majusculeInitiale(bloc.objectif)), pluriel(bloc.semaines.length, 'semaine').replace(' ', '\u00a0'), sansCoupure(`début ${formaterDateCourte(bloc.dateDebut, { avecJour: false })}`)].filter(Boolean).join(BLANC)}</span>
-        ${htmlAvancement(avancementSeances(bloc.semaines))}
+        ${htmlAvancement(avancement)}
       </span>
-      <span class="chevron" aria-hidden="true">›</span>
     </a>
   `;
 }
 
 function carteSemaine(bloc, semaine) {
   const notes = semaine.notes ? `<span class="texte-secondaire">${echapper(semaine.notes)}</span>` : '';
+  const avancement = avancementSeances([semaine]);
   return `
-    <a class="carte carte-lien" href="${adresse.semaine(bloc.id, semaine.id)}">
+    <a class="carte carte-lien carte-avancement" href="${adresse.semaine(bloc.id, semaine.id)}">
       <span class="carte-lien-texte">
-        <strong class="carte-titre">Semaine ${formaterNombre(semaine.numero)}</strong>
+        ${enteteAvecLampes(`Semaine ${formaterNombre(semaine.numero)}`, avancement)}
         ${notes}
-        ${htmlAvancement(avancementSeances([semaine]))}
+        ${htmlAvancement(avancement)}
       </span>
-      <span class="chevron" aria-hidden="true">›</span>
     </a>
   `;
 }
@@ -489,9 +496,12 @@ async function ecranJour([idBloc, idSemaine, idJour]) {
 async function supprimerLeBloc(bouton) {
   const bloc = await chargerBloc(bouton.dataset.bloc);
   const total = compter([bloc]);
-  const accord = window.confirm(
-    `Supprimer le bloc « ${bloc.nom} » (${pluriel(total.semaines, 'semaine')}, ${pluriel(total.seriesFaites, 'série faite', 'séries faites')}) ?\n\nC’est définitif.`
-  );
+  const accord = await confirmer({
+    titre: 'Supprimer ce bloc ?',
+    texte: `« ${bloc.nom} » (${pluriel(total.semaines, 'semaine')}, ${pluriel(total.seriesFaites, 'série faite', 'séries faites')}).\n\nC’est définitif.`,
+    valider: 'Supprimer',
+    alerte: true,
+  });
   if (!accord) return;
   await supprimerBloc(bloc.id);
   afficherMessage('Bloc supprimé');
@@ -500,9 +510,17 @@ async function supprimerLeBloc(bouton) {
 
 async function ajouterExercice(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour } = bouton.dataset;
-  const nom = window.prompt('Nom de l’exercice (ex. « Squat pause 2 s ») :', '');
-  if (nom === null) return;
-  const propre = nom.trim() || 'Nouvel exercice';
+  const reponse = await demander({
+    titre: 'Ajouter un exercice',
+    contenu: `
+      <div class="groupe">
+        <label class="etiquette" for="nom-nouvel-exercice">Nom de l’exercice</label>
+        <input id="nom-nouvel-exercice" class="champ" name="nom" type="text" autocomplete="off" placeholder="Squat pause 2 s">
+      </div>`,
+    valider: 'Ajouter',
+  });
+  if (reponse === null) return;
+  const propre = reponse.nom.trim() || 'Nouvel exercice';
 
   const exercice = await modifierBloc(idBloc, (bloc) => {
     const { jour } = localiser(bloc, idSemaine, idJour);
@@ -522,7 +540,7 @@ async function supprimerLExercice(bouton) {
   const { exercice } = localiser(bloc, idSemaine, idJour, idExercice);
   const faites = exercice.series.filter((serie) => serie.faite).length;
   const detail = faites > 0 ? ` et ses ${pluriel(faites, 'série réalisée', 'séries réalisées')}` : '';
-  if (!window.confirm(`Supprimer « ${exercice.nom} »${detail} ?`)) return;
+  if (!(await confirmer({ titre: 'Supprimer cet exercice ?', texte: `« ${exercice.nom} »${detail}.`, valider: 'Supprimer', alerte: true }))) return;
   await modifierBloc(idBloc, (b) => {
     const { jour } = localiser(b, idSemaine, idJour);
     jour.exercices = jour.exercices.filter((e) => e.id !== idExercice);

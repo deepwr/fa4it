@@ -12,7 +12,7 @@
 import { lireBlocs, lireReglage, ecrireReglage } from './db.js';
 import { compteDansE1rm, evaluerSerie, formaterE1rm } from './e1rm.js';
 import { MOUVEMENTS, aujourdhui } from './modele.js';
-import { echapper, carteVide, formaterNombre, formaterDate, pluriel, sansCoupure } from './ui.js';
+import { echapper, carteVide, formaterNombre, formaterDate, pluriel, sansCoupure, petiteUnite } from './ui.js';
 import { carteVitesseSuivi } from './vitesse.js';
 import { sectionsDuBloc, htmlTableRpe } from './historique.js';
 import { sectionRecords } from './records.js';
@@ -138,7 +138,7 @@ function reperesDeMois(debut, fin) {
 
 const L = 320;          // largeur du dessin
 const H = 190;          // hauteur du dessin
-const MARGE = { gauche: 34, droite: 12, haut: 12, bas: 24 };
+const MARGE = { gauche: 38, droite: 12, haut: 12, bas: 26 };
 const RAYON = 5;          // rayon d'un point
 const RAYON_CHOISI = 7;   // rayon du point choisi
 
@@ -199,6 +199,15 @@ function htmlGraphique(mouvement, points, periode) {
     return `<polyline class="${classe}" points="${valeurs.map((p) => `${x(p.date)},${y(p[cle])}`).join(' ')}"/>`;
   };
 
+  // Le nom de chaque courbe, au bout : au-dessus si elle monte, en dessous si elle descend
+  const nomCourbe = (libelle, cle) => {
+    const valeurs = points.filter((p) => p[cle] !== null);
+    if (valeurs.length < 2) return '';
+    const [avant, dernier] = valeurs.slice(-2);
+    const yn = y(dernier[cle]) + (dernier[cle] >= avant[cle] ? -13 : 23);
+    return `<text class="nom-courbe" x="${Math.min(x(dernier.date) + 8, L)}" y="${arrondi(yn)}" text-anchor="end">${libelle}</text>`;
+  };
+
   // Les points, avec une grande zone invisible pour les toucher facilement.
   // La zone s'arrête à mi-chemin du point voisin : deux blocs proches ne se gênent pas.
   const abscisses = points.map((p) => x(p.date));
@@ -230,6 +239,8 @@ function htmlGraphique(mouvement, points, periode) {
       ${courbe('courbe-e1rm', 'e1rm')}
       ${courbe('courbe-reel', 'charge')}
       ${ronds}
+      ${nomCourbe('e1RM', 'e1rm')}
+      ${nomCourbe('Réel', 'charge')}
     </svg>
   `;
 }
@@ -239,7 +250,7 @@ function htmlGraphique(mouvement, points, periode) {
    ========================================================================== */
 
 export function texteEcart(ecart) {
-  if (ecart === null) return '—';
+  if (ecart === null) return '–';
   return `${ecart >= 0 ? '+' : '−'}${Math.abs(ecart).toFixed(1).replace('.', ',')} kg`;
 }
 
@@ -290,9 +301,9 @@ function htmlCarte(mouvement, tousLesPoints, periode) {
     <section class="carte carte-suivi">
       <h2>${nom}</h2>
       <div class="chiffres-suivi">
-        <div><span class="etiquette-chiffre">Réel</span><strong>${formaterNombre(dernier.charge)} kg</strong></div>
-        <div><span class="etiquette-chiffre">e1RM</span><strong>${dernier.e1rm !== null ? formaterE1rm(dernier.e1rm) : '—'}</strong></div>
-        <div><span class="etiquette-chiffre">vs précédent</span><strong>${texteEcart(ecart)}</strong></div>
+        <div><span class="etiquette-chiffre">Réel</span><strong>${petiteUnite(`${formaterNombre(dernier.charge)} kg`)}</strong></div>
+        <div><span class="etiquette-chiffre">e1RM</span><strong>${dernier.e1rm !== null ? petiteUnite(formaterE1rm(dernier.e1rm)) : '–'}</strong></div>
+        <div><span class="etiquette-chiffre">vs précédent</span><strong>${petiteUnite(texteEcart(ecart))}</strong></div>
       </div>
       <p class="texte-secondaire">${sansCoupure(`Sur ${pluriel(points.length, 'bloc')} : meilleur réel ${formaterNombre(meilleurReel)} kg${e1rms.length ? `, meilleur e1RM ${formaterE1rm(Math.max(...e1rms))}` : ''}`)}</p>
       ${htmlGraphique(mouvement, points, periode)}

@@ -108,7 +108,7 @@ export function htmlTableRpe() {
   const entete = Array.from({ length: colonnes }, (_, i) => `<th scope="col">${i + 1}</th>`).join('');
   const lignes = rpes.map((rpe) => {
     const valeurs = Array.isArray(TABLE_RPE[rpe]) ? TABLE_RPE[rpe] : [];
-    const cases = Array.from({ length: colonnes }, (_, i) => `<td>${valeurs[i] === undefined ? '—' : echapper(formaterNombre(valeurs[i]))}</td>`).join('');
+    const cases = Array.from({ length: colonnes }, (_, i) => `<td>${valeurs[i] === undefined ? '–' : echapper(formaterNombre(valeurs[i]))}</td>`).join('');
     return `<tr><th scope="row">${formaterNombre(Number(rpe))}</th>${cases}</tr>`;
   }).join('');
 

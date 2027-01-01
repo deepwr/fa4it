@@ -1,284 +1,56 @@
 /* ==========================================================================
-   FA 4 IT — historique.css
-   Styles de l'e1RM (page Suivi, section « Dans le bloc », et « e1RM de la séance »)
-   et, depuis la v18, de la page Historique (liste des séances faites).
-   Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
-   variables définies en haut de styles.css.
+   FA4IT — historique.css
+   L'e1RM (page Suivi, « Dans le bloc », et « e1RM de la séance ») et la page Historique.
+   Aucune couleur n'est écrite ici : tout vient des variables de styles.css.
    ========================================================================== */
 
-/* Une ligne de résultat : « Squat ........ 133,2 kg » puis le détail */
-.ligne-e1rm {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 2px var(--espace-s);
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--voile);
-}
+/* Une ligne de résultat : « Squat ........ 133,2 kg », puis le détail */
+.ligne-e1rm { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; padding-top: 14px; border-top: 1px solid var(--filet); }
+.e1rm-nom { font-weight: 650; }
+.e1rm-valeur { font-size: var(--t-chiffre); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1.05; text-align: right; }
+.e1rm-detail { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0 14px; color: var(--sec); font-size: var(--t-legende); font-variant-numeric: tabular-nums; }
 
-.ligne-e1rm:last-of-type {
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.e1rm-nom {
-  font-weight: 600;
-}
-
-.e1rm-valeur {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.e1rm-detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espace-m);
-  grid-column: 1 / -1;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Listes des séries exclues et des vitesses */
-.liste-exclues,
-.liste-vitesses {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-s);
-  margin: var(--espace-s) 0 0;
-  padding-left: 20px;
-}
-
+/* Séries exclues, vitesses */
+.liste-exclues, .liste-vitesses { display: grid; gap: 8px; margin: 8px 0 0; padding-left: 18px; }
 .liste-vitesses { padding-left: 0; list-style: none; }
+.liste-vitesses li { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--filet); }
+.liste-vitesses strong { font-weight: 650; }
 
-.liste-vitesses li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.liste-vitesses strong { font-weight: 600; }
-
-/* Morceaux repliables (vitesses, table) */
-.details > summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--zone-tactile);
-  color: var(--accent);
-  font-weight: 600;
-  line-height: 1.3;
-  list-style: none;
-  cursor: pointer;
-}
-
-.details > summary::-webkit-details-marker { display: none; }
-
-/* La flèche, dessinée : elle pointe à droite, puis vers le bas une fois ouvert */
-.details > summary::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin: 0 4px 0 2px;
-  border: solid currentColor;
-  border-width: 2px 2px 0 0;
-  transform: rotate(45deg);
-}
-
-.details[open] > summary::before { transform: rotate(135deg); }
-
-/* Table RPE : défile horizontalement sur petit écran */
-.tableau-defilant {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin-top: var(--espace-s);
-}
-
-.table-rpe {
-  border-collapse: collapse;
-  font-size: var(--taille-petite);
-  font-variant-numeric: tabular-nums;
-}
-
-.table-rpe th,
-.table-rpe td {
-  padding: var(--espace-s);
-  border-bottom: 1px solid var(--voile);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.table-rpe thead th {
-  color: var(--texte-secondaire);
-  font-weight: 600;
-}
-
-/* La colonne RPE reste visible quand on fait défiler la table */
-.table-rpe tbody th {
-  position: sticky;
-  left: 0;
-  background: var(--fond);
-}
+/* Tableaux larges : ils défilent de côté, pas la page */
+.tableau-defilant { overflow-x: auto; }
+.table-rpe { border-collapse: collapse; font-size: var(--t-second); font-variant-numeric: tabular-nums; }
+.table-rpe th, .table-rpe td { padding: 11px 10px; border-top: 1px solid var(--filet); text-align: right; white-space: nowrap; }
+.table-rpe thead th { border-top: 0; color: var(--sec); font-weight: 500; }
+.table-rpe tbody th { position: sticky; left: 0; background: var(--carte); }   /* la colonne RPE reste visible */
 
 /* --------------------------------------------------------------------------
-   Page Suivi : « Semaine par semaine » se replie (v18)
+   Les séances faites, groupées par mois
    -------------------------------------------------------------------------- */
 
-.details-section > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 56px;
-  border-top: 2px solid var(--filet);
-  font-size: var(--taille-sous-titre);
-  cursor: pointer;
-  list-style: none;
-}
-
-.details-section > summary::-webkit-details-marker {
-  display: none;
-}
-
-.details-section-contenu {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  align-items: start;
-  gap: var(--espace-l) var(--espace-xl);
-  margin-top: var(--espace-s);
-}
-
-/* --------------------------------------------------------------------------
-   Page Historique : les séances faites, groupées par mois (v18)
-   -------------------------------------------------------------------------- */
-
-.carte-mois {
-  gap: var(--espace-xs);
-  padding-bottom: 0;
-}
-
-.liste-seances {
-  display: flex;
-  flex-direction: column;
-}
-
-.ligne-seance {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 60px;
-  padding: 12px 0;
-  border-top: 1px solid var(--voile);
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.ligne-seance:active {
-  background: var(--bleu-clair);
-}
-
-@media (hover: hover) {
-  .ligne-seance:hover .ligne-seance-texte strong { color: var(--accent); }
-}
+.carte-mois { padding-bottom: 8px; }
+.carte-mois > .bouton { margin-bottom: 12px; }
+.liste-seances { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ligne-seance { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 0; border-top: 1px solid var(--filet); text-decoration: none; }
 
 /* La date en colonne : le numéro du jour, puis le jour de la semaine */
-.date-seance {
-  display: flex;
-  flex: none;
-  flex-direction: column-reverse;
-  width: 44px;
-}
+.date-seance { display: flex; flex: none; flex-direction: column-reverse; align-self: start; width: 44px; text-align: center; }
+.date-seance strong { font-size: min(26rem / 17, 36px); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1; }
+.date-seance-jour { margin-top: 3px; color: var(--sec); font-size: var(--t-legende); line-height: 1.2; }
 
-.date-seance-jour {
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-  line-height: 1.3;
-}
-
-.date-seance strong {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 0.9;
-  font-variant-numeric: tabular-nums;
-}
-
-.ligne-seance-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ligne-seance-texte > strong {
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-/* Texte lu par VoiceOver mais pas affiché */
-.visuellement-cache {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* --------------------------------------------------------------------------
-   Recherche dans l'historique (v22)
-   -------------------------------------------------------------------------- */
+.ligne-seance-texte { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.ligne-seance-texte > strong { font-weight: 700; line-height: 1.3; }
+.ligne-seance-trouve { font-size: var(--t-second); font-weight: 650; font-variant-numeric: tabular-nums; }   /* l'exercice cherché, avec ses charges */
+.ligne-seance-notes { overflow: hidden; color: var(--sec); font-size: var(--t-second); text-overflow: ellipsis; white-space: nowrap; }
 
 .recherche { position: relative; }
+.recherche .icone { position: absolute; top: 50%; left: 18px; z-index: 1; color: var(--sec); transform: translateY(-50%); pointer-events: none; }
+.recherche .champ { min-height: 56px; padding-left: 52px; border-radius: var(--rond-pilule); background: var(--carte); box-shadow: none; }
+.recherche .champ:focus-visible { border-radius: var(--rond-pilule); box-shadow: inset 0 0 0 2.5px var(--encre); }
 
-.recherche .icone {
-  position: absolute;
-  top: 50%;
-  left: 12px;
-  stroke: var(--texte-secondaire);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.recherche .champ {
-  padding-left: 44px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.liste-mois {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--espace-l) var(--espace-xl);
-}
+.liste-mois { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
 
 @media (min-width: 700px) {
-  .recherche { max-width: 480px; }
+  .recherche, .filtre-historique { max-width: 480px; }
   .liste-mois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .liste-mois > .vide { grid-column: 1 / -1; }
-}
-
-/* L'exercice cherché, avec ses charges, et le début des notes */
-.ligne-seance-trouve {
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.ligne-seance-notes {
-  overflow: hidden;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

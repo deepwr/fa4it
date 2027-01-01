@@ -14,7 +14,7 @@ import { compter, construireSauvegarde, lireSauvegarde } from './modele.js';
 import { carteReglageSheets, boutonsSheets, changementsSheets } from './sheets.js';
 import { carteJours } from './bienvenue.js';
 import { carteReglagesSeance } from './repos.js';
-import { afficherMessage, pluriel, formaterDateHeure, formaterTaille } from './ui.js';
+import { afficherMessage, confirmer, pluriel, formaterDateHeure, formaterTaille } from './ui.js';
 
 const JOURS_AVANT_RAPPEL = 7;   // au-delà, l'app vous rappelle d'exporter
 
@@ -282,11 +282,13 @@ async function remplacerAvecConfirmation(donnees, origine, raisonCopie) {
     const gardes = donnees.seancesLibres === null && actuel.seancesLibres + actuel.joursDePas > 0
       ? 'Ce fichier date d’avant les séances libres et les pas : ceux de l’app sont gardés.\n\n'
       : '';
-    const accord = window.confirm(
-      `Remplacer vos données actuelles (${resumeDonnees(actuel)})\n` +
-      `par ${origine} (${resumeDonnees(nouveau)}) ?\n\n${gardes}` +
-      'Une copie de secours des données actuelles sera gardée (écran Sauvegarde).'
-    );
+    const accord = await confirmer({
+      titre: 'Remplacer vos données ?',
+      texte: `Vos données actuelles (${resumeDonnees(actuel)}) seront remplacées par ${origine} (${resumeDonnees(nouveau)}).\n\n${gardes}`
+        + 'Une copie de secours des données actuelles sera gardée (écran Sauvegarde).',
+      valider: 'Remplacer',
+      alerte: true,
+    });
     if (!accord) return;
   }
 
@@ -314,10 +316,12 @@ async function restaurerCopie() {
   const copie = await lireResumeCopie();
   if (!copie) return;
   const actuel = await compterTout();
-  const accord = window.confirm(
-    `Revenir à la copie du ${formaterDateHeure(copie.date)} (${resumeDonnees(copie.total)}) ?\n\n` +
-    `Les données actuelles (${resumeDonnees(actuel)}) deviendront la nouvelle copie de secours : vous pourrez y revenir.`
-  );
+  const accord = await confirmer({
+    titre: 'Revenir à la copie ?',
+    texte: `Elle date du ${formaterDateHeure(copie.date)} (${resumeDonnees(copie.total)}).\n\n`
+      + `Les données actuelles (${resumeDonnees(actuel)}) deviendront la nouvelle copie de secours : vous pourrez y revenir.`,
+    valider: 'Revenir à la copie',
+  });
   if (!accord) return;
   await restaurerCopieDeSecours(`le retour à la copie du ${formaterDateHeure(copie.date)}`);
   afficherMessage('Copie restaurée');
@@ -325,7 +329,7 @@ async function restaurerCopie() {
 }
 
 async function supprimerCopie() {
-  if (!window.confirm('Supprimer la copie de secours ? Vos données actuelles ne changent pas.')) return;
+  if (!(await confirmer({ titre: 'Supprimer la copie de secours ?', texte: 'Vos données actuelles ne changent pas.', valider: 'Supprimer', alerte: true }))) return;
   await supprimerCopieDeSecours();
   afficherMessage('Copie supprimée');
   signalerChangement();
@@ -337,8 +341,8 @@ async function toutEffacer() {
     afficherMessage('Il n’y a rien à effacer');
     return;
   }
-  if (!window.confirm(`Effacer ${resumeDonnees(total)} ?`)) return;
-  if (!window.confirm('Dernière vérification : avez-vous exporté vos données ? Effacer quand même ?')) return;
+  if (!(await confirmer({ titre: 'Tout effacer ?', texte: `Cela effacera ${resumeDonnees(total)}.`, valider: 'Effacer', alerte: true }))) return;
+  if (!(await confirmer({ titre: 'Dernière vérification', texte: 'Avez-vous exporté vos données ? Effacer quand même ?', valider: 'Effacer', alerte: true }))) return;
 
   await garderCopieDeSecours('l’effacement des données');
   await remplacerTout({ blocs: [], seancesLibres: [], pas: [] });

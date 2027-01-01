@@ -1,166 +1,80 @@
 /* ==========================================================================
-   FA 4 IT — activite.css (v23)
-   Styles de la page Activité, des séances libres et des pas.
-   Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
-   variables définies en haut de styles.css.
+   FA4IT — activite.css
+   La page Activité, les séances libres et les pas.
+   Aucune couleur n'est écrite ici : tout vient des variables de styles.css.
    ========================================================================== */
 
-/* --------------------------------------------------------------------------
-   Page Activité (voir js/activite.js)
-   -------------------------------------------------------------------------- */
-
-/* Les types de séance : une grille de cases jointes, deux par ligne sur iPhone.
-   La dernière prend toute la ligne quand elle est seule. */
-.grille-types {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: clip;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--bordure);
-}
-
-.choix-type {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 60px;
-  padding: 0 12px;
-  background: var(--carte);
-  color: var(--texte);
-  font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
+/* Les types de séance, deux par ligne. Le dernier prend toute la ligne quand il est seul. */
+.grille-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.6rem, 50% - 4px)), 1fr)); gap: 8px; }
+.choix-type { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 58px; padding: 0 10px; border-radius: 18px; background: var(--ligne); font-weight: 650; line-height: 1.2; text-decoration: none; font-size: var(--t-second); }
 .choix-type:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.choix-type:active { background: var(--bleu-clair); }
-.choix-type:focus-visible { outline-offset: -3px; }
-.choix-type .icone { flex: none; stroke: var(--accent); }
+.choix-type .icone { flex: none; }
 
-@media (hover: hover) {
-  .choix-type:hover { background: var(--bleu-clair); }
-}
-
-@media (max-width: 359px) {
-  .choix-type { gap: 4px; padding-inline: 8px; font-size: var(--taille-petite); }
-  .choix-type .icone { width: 20px; height: 20px; }
+@media (max-width: 374px) {
+  .grille-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choix-type { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 76px; padding: 8px 12px; }
 }
 
 /* Les pas : le dernier nombre à gauche, les sept derniers jours à droite */
-.carte-pas {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
+.carte-pas { flex-direction: row; align-items: center; justify-content: space-between; text-decoration: none; }
+.carte-pas-texte { display: grid; gap: 4px; min-width: 0; }
+.grand-chiffre { margin-top: 6px; font-size: var(--t-grand); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1; white-space: nowrap; }
+.mini-barres { flex: 0 1 140px; min-width: 104px; height: auto; }
+.mini-barres .barre { fill: var(--contour); }
+.mini-barres .barre:last-of-type { fill: var(--encre); }
+.mini-barres .barre-vide { fill: var(--filet); }
+.mini-barres .axe { fill: var(--sec); font-size: 13px; }
+
+@media (max-width: 359px) {
+  .grand-chiffre { font-size: 36px; }
 }
-
-.carte-pas:active { background: var(--bleu-clair); }
-
-.carte-pas-texte {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.grand-chiffre {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.mini-barres { flex: none; width: 140px; height: 68px; }
-.mini-barres .barre { fill: var(--courbe-reel); }
-.mini-barres .barre-vide { fill: var(--voile); }
-.mini-barres .axe { fill: var(--texte-secondaire); font-size: 11px; }
 
 /* --------------------------------------------------------------------------
-   Une séance libre (voir js/libre.js)
+   Une séance libre (js/libre.js)
    -------------------------------------------------------------------------- */
 
-.seance-libre {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-xl);
-}
+.seance-libre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* Type et date : plus de place pour « Renforcement » */
+.seance-libre .grille-dates { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+.seance-libre .grille-dates .champ { padding-inline: 14px; }
+.seance-libre .grille-dates .choix .champ { padding-right: 36px; }
+.seance-libre .grille-dates .choix::after { right: 12px; }
+.champs-serie { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
 /* Une série : numéro, charge, ×, répétitions (ou secondes), retirer */
-.palier.palier-libre {
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem minmax(0, 1fr) var(--zone-tactile);
-}
+.palier.palier-libre, .palier-legende.palier-libre { grid-template-columns: 1.3rem minmax(0, 1fr) .8rem minmax(0, 1fr) 44px; }
 
 /* Le nom de l'exercice se lit comme un titre, et se modifie sur place */
-.champ-nom-exercice {
-  border-color: transparent transparent var(--bordure);
-  border-radius: 0;
-  padding-inline: 0;
-  background: none;
-  font-family: var(--police-titre);
-  font-stretch: var(--etroit);
-  font-size: var(--taille-sous-titre);
-  font-weight: 800;
-}
+.champ-nom-exercice { min-height: 48px; padding-inline: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--contour); font-size: max(16px, min(18rem / 17, 27px)); font-stretch: 125%; font-weight: 850; letter-spacing: -.02em; }
+.champ-nom-exercice:focus-visible { border-radius: 0; box-shadow: inset 0 -2.5px 0 var(--encre); }
 
-.retirer-serie {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--zone-tactile);
-  height: var(--zone-tactile);
-  border: none;
-  border-radius: var(--arrondi-champ);
-  background: none;
-  color: var(--texte-secondaire);
-  cursor: pointer;
-  touch-action: manipulation;
-}
+.retirer-serie { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--sec); }
 
-.retirer-serie:active { background: var(--saumon-clair); color: var(--alerte-texte); }
-
-/* Le champ et son bouton sur une ligne */
-.ajout-exercice { display: flex; gap: var(--espace-s); }
-.ajout-exercice .champ { flex: 1; }
-.ajout-exercice .bouton { flex: none; min-height: var(--hauteur-champ); }
+.ajout-exercice { display: flex; gap: 8px; }
+.ajout-exercice .champ { flex: 1; min-width: 0; }
+.ajout-exercice .bouton { flex: none; }
 
 /* « Allure moyenne 5:42 /km », calculée pendant la frappe */
-.allure-libre { color: var(--texte-secondaire); font-variant-numeric: tabular-nums; }
-.allure-libre strong { color: var(--texte); }
+.allure-libre { color: var(--sec); font-variant-numeric: tabular-nums; }
+.allure-libre strong { color: var(--encre); }
 
 /* Dans les listes : l'icône du type devant le nom */
-.titre-libre { display: flex; align-items: center; gap: var(--espace-s); }
-.titre-libre .icone { flex: none; stroke: var(--accent); }
+.titre-libre { display: flex; align-items: center; gap: 8px; }
+.titre-libre .icone { flex: none; }
 
 /* --------------------------------------------------------------------------
-   Les pas (voir js/pas.js) : le graphique reprend les classes de suivi.css
+   Les pas (js/pas.js) : le graphique reprend les classes de suivi.css
    -------------------------------------------------------------------------- */
 
 .barre-pas { cursor: pointer; }
-.barre-pas path { fill: var(--courbe-reel); }
-.barre-pas.choisie path { fill: var(--accent); }
-.barre-pas.choisie .axe { fill: var(--texte); font-weight: 600; }
-.barre-pas.choisie .zone-point { fill: var(--voile); }
+.barre-pas path { fill: var(--contour); }
+.barre-pas.choisie path { fill: var(--encre); }
+.barre-pas.choisie .axe { fill: var(--encre); font-weight: 700; }
 
-.detail-pas {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espace-s);
-  min-height: 68px;
-}
+.detail-pas { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 72px; }
+.detail-pas-texte { display: grid; gap: 2px; min-width: 0; }
+.detail-pas-texte strong { font-size: var(--t-carte); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.1; }
+.detail-pas .bouton { background: var(--haut); }
 
-.detail-pas-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.detail-pas-texte strong { font-family: var(--police-chiffres); font-stretch: var(--etroit); font-size: var(--taille-sous-titre); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-
-.tableau-pas th[scope="row"] { height: 38px; border-top: 1px solid var(--voile); color: var(--texte); font-weight: 400; }
-.tableau-pas .nombre { text-align: right; }
-
-.guide-pas > p:not(:first-of-type) { margin-top: var(--espace-m); }
+.tableau-pas tbody th { color: var(--encre); font-size: inherit; font-weight: 400; }
+.guide-pas > p:not(:first-of-type) { margin-top: 14px; }

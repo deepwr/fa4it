@@ -10,6 +10,7 @@
 import { lireReglage, ecrireReglage, lireBlocs, lireSeancesLibres, lirePas, demanderStockagePersistant } from './db.js';
 import { CLE_JOURS, joursEntrainement } from './import-coach.js';
 import { carteReglageSheets, lectureSheetsPossible } from './sheets.js';
+import { LOGO } from './dessins.js';
 import { afficherMessage } from './ui.js';
 
 const CLE_BIENVENUE = 'bienvenue';                 // 'en-cours' puis 'faite'
@@ -78,8 +79,6 @@ const points = (n) => `
     <span>${n} sur 3</span>
   </div>`;
 
-const LOGO = '<svg class="logo-bienvenue" width="40" height="40" viewBox="0 0 1000 1000" aria-hidden="true"><polygon fill="#FF91A4" points="20,696.5 340.7,696.5 716.3,320.9 716.3,0.2"></polygon><polygon fill="#89CFF0" points="716.3,432.8 980,432.8 980,696.5 716.3,696.5 716.3,999.8 452.6,999.8 452.6,696.5"></polygon></svg>';
-
 const etape = (n, texte) => `<li class="etape-guide"><span class="numero-etape" aria-hidden="true">${n}</span><span>${texte}</span></li>`;
 
 function ecranInstaller() {
@@ -97,7 +96,7 @@ function ecranInstaller() {
           ${etape(4, 'Ouvrez <strong>FA 4 IT</strong> depuis l’écran d’accueil.')}
         </ol>
       </section>
-      <p class="encart-bleu">Installée, l’app marche sans réseau et garde vos données à part de Safari. Ce qui est saisi ici, dans Safari, ne la suivrait pas.</p>
+      <p class="encart">Installée, l’app marche sans réseau et garde vos données à part de Safari. Ce qui est saisi ici, dans Safari, ne la suivrait pas.</p>
     `,
     actions: '<button class="bouton bouton-secondaire" type="button" data-action="continuer-safari">Continuer dans Safari</button>',
   };

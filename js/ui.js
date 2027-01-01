@@ -2,6 +2,8 @@
 // Petites fonctions réutilisées par tous les écrans : affichage, nombres, dates.
 // « export » rend une fonction utilisable depuis un autre fichier.
 
+import { icone } from './dessins.js';
+
 /**
  * Rend un texte inoffensif avant de l'insérer dans du HTML.
  * Exemple : un exercice nommé « Squat <pause> » s'afficherait mal sans
@@ -23,25 +25,28 @@ let annulationEnCours = null;   // ce que fait le bouton « Annuler » du messag
  * Pose une question dans une petite fenêtre (v23). « contenu » : le HTML des champs, chacun avec
  * un attribut name. Renvoie leurs valeurs ({ date: '2026-12-27', … }), ou null si la personne annule.
  * « autre » : le texte d'un bouton de plus (ex. « Supprimer ») ; la réponse est alors { autre: true }.
+ * « annuler » vide : un seul bouton. « alerte » : le bouton qui valide supprime ou remplace quelque chose.
  */
-export function demander({ titre, contenu, valider = 'Continuer', autre = '' }) {
+export function demander({ titre, contenu = '', valider = 'Continuer', autre = '', annuler = 'Annuler', alerte = false }) {
   return new Promise((resoudre) => {
     const boite = document.createElement('dialog');
     boite.className = 'boite-dialogue';
+    boite.setAttribute('aria-labelledby', 'boite-titre');
     boite.innerHTML = `
       <form method="dialog" class="boite-contenu">
-        <h2>${echapper(titre)}</h2>
+        <h2 id="boite-titre">${echapper(titre)}</h2>
         ${contenu}
         <div class="boite-actions">
-          <button class="bouton bouton-secondaire" type="button" data-fermer>Annuler</button>
-          <button class="bouton" type="submit">${echapper(valider)}</button>
+          ${annuler ? `<button class="bouton bouton-secondaire" type="button" data-fermer>${echapper(annuler)}</button>` : ''}
+          <button class="bouton${alerte ? ' bouton-alerte' : ''}" type="submit">${echapper(valider)}</button>
         </div>
         ${autre ? `<button class="bouton bouton-alerte bouton-petit" type="button" data-autre>${echapper(autre)}</button>` : ''}
       </form>`;
+    ponctuationSansCoupure(boite);
     document.body.append(boite);
     const formulaire = boite.querySelector('form');
     let reponse = null;
-    boite.querySelector('[data-fermer]').addEventListener('click', () => boite.close());
+    boite.querySelector('[data-fermer]')?.addEventListener('click', () => boite.close());
     boite.querySelector('[data-autre]')?.addEventListener('click', () => { reponse = { autre: true }; boite.close(); });
     formulaire.addEventListener('submit', () => { reponse = Object.fromEntries(new FormData(formulaire)); });
     boite.addEventListener('close', () => {
@@ -50,6 +55,21 @@ export function demander({ titre, contenu, valider = 'Continuer', autre = '' }) 
     });
     boite.showModal();
   });
+}
+
+/** « 133,2 kg » → « 133,2 <small>kg</small> » : l'unité en petit à côté d'un grand nombre (v30). Rend du HTML. */
+export const petiteUnite = (texte) => echapper(texte).replace(/[ \u00a0\u202f](kg|t|km|m\/s)$/, '\u00a0<small>$1</small>');
+
+const paragraphe = (texte) => (texte ? `<p>${echapper(texte)}</p>` : '');
+
+/** Demande de confirmer (v30). Renvoie true ou false. */
+export async function confirmer({ titre, texte = '', valider = 'Continuer', alerte = false }) {
+  return (await demander({ titre, contenu: paragraphe(texte), valider, alerte })) !== null;
+}
+
+/** Dit quelque chose qu'il faut avoir lu (v30) : une fenêtre et un seul bouton. */
+export async function prevenir(titre, texte = '') {
+  await demander({ titre, contenu: paragraphe(texte), valider: 'D’accord', annuler: '' });
 }
 
 /**
@@ -71,7 +91,7 @@ export async function demanderDate({ titre, texte = '', valeur = '', valider = '
 }
 
 /**
- * Affiche un court message en haut de l'écran (ex. « Enregistré »),
+ * Affiche un court message au-dessus des onglets (ex. « Enregistré »),
  * qui disparaît tout seul au bout de 2,5 secondes.
  * Option « annuler » (v22) : une fonction qui défait l'action ; le message a alors un
  * bouton « Annuler » et reste 7 secondes.
@@ -100,23 +120,46 @@ export async function annulerDerniereAction() {
   await annuler?.();
 }
 
-/**
- * Écrit le titre de l'écran : le grand titre, et le petit entre ⌂ et ☰ qui
- * apparaît quand on fait défiler (v22).
- */
+/** Le nom d'une séance, en HTML : il se coupe après « / » plutôt qu'au milieu de « J4 – Deadlift » (v30). */
+export function htmlNom(texte) {
+  return echapper(texte).replace(/^(J\d+) – /, '$1\u00a0–\u00a0').replaceAll('/', '/<wbr>');
+}
+
+/** Écrit le titre de l'écran : le grand, et le petit qui le remplace en haut quand on fait défiler. */
 export function ecrireTitre(texte) {
-  document.getElementById('titre').textContent = texte;
+  document.getElementById('titre').innerHTML = htmlNom(texte);
   document.getElementById('titre-compact').textContent = texte;
 }
 
-/**
- * Barre du haut selon le défilement (v22) : un voile dès que le contenu passe dessous,
- * puis le petit titre quand le grand est sorti de l'écran (voir styles.css).
- * À appeler aussi après chaque « scrollTo », pour que les transitions partent du bon état.
- */
+/** Le petit titre apparaît quand le grand est passé derrière le bouton de retour (voir styles.css). */
 export function suivreDefilement() {
-  document.body.classList.toggle('contenu-defile', window.scrollY > 6);
-  document.body.classList.toggle('titre-sorti', window.scrollY > 44);
+  const hauteur = document.getElementById('titre').offsetHeight;
+  document.getElementById('page').classList.toggle('titre-sorti', window.scrollY > hauteur + 22);
+}
+
+/**
+ * Pose les boutons de l'écran (v30) : « retour » en haut à gauche, rond et en verre ; les autres en bas,
+ * à la place des onglets. Sans bouton de retour, « retourParDefaut » est l'adresse où il mène (facultatif).
+ */
+export function poserActions(html, { retourParDefaut = '' } = {}) {
+  const modele = document.createElement('template');
+  modele.innerHTML = html ?? '';
+  let retour = modele.content.querySelector('.bouton-retour');
+  if (!retour && retourParDefaut) {
+    retour = document.createElement('a');
+    retour.href = retourParDefaut;
+  }
+  if (retour) {
+    const texte = retour.textContent.trim();
+    retour.className = 'bouton-retour rond verre';
+    retour.setAttribute('aria-label', texte && texte !== 'Retour' ? `Retour : ${texte}` : 'Retour');
+    retour.innerHTML = icone('retour');
+  }
+  document.getElementById('haut-retour').replaceChildren(...(retour ? [retour] : []));
+  document.getElementById('haut').hidden = !retour;
+  const actions = document.getElementById('actions');
+  actions.replaceChildren(...modele.content.children);
+  document.body.classList.toggle('avec-actions', actions.childElementCount > 0);
 }
 
 window.addEventListener('scroll', suivreDefilement, { passive: true });
@@ -145,7 +188,7 @@ export function carteVide(titre, explication) {
 }
 
 /**
- * Carte rose affichée à la place d'un écran quand quelque chose a échoué.
+ * Carte affichée à la place d'un écran quand quelque chose a échoué.
  */
 export function carteErreur(erreur) {
   return `

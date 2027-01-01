@@ -222,7 +222,7 @@ function ligneSerieLibre(exercice, serie, index) {
   return `
     <div class="palier palier-libre" id="${echapper(idSerie(exercice.id, index))}">
       <span class="palier-numero" aria-hidden="true">${n}</span>
-      ${champ('charge', 'decimal', '—', 'Charge en kg')}
+      ${champ('charge', 'decimal', '–', 'Charge en kg')}
       <span class="palier-fois" aria-hidden="true">×</span>
       ${champ('repetitions', 'numeric', temps ? 's' : 'rép.', temps ? 'Secondes' : 'Répétitions')}
       <button class="retirer-serie" type="button" data-action="libre-retirer-serie" data-index="${index}" aria-label="Retirer la série ${n}, ${nom}">
@@ -491,7 +491,7 @@ function enQuittant(saisir) {
 
 /** Comme un appui sur ‹ : revient à l'écran d'où l'on vient (Activité ou Historique). */
 function revenir() {
-  document.querySelector('#actions .bouton-retour')?.click();
+  document.querySelector('#haut-retour .bouton-retour')?.click();
 }
 
 async function enregistrer() {

@@ -1,5 +1,6 @@
 // FA 4 IT — js/accueil.js
-// L'écran d'accueil (#/accueil) : le verset du jour et les tuiles des pages.
+// L'écran d'accueil (#/accueil) : le verset du jour, la prochaine séance avec sa charge et ses
+// disques, les semaines du bloc et leurs trois lampes, le suivi, et les autres pages.
 //
 // Le verset du jour :
 //   - il est tiré au hasard à l'ouverture de l'app, puis gardé EN MÉMOIRE (variable ci-dessous) :
@@ -11,14 +12,16 @@
 // Versets : Louis Segond 1910 (LSG), texte exact ; « … » = verset cité en partie.
 
 import { lireBlocs, lirePas, lireReglage, lireSeancesLibres } from './db.js';
-import { BLANC, echapper, formaterDateCourte, formaterNombre, jauge, pluriel, sansCoupure } from './ui.js';
+import { BLANC, echapper, formaterDateCourte, formaterNombre, htmlNom, pluriel, sansCoupure } from './ui.js';
 import { MOUVEMENTS, avancement, compter, etatSeance, seancesAFaire } from './modele.js';
 import { resumePrescription } from './seance.js';
 import { avancementSeances } from './programmation.js';
 import { texteActivite } from './activite.js';
 import { ORDRE_MOUVEMENTS, pointsDuMouvement, texteEcart } from './suivi.js';
-import { htmlBarreChargee, lireReglagesBarre, prochaineCharge } from './disques.js';
+import { lireReglagesBarre, montage, prochaineCharge } from './disques.js';
 import { indexDesExercices, reperesExercice } from './reperes.js';
+import { LOGO, grandDisque, icone } from './dessins.js';
+import { htmlSemaines } from './lampes.js';
 
 /* ==========================================================================
    1. Les versets
@@ -107,8 +110,8 @@ export function versetDuJour() {
 }
 
 /* ==========================================================================
-   2. Ce que montrent les tuiles : la prochaine séance, les derniers e1RM,
-      et une petite ligne sous les autres titres
+   2. Ce que montre l'accueil : la prochaine séance, les derniers e1RM,
+      et une petite ligne sous le nom des autres pages
    ========================================================================== */
 
 async function informations() {
@@ -128,19 +131,22 @@ async function informations() {
   const [prochaine] = seancesAFaire(bloc);
   return {
     ...communes,
-    seance: prochaine ? { ...prochaine, bloc, barre: await barreDeLaSeance(blocs, prochaine.jour) } : { vide: 'Tout est fait' },
+    seance: prochaine ? { ...prochaine, barre: await barreDeLaSeance(blocs, prochaine.jour) } : { vide: 'Tout est fait' },
+    bloc,
     suivi: derniersE1rm(blocs),
     programme: bloc.nom,
   };
 }
 
-/** La barre chargée pour la prochaine série de Squat, Bench ou Deadlift (v24). Vide si aucune charge n'est connue. */
+/** La prochaine série de Squat, Bench ou Deadlift : sa charge et les disques d'un côté (v24). null si aucune charge n'est connue. */
 async function barreDeLaSeance(blocs, jour) {
   const exercice = jour.exercices.find((e) => e.mouvement !== 'autre' && (e.series.length === 0 || e.series.some((serie) => !serie.faite)));
-  if (!exercice) return '';
+  if (!exercice) return null;
   const { estimation } = reperesExercice(indexDesExercices(blocs), jour, exercice);
   const suivante = prochaineCharge(exercice, estimation, { paliers: false });
-  return suivante ? htmlBarreChargee(suivante, exercice.nom, await lireReglagesBarre()) : '';
+  if (!suivante) return null;
+  const { cote, manque } = montage(suivante.charge, await lireReglagesBarre());
+  return { ...suivante, nom: exercice.nom, cote, legere: manque < 0 };
 }
 
 /** Pour chaque mouvement : l'e1RM projeté de chaque bloc, du plus ancien au plus récent (comme dans Suivi). */
@@ -167,101 +173,102 @@ async function texteSauvegarde(blocs, libres) {
    3. L'écran
    ========================================================================== */
 
-// Icônes (traits, couleur donnée par le CSS)
-const ICONES = {
-  seance: '<path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/>',
-  programme: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  suivi: '<path d="M3 20h18"/><path d="M4 16l5-6 4 3 7-8"/>',
-  activite: '<path d="M2 12.5h4l3-8 5 15 3-7h5"/>',
-  historique: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  sauvegarde: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-  accueil: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
-};
-
-export function icone(nom, taille = 28) {
-  return `<svg class="icone" width="${taille}" height="${taille}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[nom]}</svg>`;
-}
-
-function tuile(page, titre, detail, { retard = false } = {}) {
-  return `
-    <a class="tuile" href="#/${page}">
-      ${icone(page)}
-      <span class="tuile-texte">
-        <span class="tuile-titre">${titre}</span>
-        <span class="tuile-detail${retard ? ' en-retard' : ''}">${echapper(detail)}</span>
-      </span>
-    </a>
-  `;
-}
-
-/** L'aplat bleu : la séance en cours (v25) ou la prochaine, sa barre chargée (v24), ses exercices et l'avancement du bloc. */
-function tuileSeance(infos) {
-  const { semaine, jour, bloc, barre, vide } = infos;
-  const entete = (titre, details) => `
-    <span class="tuile-texte">
-      <span class="tuile-titre">${echapper(titre)}</span>
-      <span class="tuile-detail">${details.join(BLANC)}</span>
-    </span>`;
-  if (vide) return `<a class="tuile tuile-seance" href="#/seance">${entete('Séance', [vide])}</a>`;
-
+/** La séance en cours (v25) ou la prochaine : sa charge en grand, les disques, et le bouton qui l'ouvre. */
+function heros({ vide, semaine, jour, barre }, bloc) {
+  if (vide) {
+    return `
+      <section class="heros heros-vide">
+        ${grandDisque()}
+        <h2>${vide}</h2>
+        <a class="bouton bouton-large" href="#/${bloc ? 'seance' : 'programme'}">${bloc ? 'Voir les séances' : 'Ouvrir le programme'}</a>
+      </section>`;
+  }
   const { faites, total } = avancement(jour);
   const enCours = etatSeance(jour) === 'en-cours';
-  const quand = [enCours ? 'En cours' : 'Prochaine séance', `Semaine\u00a0${formaterNombre(semaine.numero) || '?'}`];
-  if (enCours) quand.push(`${faites}/${total}\u00a0séries faites`);
-  else if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
-  const exercices = jour.exercices.slice(0, 5).map((exercice) => `
-    <span><span class="apercu-nom">${echapper(exercice.nom)}</span><span class="apercu-prescription">${resumePrescription({ ...exercice.prescription, chargeMax: null })}</span></span>`).join('');
-  const reste = jour.exercices.length - 5;
-  const dansLeBloc = avancementSeances(bloc.semaines);
+  const infos = [enCours ? 'En cours' : 'Prochaine séance', `Semaine\u00a0${formaterNombre(semaine.numero) || '?'}`];
+  if (enCours) infos.push(`${faites}/${total}\u00a0séries faites`);
+  else if (jour.datePrevue) infos.push(formaterDateCourte(jour.datePrevue));
   return `
-    <a class="tuile tuile-seance" href="#/seance">
-      ${entete(jour.nom, quand)}
-      ${barre}
-      ${exercices ? `<span class="apercu-seance">${exercices}${reste > 0 ? `<span>et ${pluriel(reste, 'autre')}</span>` : ''}</span>` : ''}
-      <span class="tuile-avancement">
-        ${jauge(dansLeBloc.faites, dansLeBloc.total)}
-        <span>${dansLeBloc.faites}/${dansLeBloc.total} séances du bloc</span>
-      </span>
-    </a>`;
+    <section class="heros">
+      ${grandDisque(barre && !barre.legere ? Math.max(...barre.cote, 0) : null)}
+      <h2>${htmlNom(jour.nom)}</h2>
+      <p class="infos">${infos.map((info) => `<span>${info}</span>`).join('')}</p>
+      ${barre ? htmlCharge(barre) : ''}
+      <a class="bouton bouton-large" href="#/seance/${bloc.id}/${semaine.id}/${jour.id}" data-depuis-disque>${enCours ? 'Reprendre la séance' : 'Commencer la séance'}</a>
+    </section>`;
+}
+
+function htmlCharge({ charge, exacte, libelle, nom, cote, legere }) {
+  const nombre = formaterNombre(charge);
+  const disques = legere ? '' : cote.length > 0 ? `${cote.map(formaterNombre).join(' + ')} par côté` : 'Barre seule';
+  return `
+    <p class="charge-quoi">${echapper(nom)}, ${libelle}</p>
+    <p class="charge num${nombre.length > 3 ? ' longue' : ''}">${exacte ? '' : '<span class="visuellement-cache">environ </span>'}<span>${nombre}</span><small>kg</small></p>
+    ${disques ? `<p class="cotes">${cote.map((d) => `<i class="jeton" data-disque="${d}"></i>`).join('')}<span class="cotes-texte">${disques}</span></p>` : ''}`;
+}
+
+/** Les exercices de la séance : cinq au plus, avec ce que demande le coach. */
+function carteExercices({ jour }) {
+  if (!jour?.exercices.length) return '';
+  const reste = jour.exercices.length - 5;
+  return `
+    <section class="carte carte-exercices">
+      <h2>Exercices</h2>
+      <div class="exercices-accueil">
+        ${jour.exercices.slice(0, 5).map((exercice) => `<div class="rang"><strong>${echapper(exercice.nom)}</strong><span class="nb">${resumePrescription({ ...exercice.prescription, chargeMax: null })}</span></div>`).join('')}
+        ${reste > 0 ? `<div class="rang"><span class="texte-secondaire">et ${pluriel(reste, 'autre')}</span></div>` : ''}
+      </div>
+    </section>`;
+}
+
+/** Les semaines du bloc : trois lampes blanches quand toutes les séances d'une semaine sont faites (v30). */
+function carteBloc(bloc) {
+  if (!bloc?.semaines.length) return '';
+  const { faites, total } = avancementSeances(bloc.semaines);
+  return `
+    <section class="carte">
+      <h2>${echapper(bloc.nom)}</h2>
+      <p class="texte-secondaire">${faites}/${total} séances du bloc</p>
+      ${htmlSemaines(bloc)}
+    </section>`;
 }
 
 /** Petite courbe des e1RM, bloc après bloc (décorative : les nombres sont écrits à côté). */
 function miniCourbe(valeurs) {
-  if (valeurs.length < 2) return '';
-  const [L, H, marge] = [100, 30, 5];
+  if (valeurs.length < 2) return '<span></span>';
+  const [L, H, marge] = [100, 36, 5];
   const bas = Math.min(...valeurs);
   const etendue = Math.max(...valeurs) - bas || 1;
   const points = valeurs.map((v, i) => [
-    Math.round(marge + (i / (valeurs.length - 1)) * (L - 2 * marge)),
-    Math.round(H - marge - ((v - bas) / etendue) * (H - 2 * marge)),
+    (marge + (i / (valeurs.length - 1)) * (L - 2 * marge)).toFixed(1),
+    (H - marge - ((v - bas) / etendue) * (H - 2 * marge)).toFixed(1),
   ]);
   const [xFin, yFin] = points.at(-1);
-  return `<svg class="mini-courbe" viewBox="0 0 ${L} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><polyline points="${points.map((p) => p.join(',')).join(' ')}"/><circle cx="${xFin}" cy="${yFin}" r="4.5"/></svg>`;
+  return `<svg class="mini-courbe" viewBox="0 0 ${L} ${H}" aria-hidden="true"><polyline points="${points.map((p) => p.join(',')).join(' ')}"/><circle cx="${xFin}" cy="${yFin}" r="4.5"/></svg>`;
 }
 
-/** La tuile Suivi : le dernier e1RM de chaque mouvement, l'écart avec le bloc d'avant, la courbe (v22). */
-function tuileSuivi(mouvements) {
-  if (mouvements.length === 0) return tuile('suivi', 'Suivi', 'e1RM et vitesse');
-  const colonnes = mouvements.map(({ nom, valeurs }) => {
-    const ecart = valeurs.length > 1 ? valeurs.at(-1) - valeurs.at(-2) : null;
-    return `
-      <span class="apercu-mouvement">
-        <span class="etiquette-chiffre">${nom}</span>
-        <span class="apercu-valeur">${valeurs.at(-1).toFixed(1).replace('.', ',')}<small> kg</small></span>
-        ${ecart === null ? '' : `<span class="apercu-ecart">${texteEcart(ecart)}</span>`}
-        ${miniCourbe(valeurs)}
-      </span>`;
-  }).join('');
+/** Le dernier e1RM de chaque mouvement, l'écart avec le bloc d'avant, la courbe (v22). */
+function carteSuivi(mouvements) {
+  if (mouvements.length === 0) return '';
   return `
-    <a class="tuile tuile-suivi" href="#/suivi">
-      <span class="tuile-entete">
-        <span class="tuile-texte">
-          <span class="tuile-titre">Suivi</span>
-          <span class="tuile-detail">e1RM, écart avec le bloc précédent</span>
-        </span>
-        ${icone('suivi', 26)}
-      </span>
-      <span class="apercu-suivi">${colonnes}</span>
+    <a class="carte carte-tendances" href="#/suivi">
+      <h2>Suivi</h2>
+      <p class="texte-secondaire">e1RM, écart avec le bloc précédent</p>
+      <div>${mouvements.map(({ nom, valeurs }) => `
+        <div class="lift">
+          <span class="lift-nom">${nom}</span>
+          ${miniCourbe(valeurs)}
+          <span class="lift-valeur"><span class="num">${valeurs.at(-1).toFixed(1).replace('.', ',')}</span>${valeurs.length > 1 ? `<small>${texteEcart(valeurs.at(-1) - valeurs.at(-2))}</small>` : ''}</span>
+        </div>`).join('')}
+      </div>
+    </a>`;
+}
+
+function tuile(page, titre, detail, { retard = false } = {}) {
+  return `
+    <a class="tuile${retard ? ' en-retard' : ''}" href="#/${page}">
+      ${icone(page, 26)}
+      <span><strong>${titre}</strong>${detail.split(BLANC).map((ligne) => `<span>${echapper(ligne)}</span>`).join('')}</span>
     </a>`;
 }
 
@@ -271,13 +278,18 @@ async function ecranAccueil() {
   return {
     titre: 'Accueil',
     html: `
-      <figure class="verset">
-        <blockquote class="verset-texte">${echapper(sansCoupure(verset.texte))}</blockquote>
-        <figcaption class="texte-secondaire">${echapper(verset.reference)}</figcaption>
-      </figure>
-      <nav class="tuiles" aria-label="Pages de l’app">
-        ${tuileSeance(infos.seance)}
-        ${tuileSuivi(infos.suivi)}
+      <div class="accueil-haut">
+        ${LOGO}
+        <figure class="verset">
+          <blockquote>${echapper(sansCoupure(verset.texte))}</blockquote>
+          <figcaption>${echapper(verset.reference)}</figcaption>
+        </figure>
+      </div>
+      ${heros(infos.seance, infos.bloc)}
+      ${carteExercices(infos.seance)}
+      ${carteBloc(infos.bloc)}
+      ${carteSuivi(infos.suivi)}
+      <nav class="tuiles" aria-label="Autres pages">
         ${tuile('activite', 'Activité', infos.activite)}
         ${tuile('programme', 'Programme', infos.programme)}
         ${tuile('historique', 'Historique', infos.historique)}

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <!-- viewport-fit=cover : l'app occupe tout l'écran, y compris autour de la Dynamic Island -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- v22 : l'app suit le mode clair ou sombre de l'iPhone. Ces deux couleurs sont celles de
+  <!-- L'app suit le mode clair ou sombre de l'iPhone. Ces deux couleurs sont celles de
        --fond dans styles.css (clair, puis sombre) : si vous en changez une, changez l'autre. -->
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#F5F9FC" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0E161E" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#e9e6df" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="FA 4 IT">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>FA 4 IT</title>
@@ -17,6 +17,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="preload" href="polices/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="seance.css">
   <link rel="stylesheet" href="historique.css">
@@ -25,77 +26,78 @@
   <link rel="stylesheet" href="activite.css">
 </head>
 <body>
-  <!-- En haut : bouton ⌂ (retour à l'accueil) à gauche, menu ☰ à droite.
-       Ils restent visibles quand on fait défiler l'écran. Sur l'accueil, le logo remplace ⌂.
-       Entre les deux, le titre de l'écran apparaît quand le grand titre a défilé (v22).
-       Sur grand écran, cette barre disparaît : le menu est fixe à gauche (v22). -->
-  <div class="barre-navigation">
-    <a class="marque" id="marque" href="#/accueil" aria-label="FA4IT, accueil" hidden>
-      <svg viewBox="0 0 3706 1000" width="96" height="26" aria-hidden="true"><path class="logo-lettres" fill-rule="evenodd" d="M0 0L600 0L600 264L264 264L264 400L540 400L540 638L264 638L264 1000L0 1000ZM710 1000L710 440L1150 0L1470 0L1470 1000L1206 1000L1206 790L974 790L974 1000ZM974 549L1206 317L1206 560L974 560ZM2612 0L2876 0L2876 1000L2612 1000ZM2986 0L3706 0L3706 264L3478 264L3478 1000L3214 1000L3214 264L2986 264Z"/><polygon class="logo-saumon" points="1552,696 1873,696 2249,321 2249,0"/><polygon class="logo-bleu" points="2249,433 2512,433 2512,696 2249,696 2249,1000 1985,1000 1985,696"/></svg>
-    </a>
-    <a class="bouton-rond" id="bouton-accueil" href="#/accueil" aria-label="Accueil">
-      <svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
-    </a>
-    <span class="titre-compact" id="titre-compact" aria-hidden="true"></span>
-    <button class="bouton-rond" id="bouton-menu" type="button" data-action="menu-ouvrir" aria-label="Menu" aria-expanded="false" aria-controls="menu">
-      <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 2h18M1 8h18M1 14h18" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
-  </div>
+  <!-- Au clavier : sauter les menus -->
+  <button class="evitement" type="button" data-action="aller-au-contenu">Aller au contenu</button>
 
-  <!-- La page : le grand titre et le contenu (v19 : c'est elle qui « sort » d'une tuile de l'accueil) -->
-  <div id="page">
-    <!-- En-tête : le grand titre de l'écran -->
-    <header class="barre-haut">
-      <h1 id="titre">FA 4 IT</h1>
+  <!-- La page : retour et avancement (en verre, toujours visibles), grand titre, contenu.
+       Pendant un changement d'écran, js/navigation.js garde l'ancienne page à côté, le temps de l'animation. -->
+  <div id="page" class="page" data-ecran="accueil">
+    <div class="haut" id="haut" hidden>
+      <span class="haut-retour" id="haut-retour"></span>
+      <span class="titre-compact verre" id="titre-compact" aria-hidden="true"></span>
+      <span class="haut-droite" id="haut-droite"></span>
+    </div>
+    <header class="entete">
+      <h1 id="titre" tabindex="-1">FA 4 IT</h1>
     </header>
 
     <!-- Le contenu de l'écran est inséré ici par js/app.js -->
-    <main id="ecran" class="ecran"></main>
+    <main id="ecran" class="ecran">
+      <!-- Le temps du chargement : le logo, à sa place de l'accueil -->
+      <div class="accueil-haut"><span class="logo" role="img" aria-label="FA4IT">FA<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#c8202c"/><circle cx="50" cy="50" r="42" fill="none" stroke="#8f1720" stroke-width="3"/><path d="M57 16h15v42h11v14H72v13H56V72H17V59zM56 36L36 58h20z" fill="#f4f1ea" fill-rule="evenodd"/></svg>IT</span></div>
+    </main>
   </div>
 
-  <!-- Les gros boutons d'action, en bas, au niveau du pouce -->
-  <div id="actions" class="barre-actions"></div>
+  <!-- En bas, au niveau du pouce -->
+  <div class="bas">
+    <!-- Petit message temporaire (ex. « Enregistré »), parfois avec « Annuler » -->
+    <div id="message" class="message verre" role="status" aria-live="polite">
+      <span id="message-texte"></span>
+      <button id="message-annuler" class="message-annuler" type="button" data-action="message-annuler" hidden>Annuler</button>
+    </div>
 
-  <!-- Le minuteur de repos (v22, voir js/repos.js) : au-dessus des boutons du bas, sur tous les écrans -->
-  <section id="repos" class="repos" aria-label="Minuteur de repos" hidden>
-    <a class="repos-lien" href="#/seance">
-      <span class="repos-temps" id="repos-temps" role="timer"></span>
-      <span class="repos-texte"><span id="repos-etat"></span><span class="repos-suite" id="repos-suite"></span></span>
-    </a>
-    <button class="repos-bouton" type="button" data-action="repos-plus" aria-label="Ajouter 30 secondes">+30 s</button>
-    <button class="repos-bouton" type="button" data-action="repos-arreter" aria-label="Arrêter le minuteur">
-      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
-  </section>
-  <p id="repos-annonce" class="visuellement-cache" role="status"></p>
-
-  <!-- Le menu ☰ : la liste des pages (caché tant qu'on ne l'ouvre pas ; toujours visible sur grand écran) -->
-  <div class="menu-fond" id="menu-fond" data-action="menu-fermer" hidden></div>
-  <nav class="menu" id="menu" aria-label="Menu" hidden>
-    <div class="menu-haut">
-      <!-- Le logo (v24) : les lettres F, A, I, T dessinées autour du « 4 » de l'icône -->
-      <a class="marque" href="#/accueil" aria-label="FA4IT, accueil">
-        <svg viewBox="0 0 3706 1000" width="96" height="26" aria-hidden="true"><path class="logo-lettres" fill-rule="evenodd" d="M0 0L600 0L600 264L264 264L264 400L540 400L540 638L264 638L264 1000L0 1000ZM710 1000L710 440L1150 0L1470 0L1470 1000L1206 1000L1206 790L974 790L974 1000ZM974 549L1206 317L1206 560L974 560ZM2612 0L2876 0L2876 1000L2612 1000ZM2986 0L3706 0L3706 264L3478 264L3478 1000L3214 1000L3214 264L2986 264Z"/><polygon class="logo-saumon" points="1552,696 1873,696 2249,321 2249,0"/><polygon class="logo-bleu" points="2249,433 2512,433 2512,696 2249,696 2249,1000 1985,1000 1985,696"/></svg>
+    <!-- Le minuteur de repos (voir js/repos.js), sur tous les écrans -->
+    <section id="repos" class="repos verre" aria-label="Minuteur de repos" hidden>
+      <a class="repos-lien" href="#/seance">
+        <span class="repos-temps" id="repos-temps" role="timer"></span>
+        <span class="repos-texte"><span id="repos-etat"></span><span class="repos-suite" id="repos-suite"></span></span>
       </a>
-      <button class="bouton-rond bouton-rond-plat" type="button" data-action="menu-fermer" aria-label="Fermer le menu">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+      <button class="repos-bouton" type="button" data-action="repos-plus" aria-label="Ajouter 30 secondes">+30 s</button>
+      <button class="repos-bouton" type="button" data-action="repos-arreter" aria-label="Arrêter le minuteur">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </section>
+
+    <!-- Les boutons de l'écran ouvert : ils prennent la place des onglets -->
+    <div id="actions" class="actions"></div>
+
+    <div class="onglets">
+      <nav class="barre-onglets verre" aria-label="Pages">
+        <span class="goutte" id="goutte"></span>
+        <a class="onglet" href="#/accueil" data-page="accueil"><svg class="icone" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+        <a class="onglet" href="#/seance" data-page="seance"><svg class="icone" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h19M6 7v10M9 5v14M15 5v14M18 7v10"/></svg>Séance</a>
+        <a class="onglet" href="#/suivi" data-page="suivi"><svg class="icone" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M4 15l5-5 4 3 7-8"/></svg>Suivi</a>
+        <a class="onglet" href="#/activite" data-page="activite"><svg class="icone" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activité</a>
+      </nav>
+      <button class="rond verre" id="bouton-menu" type="button" data-action="menu-ouvrir" aria-label="Autres pages" aria-expanded="false" aria-controls="menu">
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <a class="menu-lien" href="#/accueil" data-page="accueil"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</a>
-    <hr class="menu-separateur">
-    <a class="menu-lien" href="#/programme" data-page="programme"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Programme</a>
-    <a class="menu-lien" href="#/seance" data-page="seance"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8"/></svg>Séance</a>
-    <a class="menu-lien" href="#/suivi" data-page="suivi"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M4 16l5-6 4 3 7-8"/></svg>Suivi</a>
-    <a class="menu-lien" href="#/activite" data-page="activite"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.5h4l3-8 5 15 3-7h5"/></svg>Activité</a>
-    <a class="menu-lien" href="#/historique" data-page="historique"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historique</a>
-    <a class="menu-lien" href="#/sauvegarde" data-page="sauvegarde"><svg class="icone" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Sauvegarde</a>
-  </nav>
-
-  <!-- Petit message temporaire (ex. « Enregistré »), parfois avec « Annuler » (v22) -->
-  <div id="message" class="message" role="status" aria-live="polite">
-    <span id="message-texte"></span>
-    <button id="message-annuler" class="message-annuler" type="button" data-action="message-annuler" hidden>Annuler</button>
   </div>
+  <p id="repos-annonce" class="visuellement-cache" role="status"></p>
+
+  <!-- Les autres pages : sorties du bouton « … » sur téléphone, colonne fixe sur grand écran -->
+  <div class="voile" id="menu-fond" data-action="menu-fermer" hidden></div>
+  <nav class="menu verre" id="menu" aria-label="Menu" hidden>
+    <div class="menu-haut"><a class="logo" href="#/accueil" aria-label="FA4IT, accueil">FA<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#c8202c"/><circle cx="50" cy="50" r="42" fill="none" stroke="#8f1720" stroke-width="3"/><path d="M57 16h15v42h11v14H72v13H56V72H17V59zM56 36L36 58h20z" fill="#f4f1ea" fill-rule="evenodd"/></svg>IT</a></div>
+    <a class="menu-lien en-onglet" href="#/accueil" data-page="accueil"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+    <a class="menu-lien en-onglet" href="#/seance" data-page="seance"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h19M6 7v10M9 5v14M15 5v14M18 7v10"/></svg>Séance</a>
+    <a class="menu-lien en-onglet" href="#/suivi" data-page="suivi"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M4 15l5-5 4 3 7-8"/></svg>Suivi</a>
+    <a class="menu-lien en-onglet" href="#/activite" data-page="activite"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Activité</a>
+    <a class="menu-lien" href="#/programme" data-page="programme"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></svg>Programme</a>
+    <a class="menu-lien" href="#/historique" data-page="historique"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Historique</a>
+    <a class="menu-lien" href="#/sauvegarde" data-page="sauvegarde"><svg class="icone" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg>Sauvegarde</a>
+  </nav>
 
   <!-- type="module" : permet de découper le code JavaScript en plusieurs fichiers -->
   <script type="module" src="js/app.js"></script>

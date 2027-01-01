@@ -1,700 +1,135 @@
 /* ==========================================================================
-   FA 4 IT — seance.css
-   Styles propres au mode séance.
-   Aucune couleur ni aucun arrondi n'est écrit ici : tout vient des
-   variables définies en haut de styles.css.
+   FA4IT — seance.css
+   La liste des séances, la saisie d'une séance, et le détail d'une série mesurée.
+   Aucune couleur n'est écrite ici : tout vient des variables de styles.css.
    ========================================================================== */
 
-/* Prochaine séance, dans la liste : l'aplat bleu de l'accueil */
-.carte.carte-prochaine {
-  padding: var(--espace-m);
-  border-top: none;
-  background: var(--bleu);
-  color: var(--sur-bleu);
-}
+/* La prochaine séance, dans la liste : toute la carte est le bouton */
+.carte.carte-prochaine { align-items: start; background: var(--action); color: var(--sur-action); }
+.carte-prochaine .carte-titre { font-size: min(24rem / 17, 33px); }
+.carte-prochaine .texte-secondaire, .carte-prochaine .carte-lien-quand { color: inherit; }
+.carte-prochaine .jauge { margin-top: 6px; background: color-mix(in srgb, var(--sur-action) 24%, transparent); }
+.carte-prochaine .jauge::before { background: var(--sur-action); }
 
-.carte-prochaine .carte-titre { font-size: var(--taille-section); }
+/* --------------------------------------------------------------------------
+   Mise en page : l'un sous l'autre ; sur grand écran, l'e1RM reste visible à droite
+   -------------------------------------------------------------------------- */
 
-.carte-prochaine .texte-secondaire,
-.carte-prochaine .carte-lien-quand { color: inherit; }
-
-.carte-prochaine .jauge { background: var(--sur-bleu-filet); }
-.carte-prochaine .jauge::before { background: var(--sur-bleu); }
-
-.carte-prochaine:active { background: var(--bleu-presse); }
-
-@media (hover: hover) {
-  .carte-prochaine.carte-lien:hover .carte-titre { color: inherit; }
-}
-
-/* Avancement « 3/16 séries faites », avec sa jauge (--part, de 0 à 1, est posé par seance.js) */
-.progression {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: var(--taille-section);
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.progression::after {
-  content: "";
-  display: block;
-  height: 8px;
-  margin-top: 12px;
-  background: linear-gradient(var(--courbe-reel), var(--courbe-reel)) no-repeat 0 0 / calc(var(--part, 0) * 100%) 100% var(--voile);
-  transition: background-size 0.35s var(--courbe);
-}
-
+.seance, .seance-exercices, .seance-cote { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 #tonnage-seance:empty { display: none; }
 
-/* Lien texte simple (ex. une date dans le tableau des vitesses) */
-.lien {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--zone-tactile);
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-
-/* --------------------------------------------------------------------------
-   Mise en page de la séance (v22)
-   iPhone : résumé, exercices, e1RM, l'un sous l'autre.
-   Grand écran : les exercices à gauche ; le résumé et l'e1RM restent
-   visibles à droite pendant qu'on fait défiler.
-   -------------------------------------------------------------------------- */
-
-.seance {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-xl);
-}
-
-.seance-exercices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--espace-xl);
-}
-
-/* Deux colonnes : iPhone en paysage, iPad en paysage, ordinateur */
 @media (min-width: 840px) {
-  .seance {
-    grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
-    grid-template-rows: auto 1fr;
-    gap: var(--espace-l) 40px;
-    align-items: start;
-  }
-
-  .seance-exercices { grid-column: 1; grid-row: 1 / span 2; }
-  .seance-resume { grid-column: 2; grid-row: 1; }
-  .seance-e1rm { grid-column: 2; grid-row: 2; position: sticky; top: calc(var(--zone-haut) + 64px); }
-}
-
-@media (min-width: 1000px) {
-  .seance-e1rm { top: 32px; }
-}
-
-/* Une partie par exercice ; ses séries se suivent, séparées par un filet */
-.carte-exercice {
-  container-type: inline-size;
-}
-
-.entete-exercice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-xs);
-}
-
-.carte .entete-exercice h2 { font-size: 34px; line-height: 1; }
-
-/* Ce que demande le coach : « 3 × 3 @ RPE 6 » et la charge max */
-.prescription {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
-  margin-top: var(--espace-xs);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-
-.entete-exercice .consignes,
-.entete-exercice .note-sheets {
-  margin-top: var(--espace-s);
-}
-
-/* Consignes du coach (repos, fourchettes, indications) : une ligne chacune, sur bleu très clair */
-.consignes {
-  padding: 12px;
-  border-radius: var(--arrondi-champ);
-  background: var(--bleu-clair);
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  line-height: 1.4;
-  white-space: pre-line;
-}
-
-/* Texte noté par l'athlète dans le Sheets, repris à l'import (v21) */
-.note-sheets {
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  line-height: 1.4;
+  .seance { grid-template-columns: minmax(0, 1fr) minmax(250px, 340px); align-items: start; }
+  .seance-cote { position: sticky; top: calc(var(--zone-haut) + 76px); }
 }
 
 /* --------------------------------------------------------------------------
-   Les disques à mettre pour la prochaine série (v24, voir js/disques.js) :
-   une moitié de barre à l'échelle, qui ouvre la fenêtre « Disques »
+   Un exercice : ce que demande le coach, les disques, la dernière fois
    -------------------------------------------------------------------------- */
 
-.bouton-disques {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-m);
-  width: 100%;
-  min-height: 72px;
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: var(--texte);
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-}
+.entete-exercice { display: grid; gap: 4px; }
+.prescription { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.entete-exercice .consignes { margin-top: 8px; }
+.note-sheets { margin-top: 6px; font-size: var(--t-second); }
 
-.bouton-disques:active { background: var(--bleu-clair); }
+.bouton-disques { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 0; border-top: 1px solid var(--filet); text-align: left; }
+.bouton-disques-texte { display: grid; flex: 1; font-size: var(--t-second); line-height: 1.3; }
+.bouton-disques-texte .num { margin-bottom: 3px; font-size: min(1.2rem, 29px); }
 
-.bouton-disques .barre {
-  --haut-disque: 64px;
-  flex: none;
-}
-
-/* Le bout de la barre que l'on tient : juste de quoi la reconnaître */
-.bouton-disques .barre-axe { flex: none; width: 24px; }
-.bouton-disques .barre-cote { padding-right: 16px; }
-
-.bouton-disques-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--taille-petite);
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-
-.bouton-disques-texte strong {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: var(--taille-sous-titre);
-  font-weight: 800;
-  line-height: 1.1;
-}
-
-.bouton-disques .icone { flex: none; stroke: var(--accent); }
-
-@media (hover: hover) {
-  .bouton-disques:hover strong { color: var(--accent); }
-}
+.reperes { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--filet); }
+.reperes-texte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-top: -10px; font-variant-numeric: tabular-nums; }
+.reperes-date { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.reperes-texte > :last-child { color: var(--sec); }
 
 /* --------------------------------------------------------------------------
-   Échauffement (ramp-up) : lignes repliables au-dessus des séries de travail
+   L'échauffement : une ligne par palier, « n° | charge × rép. | fait »
    -------------------------------------------------------------------------- */
 
-.echauffement {
-  display: block;   /* « display: flex » est mal géré par Safari sur <details> */
-  border-block: 1px solid var(--voile);
-}
+.echauffement { display: block; border-top: 1px solid var(--filet); }
+.echauffement > summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding-top: 12px; }
+.echauffement > summary > span { display: grid; }
+.echauffement > * + * { margin-top: 8px; }
 
-.echauffement[open] { padding-bottom: var(--espace-m); }
-
-.echauffement > summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;   /* zone d'appui d'au moins 44 pt */
-  line-height: 1.35;
-  list-style: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.echauffement > summary::-webkit-details-marker { display: none; }
-
-.echauffement > * + * {
-  margin-top: var(--espace-s);
-}
-
-/* Paliers intermédiaires : une ligne compacte « n | charge × rép. | ✓ » */
-.palier,
-.palier-legende {
-  display: grid;
-  max-width: 480px;
-  grid-template-columns: 1.5rem minmax(0, 1fr) 1rem 4rem var(--zone-tactile);
-  align-items: center;
-  gap: var(--espace-s);
-}
-
-.palier .champ {
-  min-height: var(--zone-tactile);
-  padding: 0 var(--espace-s);
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.palier .champ::placeholder {
-  font-size: var(--taille-petite);
-  font-stretch: 100%;
-  font-weight: 400;
-}
-
-.palier.faite .champ {
-  border-color: var(--courbe-reel);
-  background: var(--bleu-clair);
-}
-
-.palier-numero,
-.palier-fois {
-  color: var(--texte-secondaire);
-  text-align: center;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.palier-numero { text-align: left; }
-
-.palier-legende {
-  margin: 0;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-}
-
+.palier, .palier-legende { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) .8rem minmax(0, .7fr) 44px; align-items: center; gap: 8px; max-width: 480px; }
+.palier .champ { min-height: 48px; padding: 0 8px; font-size: max(16px, min(1.1rem, 27px)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.palier .champ::placeholder { font-weight: 400; }
+.palier-numero, .palier-fois { color: var(--sec); font-variant-numeric: tabular-nums; }
+.palier-legende { color: var(--sec); font-size: var(--t-mini); }
 .palier-legende span { text-align: center; }
 .palier-legende span:first-child { text-align: left; }
 
-/* Partie étroite : « Last warm-up » tient sur une ligne, sans l'icône de caméra */
-@container (max-width: 380px) {
-  .serie-echauffement .serie-numero { white-space: nowrap; }
-  .serie-echauffement .bouton-video { padding-inline: 8px; }
-  .serie-echauffement .bouton-video .icone { display: none; }
-  .serie-echauffement .bascule-faite { min-width: 0; }
-}
-
 /* --------------------------------------------------------------------------
-   Une série (v22) : un titre, « Vidéo », « À faire », puis quatre cases
-   jointes, comme sur une feuille de match (v24). Le nom de chaque case est
-   écrit dedans : tout tient en deux rangées, et sur grand écran en une seule.
+   Une série : une ligne, et ses réglages quand on la touche
    -------------------------------------------------------------------------- */
 
-.serie {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-s);
-}
+.series { display: grid; gap: 8px; margin-top: 2px; }
+.serie { border-radius: var(--rond-ligne); background: var(--ligne); }
+.serie-nom { padding: 12px 14px 0; font-size: var(--t-second); font-weight: 650; }
 
-.serie + .serie {
-  margin-top: var(--espace-xs);
-}
+.serie-tete { display: grid; grid-template-columns: 16px 1.5fr .75fr .8fr 44px; align-items: center; gap: 8px; min-height: 64px; padding: 6px 10px 6px 14px; }
+.serie-echauffement .serie-tete { grid-template-columns: 0 1.5fr .75fr .8fr 44px; gap: 8px 4px; min-height: 58px; }
+.serie-ouvrir { display: grid; grid-column: 1 / 5; grid-template-columns: subgrid; align-items: center; min-height: 52px; text-align: left; }
+.serie-ouvrir:focus-visible { border-radius: var(--rond-case); }
+.serie-numero { color: var(--sec); font-variant-numeric: tabular-nums; }
+.serie-tete .num { font-size: var(--t-chiffre); letter-spacing: -.03em; }
+.serie-tete small { display: block; margin-top: 4px; color: var(--sec); font-size: var(--t-mini); font-stretch: 100%; font-weight: 500; letter-spacing: 0; }
 
-.serie-entete {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-s);
-}
+/* La case « faite » : ronde, vide, puis pleine avec sa coche */
+.bascule-faite { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--contour); }
+.bascule-faite svg { opacity: 0; transform: scale(.6); transition: opacity .15s, transform var(--etat) var(--sortie); }
+.bascule-faite[aria-pressed="true"] { background: var(--action); box-shadow: none; color: var(--sur-action); }
+.bascule-faite[aria-pressed="true"] svg { opacity: 1; transform: none; }
+.bascule-faite:focus-visible { border-radius: 50%; }
 
-.serie-numero {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--police-titre);
-  font-stretch: var(--etroit);
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.1;
-}
+.serie-reglages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px 10px 10px; }
+.reglage { padding: 10px 2px 6px; border-radius: var(--rond-case); background: var(--carte); text-align: center; }
+.reglage label { display: block; color: var(--sec); font-size: var(--t-mini); }
+.reglage:focus-within { box-shadow: inset 0 0 0 2px var(--encre); }
+.pas-a-pas { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.pas-a-pas input { width: 100%; height: 44px; padding: 0; border: 0; border-radius: 0; background: none; font-size: max(16px, min(21rem / 17, 28px)); letter-spacing: -.03em; text-align: center; -webkit-appearance: none; appearance: none; }
+.pas-a-pas input:focus { outline: none; }
+.pas-a-pas input::placeholder { color: var(--sec); opacity: 1; }
+.pas-a-pas input.en-alerte { color: var(--danger); }
+.pas-bouton { min-height: 44px; border-radius: 50%; font-size: 24px; line-height: 1; }
+.bouton-video { grid-column: 1 / -1; }
 
-/* Bouton « À faire / ✓ Faite » */
-.bascule-faite {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--espace-s);
-  min-height: var(--zone-tactile);
-  min-width: 108px;
-  padding: 0 12px;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--carte);
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform var(--duree-appui) var(--courbe), background-color var(--duree-appui) var(--courbe);
-}
+.serie > .lien-vitesse, .serie > .serie-record { margin: 0 14px; border-top: 1px solid var(--filet); }
+.serie > .serie-record { padding-block: 10px; }
+.serie > .serie-alerte { margin: 0 10px 10px; padding-block: 10px; background: color-mix(in srgb, var(--rouge) 18%, var(--ligne)); white-space: pre-line; }
+.serie > .serie-alerte::before { top: 10px; }
+.serie-record { display: flex; align-items: center; gap: 8px; font-size: var(--t-second); font-weight: 650; font-variant-numeric: tabular-nums; }
 
-/* Petite case vide devant « À faire » */
-.bascule-faite[aria-pressed="false"]:not(.bascule-compacte)::before {
-  content: "";
-  width: 16px;
-  height: 16px;
-  border: 2px solid currentColor;
-  border-radius: 2px;
-}
-
-.bascule-faite:active {
-  transform: scale(0.97);
-}
-
-.bascule-faite[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--bleu);
-  color: var(--sur-bleu);
-}
-
-/* Case « fait » d'un palier : 44 pt, vide ou bleue avec ✓ */
-.bascule-faite.bascule-compacte {
-  width: var(--zone-tactile);
-  min-width: var(--zone-tactile);
-  padding: 0;
-}
-
-.bascule-faite.bascule-compacte[aria-pressed="false"] {
-  color: transparent;   /* « ✓ » invisible tant que le palier n'est pas fait */
-}
-
-/* Bouton « Vidéo » : mesurer la vitesse de la série */
-.bouton-video {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--espace-s);
-  min-height: var(--zone-tactile);
-  padding: 0 12px;
-  border-radius: var(--arrondi-champ);
-  color: var(--accent);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.bouton-video .icone {
-  stroke: currentColor;
-}
-
-.bouton-video:active {
-  background: var(--bleu-clair);
-}
+/* Série mesurée : une ligne qui ouvre le détail (js/vitesse.js) */
+.lien-vitesse { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 0; text-decoration: none; }
+.lien-vitesse-texte { display: grid; flex: 1; font-size: var(--t-second); font-variant-numeric: tabular-nums; }
 
 /* --------------------------------------------------------------------------
-   Les quatre cases : charge, répétitions, RPE, vitesse
+   Le détail d'une série (#/serie/…)
    -------------------------------------------------------------------------- */
 
-.champs-serie {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: clip;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--bordure);      /* les filets entre les cases */
-}
+.entete-carte-vitesse { display: grid; gap: 4px; }
 
-@container (min-width: 560px) {
-  .champs-serie { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+/* Une barre par rep ; la première, la référence, est pleine ; un trait pointillé à sa hauteur */
+.graphique-reps { display: block; width: 100%; max-width: 520px; height: auto; }
+.graphique-reps .grille { stroke: var(--contour); stroke-width: 1; }
+.barre-rep { fill: color-mix(in srgb, var(--encre) 50%, var(--carte)); }
+.barre-reference { fill: var(--encre); }
+.trait-reference { stroke: var(--sec); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.valeur-rep { fill: var(--encre); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.graphique-reps .axe { fill: var(--sec); font-size: 13px; }
 
-.champs-serie .groupe {
-  position: relative;
-  gap: 0;
-  height: 64px;
-  background: var(--carte);
-}
+.tuiles-vitesse { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tuile-vitesse { display: grid; align-content: start; gap: 4px; padding: 14px; border-radius: var(--rond-ligne); background: var(--ligne); }
+.etiquette-tuile, .tuile-vitesse .texte-secondaire { color: var(--sec); font-size: var(--t-legende); font-variant-numeric: tabular-nums; }
+.tuile-valeur, .ecart-vitesse strong { font-size: var(--t-chiffre); font-stretch: 125%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.1; }
 
-.serie.faite .champs-serie { border-color: var(--courbe-reel); }
-.serie.faite .groupe { background: var(--bleu-clair); }
+.lignes-comparaison p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; max-width: none; padding: 10px 0; border-top: 1px solid var(--filet); font-variant-numeric: tabular-nums; }
+.ecart-vitesse { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.insecable { white-space: nowrap; }
 
-.champs-serie .etiquette {
-  position: absolute;
-  top: 7px;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  overflow: hidden;
-  padding: 0 4px;
-  font-size: var(--taille-mini);
-  line-height: 1.2;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;          /* toucher le nom, c'est toucher la case */
-}
-
-.champs-serie .champ {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  min-height: 0;
-  padding: 20px 8px 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 28px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.champs-serie .champ::placeholder {
-  font-size: var(--taille-texte);
-  font-stretch: 100%;
-  font-weight: 400;
-}
-
-.champs-serie .champ:focus,
-.champs-serie .champ:focus-visible { outline: none; }
-
-.champs-serie .groupe:has(.champ:focus) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.champs-serie .groupe:has(.en-alerte) {
-  background: var(--saumon-clair);
-}
-
-/* Champ « −  valeur  + » : les deux boutons prennent toute la hauteur de la case */
-.pas-a-pas .champ {
-  padding-inline: 44px;
-}
-
-.pas-bouton.bouton {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 2;
-  width: 44px;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--accent);
-  font-size: 24px;
-  font-weight: 400;
-}
-
-.pas-bouton[data-sens="-1"] { left: 0; }
-.pas-bouton[data-sens="1"] { right: 0; }
-.pas-bouton:focus-visible { outline-offset: -3px; }
-
-.pas-bouton.bouton:active {
-  background: var(--voile);
-  color: var(--accent);
-}
-
-.serie-alerte {
-  margin: 0;
-  white-space: pre-line;     /* une alerte par ligne */
-}
-
-/* --------------------------------------------------------------------------
-   Série mesurée : une seule ligne qui ouvre le détail (v15, voir js/vitesse.js)
-   -------------------------------------------------------------------------- */
-
-.lien-vitesse {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-s);
-  min-height: var(--zone-tactile);
-  padding: var(--espace-xs) 0;
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.lien-vitesse:active { background: var(--bleu-clair); }
-
-.lien-vitesse-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.lien-vitesse-texte strong {
-  font-size: var(--taille-petite);
-  font-weight: 600;
-}
-
-/* --------------------------------------------------------------------------
-   Détail d'une série (#/serie/…)
-   -------------------------------------------------------------------------- */
-
-.entete-carte-vitesse {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-xs);
-}
-
-/* Barres des reps : bleu ; la 1re (référence) en bleu plus soutenu ;
-   trait pointillé à sa hauteur pour voir la perte d'un coup d'œil */
-.graphique-reps {
-  display: block;
-  width: 100%;
-  max-width: 520px;
-  height: auto;
-}
-
-.graphique-reps .grille {
-  stroke: var(--bordure);
-  stroke-width: 1;
-}
-
-.barre-rep {
-  fill: color-mix(in srgb, var(--courbe-reel) 60%, var(--fond));
-}
-
-.barre-reference {
-  fill: var(--courbe-reel);
-}
-
-.trait-reference {
-  stroke: var(--texte-secondaire);
-  stroke-width: 1.5;
-  stroke-dasharray: 6 4;
-}
-
-.valeur-rep {
-  fill: var(--texte);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.graphique-reps .axe {
-  fill: var(--texte-secondaire);
-  font-size: 11px;
-}
-
-/* Deux chiffres côte à côte : perte de vitesse et moyenne */
-.tuiles-vitesse {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.tuile-vitesse {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tuile-vitesse + .tuile-vitesse {
-  padding-left: var(--espace-m);
-  border-left: 1px solid var(--voile);
-}
-
-.etiquette-tuile {
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-}
-
-.tuile-valeur,
-.ecart-vitesse strong {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-}
-
-.tuile-vitesse .texte-secondaire {
-  font-size: var(--taille-mini);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Comparaison à charge égale : aujourd'hui, puis la séance précédente */
-.lignes-comparaison p {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--espace-s);
-  max-width: none;
-  padding: var(--espace-s) 0;
-  border-bottom: 1px solid var(--voile);
-  font-variant-numeric: tabular-nums;
-}
-
-.ecart-vitesse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--espace-s);
-}
-
-/* Morceau de texte qui ne se coupe pas (ex. « 09/11 vs 02/11 ») */
-.insecable {
-  white-space: nowrap;
-}
-
-/* --------------------------------------------------------------------------
-   v22 : repères de la dernière fois, record battu, notes de séance
-   -------------------------------------------------------------------------- */
-
-.reperes {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.reperes-texte {
-  display: flex;
-  flex-direction: column;
-  font-size: var(--taille-petite);
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Le lien vers la séance d'avant : zone d'appui de 44 pt sans écarter les lignes */
-.reperes-date {
-  align-self: flex-start;
-  margin-block: -12px;
-  padding-block: 12px;
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.serie-record {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-s);
-  color: var(--accent);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.serie-record .icone {
-  flex: none;
-  stroke: currentColor;
-}
-
-.etiquette-forte {
-  font-family: var(--police-titre);
-  font-stretch: var(--etroit);
-  font-size: var(--taille-sous-titre);
-  font-weight: 800;
-  line-height: 1.1;
+@media (max-width: 359px) {
+  .serie-tete, .serie-echauffement .serie-tete { grid-template-columns: 14px 1.55fr .75fr .8fr 44px; gap: 6px; padding-left: 10px; }
+  .serie-tete .num { font-size: 21px; }
+  .pas-a-pas input { font-size: 17px; }
+  .reglage { padding-inline: 0; }
 }

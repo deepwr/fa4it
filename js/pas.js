@@ -279,7 +279,7 @@ function carteChiffres(pas, liste) {
   const complets = pas.filter(({ date }) => date >= debut && date < fin);
   const auJour = pas.find(({ date }) => date === fin);
   const meilleur = pas.filter(({ date }) => date >= debut).reduce((max, { nombre }) => Math.max(max, nombre), 0);
-  const chiffre = (etiquette, nombre) => `<div><span class="etiquette-chiffre">${etiquette}</span><strong>${nombre ? formaterMilliers(nombre) : '—'}</strong></div>`;
+  const chiffre = (etiquette, nombre) => `<div><span class="etiquette-chiffre">${etiquette}</span><strong>${nombre ? formaterMilliers(nombre) : '–'}</strong></div>`;
   return `
     <div class="chiffres-suivi">
       ${chiffre('Aujourd’hui', auJour?.nombre)}
@@ -318,7 +318,7 @@ function carteGuide(ouvert) {
           ${etape(4, 'Ajoutez l’action <strong>Texte</strong>. Insérez-y la variable <strong>Échantillons de Santé</strong> (au-dessus du clavier) et choisissez <strong>Date de début</strong>. Allez à la ligne, insérez encore <strong>Échantillons de Santé</strong> et laissez <strong>Valeur</strong>.')}
           ${etape(5, 'Ajoutez l’action <strong>Copier dans le presse-papiers</strong>. Le raccourci s’enregistre tout seul.')}
         </ol>
-        <p class="encart-bleu">Ensuite, quand vous voulez : <strong>Lancer le raccourci</strong>, revenez dans FA4IT, <strong>Coller les pas</strong>, puis touchez la bulle <strong>Coller</strong> de l’iPhone.</p>
+        <p class="encart">Ensuite, quand vous voulez : <strong>Lancer le raccourci</strong>, revenez dans FA4IT, <strong>Coller les pas</strong>, puis touchez la bulle <strong>Coller</strong> de l’iPhone.</p>
         <p class="texte-secondaire">Au premier lancement, l’iPhone montre le texte et demande s’il peut le transmettre : choisissez de toujours l’autoriser. Comparez ensuite un jour avec l’app Santé.</p>
         <p class="texte-secondaire">Si le raccourci s’arrête sur «\u00a0No Samples Found\u00a0», Raccourcis n’a pas accès aux pas (à activer dans Réglages › Confidentialité et sécurité › Santé › Raccourcis), ou l’app Santé n’en contient aucun.</p>
       </details>

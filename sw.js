@@ -8,7 +8,7 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v29';
+const VERSION = 'v30';
 const CACHE = `fa4it-${VERSION}`;
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
@@ -28,9 +28,13 @@ const FICHIERS = [
   'icons/icone-192.png',
   'icons/icone-512.png',
   'icons/favicon.png',
+  'icons/grain.png',       // v30 : la poussière de craie du fond sombre
+  'polices/archivo.woff2', // v30 : la police de l'app
   'js/app.js',
   'js/pwa.js',
   'js/ui.js',
+  'js/dessins.js',
+  'js/lampes.js',
   'js/modele.js',
   'js/db.js',
   'js/sauvegarde.js',

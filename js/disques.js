@@ -2,7 +2,7 @@
 // « Disques » (v22) : quels disques mettre de chaque côté de la barre pour une charge.
 // Une petite fenêtre s'ouvre depuis un exercice de la séance, avec un dessin de la barre
 // et les charges de l'exercice (échauffement et séries) à portée de pouce.
-// v24 : la barre de la prochaine série est aussi dessinée sur l'accueil et dans la séance.
+// v24 : la barre de la prochaine série est aussi dessinée dans la séance ; v30 : ses disques sur l'accueil.
 // v25 : une charge prescrite par le coach passe avant la charge estimée.
 //
 // Les couleurs sont celles des disques de compétition IPF (--disque-… dans styles.css).
@@ -73,23 +73,6 @@ export function prochaineCharge(exercice, estimation = null, { paliers = true } 
 
 const ecrireCharge = ({ charge, exacte }) => `${exacte ? '' : '≈\u00a0'}${formaterNombre(charge)}\u00a0kg`;
 
-const htmlCote = (cote, classe = '') => `<span class="barre-cote${classe}"><span class="barre-epaule"></span>${cote.map((d) => `<span class="plaque" data-disque="${d}"></span>`).join('')}</span>`;
-
-/** La barre entière, chargée des deux côtés, avec la charge au milieu (accueil). Vide si la charge ne va pas sur la barre. */
-export function htmlBarreChargee(suivante, nom, reglages) {
-  const { cote, manque } = montage(suivante.charge, reglages);
-  if (manque < 0) return '';
-  return `
-    <span class="barre">
-      ${htmlCote(cote, ' barre-gauche')}
-      <span class="barre-axe">
-        <span class="barre-charge">${ecrireCharge(suivante)}</span>
-        <span class="barre-libelle">${echapper(nom)}, ${suivante.libelle}</span>
-      </span>
-      ${htmlCote(cote)}
-    </span>`;
-}
-
 /** Dans la séance : une moitié de barre et les disques à mettre de chaque côté, écrits à droite. */
 export function htmlDemiBarre(suivante, reglages) {
   const fleche = '<span class="chevron" aria-hidden="true">›</span>';
@@ -100,9 +83,9 @@ export function htmlDemiBarre(suivante, reglages) {
     ? `Plus léger que la barre (${formaterNombre(reglages.barre)}\u00a0kg)`
     : cote.length > 0 ? `${cote.map(formaterNombre).join(' + ')} par côté` : 'Barre seule';
   return `
-    ${legere ? '' : `<span class="barre" aria-hidden="true"><span class="barre-axe"></span>${htmlCote(cote)}</span>`}
+    ${legere ? '' : `<span class="demi-barre" aria-hidden="true"><span class="demi-barre-butee"></span>${cote.map((d) => `<span class="plaque" data-disque="${d}"></span>`).join('')}</span>`}
     <span class="bouton-disques-texte">
-      <strong>${ecrireCharge(suivante)}</strong>
+      <strong class="num">${ecrireCharge(suivante)}</strong>
       <span>${majusculeInitiale(suivante.libelle)}</span>
       <span class="texte-secondaire">${texte}</span>
     </span>
@@ -142,8 +125,8 @@ export async function ouvrirDisques({ titre, charges, choisie, apres = null }) {
           <h2 id="titre-disques">Disques</h2>
           <p class="texte-secondaire">${echapper(titre)}</p>
         </div>
-        <button class="bouton-rond bouton-rond-plat" type="button" data-fermer aria-label="Fermer">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+        <button class="bouton-rond" type="button" data-fermer aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
         </button>
       </div>
       <div class="groupe">

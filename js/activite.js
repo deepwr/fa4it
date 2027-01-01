@@ -6,7 +6,10 @@ import { lirePas, lireSeancesLibres } from './db.js';
 import { TYPES_LIBRES, aujourdhui, nouvelId } from './modele.js';
 import { ecrireDureeSeance, iconeType, ligneSeanceLibre, totauxLibres } from './libre.js';
 import { decalerJours, miniBarres, resumePas } from './pas.js';
-import { BLANC, carteVide, dateLocale, formaterDateCourte, formaterMilliers, formaterNombre, pluriel } from './ui.js';
+import {
+  BLANC, carteVide, dateLocale, formaterDateCourte, formaterMilliers,
+  formaterNombre, pluriel, petiteUnite,
+} from './ui.js';
 
 const NB_RECENTES = 6;
 
@@ -26,7 +29,7 @@ export function texteActivite(libres, pas) {
   const dernier = pas.at(-1);
   const quand = { [aujourdhui()]: 'aujourd’hui', [decalerJours(aujourdhui(), -1)]: 'hier' }[dernier?.date];
   if (quand) morceaux.push(`${formaterMilliers(dernier.nombre)} pas ${quand}`);
-  if (morceaux.length > 0) return morceaux.map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(BLANC);   // coupure seulement entre les deux
+  if (morceaux.length > 0) return morceaux.map((morceau) => morceau.replace(' ', '\u00a0')).join(BLANC);   // une ligne chacun (voir tuile, js/accueil.js)
   return libres.length > 0 ? pluriel(libres.length, 'séance libre', 'séances libres') : 'Séances libres et pas';
 }
 
@@ -70,14 +73,14 @@ function cartePas(pas) {
 
 function carteSemaine(libres) {
   const { nombre, duree, distance } = totauxLibres(deCetteSemaine(libres));
-  const chiffre = (etiquette, valeur) => `<div><span class="etiquette-chiffre">${etiquette}</span><strong>${valeur}</strong></div>`;
+  const chiffre = (etiquette, valeur) => `<div><span class="etiquette-chiffre">${etiquette}</span><strong>${petiteUnite(String(valeur))}</strong></div>`;
   return `
     <section class="carte carte-suivi">
       <h2>Cette semaine</h2>
       <div class="chiffres-suivi">
         ${chiffre('Séances libres', nombre)}
-        ${chiffre('Durée', duree > 0 ? ecrireDureeSeance(duree) : '—')}
-        ${chiffre('Distance', distance > 0 ? `${formaterNombre(Math.round(distance * 10) / 10)}\u00a0km` : '—')}
+        ${chiffre('Durée', duree > 0 ? ecrireDureeSeance(duree) : '–')}
+        ${chiffre('Distance', distance > 0 ? `${formaterNombre(Math.round(distance * 10) / 10)}\u00a0km` : '–')}
       </div>
     </section>`;
 }

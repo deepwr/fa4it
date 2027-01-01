@@ -28,7 +28,7 @@
 
 import { lireBlocs, lireBloc, enregistrerBloc, modifierBloc, garderCopieDeSecours, lireReglage } from './db.js';
 import { nouvelId, nouveauBloc, nouvelleSerie, devinerMouvement, estFormatCompetition, aujourdhui } from './modele.js';
-import { formaterNombre, pluriel, afficherMessage, demanderDate } from './ui.js';
+import { formaterNombre, pluriel, afficherMessage, confirmer, demanderDate, prevenir } from './ui.js';
 
 // Jours d'entraînement (v20 : réglables, dans Sauvegarde › Vos réglages) :
 // le 1er jour coché est le J1 du programme, le 2e le J2, etc.
@@ -754,7 +754,7 @@ export async function importerTableau(tableau, nomOnglet, { idBloc = null, origi
         fusionner(b, programme);
       });
     }
-    window.alert([`Le bloc « ${existant.nom} » est déjà à jour : rien de nouveau dans « ${nomOnglet} ».`, ...(details.length > 0 ? ['', ...details] : [])].join('\n'));
+    await prevenir('Déjà à jour', [`Rien de nouveau dans « ${nomOnglet} » pour le bloc « ${existant.nom} ».`, ...(details.length > 0 ? ['', ...details] : [])].join('\n'));
     await allerApresImport(existant);
     return existant;
   }
@@ -762,9 +762,14 @@ export async function importerTableau(tableau, nomOnglet, { idBloc = null, origi
     ? ['', 'Séances déjà notées dans le Sheets : reprises comme faites (charge sur chaque série, RPE sur la dernière, MVBT sur chaque série).']
     : [];
   const question = existant
-    ? [`Mettre à jour le bloc « ${existant.nom} » ?`, '', ...details, ...reprise, '', 'Les séances déjà commencées ne sont jamais modifiées.']
-    : [`Créer le bloc « ${nomOnglet} » ?`, '', ...details, ...reprise];
-  if (!window.confirm(question.join('\n'))) return null;
+    ? [`Bloc « ${existant.nom} ».`, '', ...details, ...reprise, '', 'Les séances déjà commencées ne sont jamais modifiées.']
+    : [`Bloc « ${nomOnglet} ».`, '', ...details, ...reprise];
+  const accord = await confirmer({
+    titre: existant ? 'Mettre à jour ce bloc ?' : 'Créer ce bloc ?',
+    texte: question.join('\n'),
+    valider: existant ? 'Mettre à jour' : 'Créer',
+  });
+  if (!accord) return null;
 
   // 2. Application pour de vrai, après une copie de secours de toutes les données.
   await garderCopieDeSecours(origine === 'le CSV' ? `l’import du CSV « ${nomOnglet} »` : `l’import de l’onglet « ${nomOnglet} » du Sheets`);

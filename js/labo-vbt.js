@@ -18,7 +18,8 @@ import {
 import { dessinerIncrustation, departsDesPassages, coteDuPanneau, creerVideo } from './vbt-video.js';
 import { filmer, peutFilmer } from './camera.js';
 import { lireBloc, modifierBloc, lireReglage, ecrireReglage } from './db.js';
-import { echapper, afficherMessage, pluriel, formaterNombre, formaterTaille, simplifier, ponctuationSansCoupure } from './ui.js';
+import { echapper, afficherMessage, pluriel, formaterNombre, formaterTaille, simplifier, poserActions, ponctuationSansCoupure } from './ui.js';
+import { icone } from './dessins.js';
 import { telecharger } from './sauvegarde.js';
 import { allerA as allerVers } from './navigation.js';
 
@@ -77,7 +78,7 @@ function boutonVideo() {
   const filmable = peutFilmer();
   return `
     <div class="labo-source">
-      ${filmable ? '<button class="bouton" type="button" data-action="labo-filmer">Filmer</button>' : ''}
+      ${filmable ? `<button class="bouton" type="button" data-action="labo-filmer">${icone('video', 22)}Filmer</button>` : ''}
       <button class="bouton${filmable ? ' bouton-secondaire' : ''}" type="button" data-action="labo-choisir">Choisir une vidéo</button>
     </div>
     <input id="labo-fichier" type="file" accept="video/*" data-changement="labo-video" hidden>
@@ -101,26 +102,26 @@ function htmlOutil(reglages) {
       <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="labo-garder" id="labo-garder" hidden>Enregistrer ce film</button>
 
       <div class="groupe">
-        <label class="etiquette" for="labo-temps">1. Placez la vidéo juste avant la première rep</label>
+        <label class="etiquette labo-etape" for="labo-temps">1. Placez la vidéo juste avant la première rep</label>
         <input id="labo-temps" class="labo-curseur" type="range" min="0" max="1" step="0.01" value="0">
         <span id="labo-temps-texte" class="texte-secondaire">0,00 s</span>
       </div>
 
-      <p class="etiquette">2. Touchez le disque sur l’image</p>
+      <p class="etiquette labo-etape">2. Touchez le disque sur l’image</p>
 
       <div id="labo-reglage" class="groupe" hidden>
-        <p class="etiquette">3. Ajustez le cadre au bord du plus grand disque</p>
+        <p class="etiquette labo-etape">3. Ajustez le cadre au bord du plus grand disque</p>
         <canvas id="labo-loupe" class="labo-loupe"></canvas>
-        <p class="texte-secondaire">Faites glisser chaque côté bleu sur le bord de la face du disque (sans son épaisseur, visible si le téléphone est plus bas ou plus haut que la barre) ; glissez au milieu pour déplacer le cadre. Filmé de biais, le disque est un ovale : le cadre est alors plus étroit que haut, c’est normal.</p>
-        <div class="rangee">
-          <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="labo-ajuster">Ajuster au bord</button>
-          <button class="bouton bouton-petit" type="button" data-action="labo-valider">C’est bon</button>
+        <p class="texte-secondaire">Faites glisser chaque côté blanc sur le bord de la face du disque (sans son épaisseur, visible si le téléphone est plus bas ou plus haut que la barre) ; glissez au milieu pour déplacer le cadre. Filmé de biais, le disque est un ovale : le cadre est alors plus étroit que haut, c’est normal.</p>
+        <div class="labo-source">
+          <button class="bouton bouton-secondaire" type="button" data-action="labo-ajuster">Ajuster au bord</button>
+          <button class="bouton" type="button" data-action="labo-valider">C’est bon</button>
         </div>
       </div>
       <p id="labo-cale" class="texte-secondaire">Touchez d’abord le disque.</p>
 
       <div class="groupe">
-        <label class="etiquette" for="labo-diametre">4. Diamètre de ce disque</label>
+        <label class="etiquette labo-etape" for="labo-diametre">4. Diamètre de ce disque</label>
         <div class="choix">
           <select id="labo-diametre" class="champ" data-changement="vbt-reglage" data-reglage="vbtDisque">
             ${options(DISQUES, reglages.vbtDisque)}
@@ -184,9 +185,9 @@ async function ecranMesure([idBloc, idSemaine, idJour, idExercice, liste = 'seri
   return {
     titre: exercice.nom,
     html: `
+      <p class="infos"><span>${echapper(nom)}</span><span>${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</span><span>${echapper(jour.nom)}</span></p>
       <section class="carte">
-        <h2>Mesurer en vidéo, ${echapper(nom)}</h2>
-        <p class="texte-secondaire">${echapper(jour.nom)}<br>${formaterNombre(serie.charge) || '?'} kg × ${formaterNombre(serie.repetitions) || '?'}</p>
+        <h2>Mesurer en vidéo</h2>
         ${ancienne}
         <p class="texte-secondaire">Téléphone fixe, à 2,5–3 m, face au bout de la barre et à sa hauteur à mi-mouvement (vers les hanches pour le squat), disque entier visible.${peutFilmer() ? ' « Filmer » enregistre jusqu’en 1080p à 60 images/s ; évitez « Prendre une vidéo » du menu de l’iPhone, de basse qualité.' : ''} La vidéo n’est jamais envoyée. L’app garde seulement les chiffres, et seulement si vous remplissez la série.</p>
         ${boutonVideo()}
@@ -210,8 +211,7 @@ function actionsMesure(vitesse = null) {
 
 /** Met à jour les boutons du bas (écran de mesure seulement). */
 function majActions(vitesse = null) {
-  const zone = document.getElementById('actions');
-  if (etat.cible && zone) zone.innerHTML = actionsMesure(vitesse);
+  if (etat.cible) poserActions(actionsMesure(vitesse));
 }
 
 // En quittant ces écrans, on libère la vidéo de la mémoire (une analyse en cours s'arrête)
@@ -569,7 +569,7 @@ function dessinerLoupe() {
   const L = Math.round(toile.clientWidth * (window.devicePixelRatio || 1));
   if (toile.width !== L) { toile.width = L; toile.height = L; }
   const ctx = toile.getContext('2d');
-  ctx.fillStyle = couleur('--fond-video');
+  ctx.fillStyle = couleur('--noir');
   ctx.fillRect(0, 0, L, L);
 
   // Image : la zone demandée, limitée aux bords de la vidéo
@@ -589,18 +589,18 @@ function dessinerLoupe() {
   toile.dataset.zone = JSON.stringify(etat.loupe);
   toile.dataset.cadre = JSON.stringify(etat.cale);
 
-  // Cadre : ellipse saumon, côtés bleus sur toute la loupe, poignées au milieu des côtés
+  // Cadre : ellipse rouge, côtés blancs sur toute la loupe, poignées au milieu des côtés
   const X = (x) => ((x - x0) / cote) * L;
   const Y = (y) => ((y - y0) / cote) * L;
   const { x, y, a, b } = etat.cale;
   const ep = Math.max(2, L / 200);
   ctx.lineWidth = ep;
-  ctx.strokeStyle = couleur('--saumon');
+  ctx.strokeStyle = couleur('--trait-video');
   ctx.beginPath();
   ctx.ellipse(X(x), Y(y), (b / cote) * L, (a / cote) * L, 0, 0, 2 * Math.PI);
   ctx.stroke();
 
-  ctx.strokeStyle = couleur('--bleu');
+  ctx.strokeStyle = couleur('--craie');
   ctx.lineWidth = ep * 0.8;
   ctx.setLineDash([ep * 4, ep * 3]);
   ctx.beginPath();
@@ -612,14 +612,14 @@ function dessinerLoupe() {
   for (const [u, v] of [[X(x), Y(y - a)], [X(x), Y(y + a)], [X(x - b), Y(y)], [X(x + b), Y(y)]]) {
     ctx.beginPath();
     ctx.arc(u, v, ep * 4, 0, 2 * Math.PI);
-    ctx.fillStyle = couleur('--bleu');
+    ctx.fillStyle = couleur('--craie');
     ctx.fill();
     ctx.lineWidth = ep;
-    ctx.strokeStyle = couleur('--sur-video');
+    ctx.strokeStyle = couleur('--noir');
     ctx.stroke();
   }
   // Centre
-  ctx.strokeStyle = couleur('--saumon');
+  ctx.strokeStyle = couleur('--trait-video');
   ctx.lineWidth = ep;
   ctx.beginPath();
   ctx.moveTo(X(x) - ep * 4, Y(y)); ctx.lineTo(X(x) + ep * 4, Y(y));
@@ -645,24 +645,24 @@ function dessiner(jusquA = null) {
 
   if (etat.cale && !etat.analyse) {
     ctx.lineWidth = epaisseur;
-    ctx.strokeStyle = couleur('--saumon');
+    ctx.strokeStyle = couleur('--trait-video');
     ctx.beginPath();
     ctx.ellipse(etat.cale.x, etat.cale.y, etat.cale.b, etat.cale.a, 0, 0, 2 * Math.PI);
     ctx.stroke();
-    ctx.fillStyle = couleur('--saumon');
+    ctx.fillStyle = couleur('--trait-video');
     ctx.beginPath();
     ctx.arc(etat.cale.x, etat.cale.y, epaisseur * 1.5, 0, 2 * Math.PI);
     ctx.fill();
   }
 
-  // Trajectoire : bleu = descente, saumon = montée
+  // Trajectoire : blanc = descente, rouge = montée
   const tr = etat.analyse?.resultat?.trajectoire;
   if (tr) {
     ctx.lineWidth = epaisseur * 1.3;
     ctx.lineCap = 'round';
     for (let i = 1; i < tr.t.length; i += 1) {
       if (jusquA !== null && tr.t[i] > jusquA) break;
-      ctx.strokeStyle = tr.montee[i] ? couleur('--saumon') : couleur('--bleu');
+      ctx.strokeStyle = tr.montee[i] ? couleur('--trait-video') : couleur('--craie');
       ctx.beginPath();
       ctx.moveTo(tr.x[i - 1], tr.y[i - 1]);
       ctx.lineTo(tr.x[i], tr.y[i]);
@@ -671,9 +671,9 @@ function dessiner(jusquA = null) {
   }
 }
 
-/** Couleurs de l'incrustation : celles du logo, les mêmes en clair et en sombre. */
+/** Couleurs de l'incrustation et de la trajectoire : celles du logo, les mêmes en clair et en sombre. */
 function couleursIncrustation() {
-  return { bleu: couleur('--bleu'), saumon: couleur('--saumon'), encre: couleur('--fond-video'), blanc: couleur('--sur-video') };
+  return { rouge: couleur('--disque-25'), trait: couleur('--trait-video'), craie: couleur('--craie'), noir: couleur('--noir') };
 }
 
 function effacerIncrustation() {
@@ -730,7 +730,7 @@ async function analyser() {
         // Suivi en direct : le contour calé suit le disque
         ctx.clearRect(0, 0, dessin.width, dessin.height);
         ctx.lineWidth = Math.max(2, dessin.width / 160);
-        ctx.strokeStyle = couleur('--saumon');
+        ctx.strokeStyle = couleur('--trait-video');
         ctx.beginPath();
         ctx.ellipse(x, y, depart.b, depart.a, 0, 0, 2 * Math.PI);
         ctx.stroke();
@@ -818,8 +818,9 @@ function afficherResultats() {
     ${reps.length === 0
       ? '<p class="alerte">Aucune rep trouvée. Vérifiez que le disque est bien suivi en revoyant la vidéo, ou placez le départ plus tôt.</p>'
       : `
-        <p>Vitesse moyenne de la série : <strong>${moyenne !== null ? `${format(moyenne)} m/s` : '—'}</strong>
-          <span class="texte-secondaire">(moyenne des reps${avecDouteuses ? ', sans celles à vérifier' : ''} ; c’est la valeur qui ${etat.cible ? 'ira' : 'irait'} dans la série)</span></p>
+        <p class="labo-vitesse"><span class="texte-secondaire">Vitesse moyenne de la série</span>
+          <span class="num">${moyenne !== null ? `${format(moyenne)} <small>m/s</small>` : '–'}</span>
+          <span class="texte-secondaire">Moyenne des reps${avecDouteuses ? ', sans celles à vérifier' : ''} : c’est la valeur qui ${etat.cible ? 'ira' : 'irait'} dans la série.</span></p>
         <div class="tableau-defilant">
           <table class="table-labo">
             <thead><tr><th scope="col">Rep</th><th scope="col">Moy.</th><th scope="col">Max</th><th scope="col">Ampl.</th><th scope="col">Durée</th><th scope="col">Suivi</th></tr></thead>

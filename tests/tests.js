@@ -13,6 +13,8 @@ import { resultats, suivre } from '../js/vbt-analyse.js';
 import { etatALInstant, departsDesPassages, coteDuPanneau, dessinerIncrustation, tailleDeSortie, reglagesDeLEncodeur } from '../js/vbt-video.js';
 import { ecrireMp4, lireMp4, lecteurDOctets, remettreAuPropre } from '../js/mp4.js';
 import { filmer } from '../js/camera.js';
+import { htmlSemaines, montrerSemaineValidee, semaineComplete } from '../js/lampes.js';
+import { confirmer, htmlNom, petiteUnite } from '../js/ui.js';
 
 function egal(obtenu, attendu, quoi) {
   const [a, b] = [JSON.stringify(obtenu), JSON.stringify(attendu)];
@@ -280,11 +282,11 @@ const TESTS = {
       const ecrits = [];
       ctx.fillText = (texte) => ecrits.push(texte);
       const reps = [{ debut: 1, fin: 2, vitesseMoyenne: 0.43 }];
-      dessinerIncrustation(ctx, 480, 854, 3, { reps, cote: 'gauche', charge }, { bleu: 'blue', saumon: 'pink', encre: 'black', blanc: 'white' });
+      dessinerIncrustation(ctx, 480, 854, 3, { reps, cote: 'gauche', charge }, { rouge: 'red', trait: 'pink', craie: 'white', noir: 'black' });
       return ecrits;
     };
-    egal(textes(92.5), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s', '92,5 kg'], 'charge notée');
-    egal(textes(null), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s'], 'charge non notée');
+    egal(textes(92.5), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s', '92,5 kg', 'FA', 'IT'], 'charge notée');
+    egal(textes(null), ['Reps', '1', '/1', 'Vitesse moyenne', '0,43', 'm/s', 'FA', 'IT'], 'charge non notée');
   },
 
   'Vidéo créée : jamais plus de 1080p, côtés pairs': () => {
@@ -401,6 +403,50 @@ const TESTS = {
     const { reps, interrompu } = resultats(suivi, cadre, 0.45);
     egal([reps.length, interrompu], [2, null], 'reps et arrêt');
     for (const rep of reps) proche(rep.amplitude, 0.5, 0.01, 'course');
+  },
+
+  'les lampes s’allument quand toutes les séances de la semaine sont faites, pas avant (v30)': () => {
+    const { nouveau, jours } = bloc(70, 75, 80);
+    const [semaine] = nouveau.semaines;
+    const allumees = () => {
+      const page = document.createElement('div');
+      page.innerHTML = htmlSemaines(nouveau);
+      return [semaineComplete(semaine), page.querySelectorAll('.lampes.on').length, page.querySelectorAll('.batons i:not(.non)').length,
+        page.querySelector('[role="img"]').getAttribute('aria-label')];
+    };
+    egal(allumees(), [false, 0, 0, 'Semaine 1, 0 séance faite sur 3'], 'rien de fait');
+    jours[0].dateRealisee = jours[1].dateRealisee = '2030-01-07';
+    egal(allumees(), [false, 0, 2, 'Semaine 1, 2 séances faites sur 3'], 'deux séances sur trois');
+    cocher(jours[2], jours[2].exercices[0].series[0]);
+    egal(semaineComplete(semaine), false, 'troisième séance commencée');
+    jours[2].dateRealisee = '2030-01-11';
+    egal(allumees(), [true, 1, 3, 'Semaine 1, 3 séances faites sur 3, semaine validée'], 'tout est fait');
+    egal(semaineComplete(nouvelleSemaine(2)), false, 'une semaine vide');
+  },
+
+  '« Semaine validée » et les questions rendent la main quand on les ferme (v30)': async () => {
+    const { nouveau } = bloc(70);
+    const ferme = montrerSemaineValidee(nouveau.semaines[0]);
+    const boite = document.querySelector('dialog.valide');
+    egal([boite.open, boite.querySelector('h2').textContent], [true, 'Semaine\u00a01 validée'], 'écran');
+    boite.querySelector('button').click();
+    await ferme;
+    egal(document.querySelectorAll('dialog').length, 0, 'fenêtres laissées ouvertes');
+    for (const [valeur, attendu] of [['ok', true], ['', false]]) {
+      const reponse = confirmer({ titre: 'Supprimer <b>ce</b> bloc ?', texte: 'Essai' });
+      const question = document.querySelector('dialog');
+      egal(question.querySelector('b'), null, 'le titre n’est pas lu comme du HTML');
+      const boutons = [...question.querySelectorAll('button')];
+      (valeur === 'ok' ? boutons.at(-1) : boutons[0]).click();
+      egal(await reponse, attendu, valeur === 'ok' ? 'valider' : 'annuler');
+    }
+  },
+
+  'les noms et les charges restent du texte, même avec des signes HTML (v30)': () => {
+    egal(petiteUnite('133,2 kg'), '133,2\u00a0<small>kg</small>', 'unité');
+    egal(petiteUnite('0,46 m/s'), '0,46\u00a0<small>m/s</small>', 'vitesse');
+    egal(petiteUnite('<i>–'), '&lt;i&gt;–', 'sans unité');
+    egal(htmlNom('J1 – Squat/<b>Bench'), 'J1\u00a0–\u00a0Squat/<wbr>&lt;b&gt;Bench', 'nom de séance');
   },
 };
 

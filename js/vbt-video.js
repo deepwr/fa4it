@@ -8,6 +8,7 @@
 import { lireMp4, ecrireMp4, lecteurDOctets } from './mp4.js';
 import { allerA, estimerCadence } from './vbt-analyse.js';
 import { formaterNombre } from './ui.js';
+import { TRACE_4 } from './dessins.js';
 
 /* ==========================================================================
    1. Ce qu'il faut montrer à un instant donné (sans dessin : voir tests/)
@@ -59,13 +60,13 @@ export function coteDuPanneau(trajectoire, disque, l, h) {
    2. Le dessin
    ========================================================================== */
 
-const POLICE = '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif';
+const POLICE = 'Archivo, -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
 
 /**
- * Une toile dont les textes sont en lettres étroites, comme les chiffres de l'app. Safari prend la largeur
+ * Une toile dont les textes sont en lettres larges, comme les nombres de l'app. Safari prend la largeur
  * des lettres dans le style de la toile, et seulement si elle est dans la page : on l'y met, invisible.
  */
-function toileEtroite(l, h) {
+function toileLarge(l, h) {
   const toile = document.createElement('canvas');
   toile.width = l;
   toile.height = h;
@@ -75,19 +76,10 @@ function toileEtroite(l, h) {
   return toile;
 }
 
-// Le logo FA4IT, comme en haut de l'accueil (index.html) : 3706 × 1000
-const LOGO = {
-  largeur: 3706,
-  hauteur: 1000,
-  lettres: 'M0 0L600 0L600 264L264 264L264 400L540 400L540 638L264 638L264 1000L0 1000ZM710 1000L710 440L1150 0L1470 0L1470 1000L1206 1000L1206 790L974 790L974 1000ZM974 549L1206 317L1206 560L974 560ZM2612 0L2876 0L2876 1000L2612 1000ZM2986 0L3706 0L3706 264L3478 264L3478 1000L3214 1000L3214 264L2986 264Z',
-  saumon: 'M1552 696L1873 696L2249 321L2249 0Z',
-  bleu: 'M2249 433L2512 433L2512 696L2249 696L2249 1000L1985 1000L1985 696Z',
-};
-
 /** Tailles du panneau ; « u » vaut un centième du petit côté de l'image. */
 function mesuresDuPanneau(l, h) {
   const u = Math.min(l, h) / 100;
-  return { u, marge: 4 * u, compteur: 16 * u, largeur: 45 * u, cases: 15 * u, hauteur: 22 * u };
+  return { u, marge: 4 * u, compteur: 16 * u, largeur: 56 * u, cases: 16 * u, hauteur: 23.5 * u };
 }
 
 const ecrireVitesse = (rep) => `${rep.douteuse ? '≈' : ''}${rep.vitesseMoyenne.toFixed(2).replace('.', ',')}`;
@@ -96,14 +88,14 @@ const ecrireVitesse = (rep) => `${rep.douteuse ? '≈' : ''}${rep.vitesseMoyenne
  * Dessine l'incrustation sur une image de l × h pixels, à l'instant « temps ».
  * donnees  : { reps, trajectoire, departs, cote, largeur, charge } — « largeur » : celle de l'image d'analyse,
  *            dans laquelle sont exprimés les points de la trajectoire ; « charge » : en kg, ou null ;
- * couleurs : { bleu, saumon, encre, blanc }.
+ * couleurs : { rouge, trait, craie, noir } — « trait » : la montée de la barre, un rouge plus clair.
  */
 export function dessinerIncrustation(ctx, l, h, temps, donnees, couleurs, { avecTrajectoire = true } = {}) {
   if (avecTrajectoire && donnees.trajectoire) dessinerTrajectoire(ctx, l, temps, donnees, couleurs);
   dessinerPanneau(ctx, l, h, etatALInstant(donnees.reps, temps), donnees, couleurs);
 }
 
-/** Trajectoire de la rep en cours : bleu = descente, saumon = montée. */
+/** Trajectoire de la rep en cours : blanc = descente, rouge = montée. */
 function dessinerTrajectoire(ctx, l, temps, { trajectoire, departs, largeur }, couleurs) {
   const { t, x, y, montee } = trajectoire;
   const depart = departs.findLast((d) => d <= temps);
@@ -116,11 +108,11 @@ function dessinerTrajectoire(ctx, l, temps, { trajectoire, departs, largeur }, c
   // Un contour foncé dessous, pour que la ligne se voie aussi sur un mur blanc
   for (const contour of [true, false]) {
     ctx.lineWidth = contour ? epaisseur * 1.6 : epaisseur;
-    ctx.globalAlpha = contour ? 0.35 : 1;
+    ctx.globalAlpha = contour ? 0.45 : 1;
     let i = Math.max(1, t.findIndex((ti) => ti >= depart) + 1);
     while (i < t.length && t[i] <= temps) {
       const sens = montee[i];
-      ctx.strokeStyle = contour ? couleurs.encre : couleurs[sens ? 'saumon' : 'bleu'];
+      ctx.strokeStyle = contour ? couleurs.noir : couleurs[sens ? 'trait' : 'craie'];
       ctx.beginPath();
       ctx.moveTo(x[i - 1] * e, y[i - 1] * e);
       while (i < t.length && t[i] <= temps && montee[i] === sens) {
@@ -133,7 +125,7 @@ function dessinerTrajectoire(ctx, l, temps, { trajectoire, departs, largeur }, c
   ctx.restore();
 }
 
-/** Le panneau : compteur de reps sur fond bleu, vitesse de la dernière rep ; dessous, le logo et la charge. */
+/** Le panneau : compteur de reps sur fond rouge, vitesse de la dernière rep ; dessous, le logo et la charge. */
 function dessinerPanneau(ctx, l, h, { faites, total, rep, depuis }, { cote, charge }, couleurs) {
   const { u, marge, compteur, largeur, cases, hauteur } = mesuresDuPanneau(l, h);
   // La nouvelle valeur arrive un peu plus grande, puis se pose (0,3 s)
@@ -157,53 +149,65 @@ function dessinerPanneau(ctx, l, h, { faites, total, rep, depuis }, { cote, char
       p += largeurs[i] * e + blanc;
     });
   };
-  if ('fontStretch' in ctx) ctx.fontStretch = 'condensed';   // les navigateurs qui le proposent
+  if ('fontStretch' in ctx) ctx.fontStretch = 'semi-expanded';   // les navigateurs qui le proposent
   ctx.translate(cote === 'droite' ? l - marge - largeur : marge, h - marge - hauteur);
   ctx.beginPath();
-  ctx.roundRect(0, 0, largeur, hauteur, 1.2 * u);
+  ctx.roundRect(0, 0, largeur, hauteur, 5 * u);
   ctx.clip();
-  ctx.globalAlpha = 0.88;
-  ctx.fillStyle = couleurs.encre;
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = couleurs.noir;
   ctx.fillRect(0, 0, largeur, hauteur);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = couleurs.bleu;
+  ctx.fillStyle = couleurs.rouge;
   ctx.fillRect(0, 0, compteur, cases);
   ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = couleurs.craie;
 
   // Compteur « 2/5 » : le nombre de reps finies, en grand
-  const bord = 2 * u;
-  const base = 12.7 * u;
-  ctx.fillStyle = couleurs.encre;
-  ecrire(bord, 4.4 * u, compteur - 2 * bord, [['Reps', 3.4 * u, 600]]);
-  ecrire(bord, base, compteur - 2 * bord, [[String(faites), 9.6 * u, 800], [`/${total}`, 5 * u, 700]], elan);
+  const bord = 2.6 * u;
+  const base = 13.3 * u;
+  ecrire(bord + 0.4 * u, 5 * u, compteur - 2 * bord, [['Reps', 3.3 * u, 600]]);
+  ecrire(bord, base, compteur - 2 * bord, [[String(faites), 8.8 * u, 900], [`/${total}`, 4.6 * u, 700]], elan);
 
   // Vitesse moyenne de la dernière rep finie
-  const x = compteur + bord;
+  const x = compteur + 2.4 * u;
   const place = largeur - x - bord;
-  ctx.fillStyle = couleurs.blanc;
-  ecrire(x, 4.4 * u, place, [['Vitesse moyenne', 3.4 * u, 600]]);
+  ecrire(x, 5 * u, place, [['Vitesse moyenne', 3.3 * u, 600]]);
   if (rep) {
-    ecrire(x, base, place, [[ecrireVitesse(rep), 9.6 * u, 800], ['m/s', 5 * u, 700]], elan);
+    ecrire(x, base, place, [[ecrireVitesse(rep), 8.8 * u, 900], ['m/s', 4.4 * u, 700]], elan);
   } else {
     ctx.globalAlpha = 0.5;
     ctx.fillRect(x, base - 3.8 * u, 5 * u, 0.9 * u);   // tiret : pas encore de vitesse
     ctx.globalAlpha = 1;
   }
 
-  // Charge de la série, sur la même ligne et de la même hauteur que le logo (rien si elle n'est pas notée)
-  const logo = { y: cases + 1.7 * u, hauteur: 3.6 * u };
-  if (charge) ecrire(x, logo.y + logo.hauteur, place, [[`${formaterNombre(charge)} kg`, 5 * u, 700]]);
+  // Charge de la série, à droite du logo (rien si elle n'est pas notée)
+  const ligne = cases + 5.2 * u;
+  if (charge) {
+    const texte = `${formaterNombre(charge)} kg`;
+    ctx.font = `750 ${4.4 * u}px ${POLICE}`;
+    ctx.fillText(texte, largeur - bord - ctx.measureText(texte).width, ligne);
+  }
+  dessinerLogo(ctx, bord, ligne, 3.9 * u, couleurs);
+  ctx.restore();
+}
 
-  // Logo
-  const e = logo.hauteur / LOGO.hauteur;
-  ctx.translate(bord, logo.y);
-  ctx.scale(e, e);
-  ctx.fillStyle = couleurs.blanc;
-  ctx.fill(new Path2D(LOGO.lettres), 'evenodd');
-  ctx.fillStyle = couleurs.saumon;
-  ctx.fill(new Path2D(LOGO.saumon));
-  ctx.fillStyle = couleurs.bleu;
-  ctx.fill(new Path2D(LOGO.bleu));
+/** Le logo FA4IT : les lettres, et le 4 sur son disque rouge (les mêmes tracés que dans js/dessins.js). */
+function dessinerLogo(ctx, x, y, taille, couleurs) {
+  ctx.font = `900 ${taille}px ${POLICE}`;
+  ctx.fillStyle = couleurs.craie;
+  ctx.fillText('FA', x, y);
+  const disque = { x: x + ctx.measureText('FA').width + 0.08 * taille, cote: 1.1 * taille };
+  ctx.fillText('IT', disque.x + disque.cote + 0.08 * taille, y);
+  ctx.save();
+  ctx.translate(disque.x, y - 0.35 * taille - disque.cote / 2);   // centré sur la hauteur des lettres
+  ctx.scale(disque.cote / 100, disque.cote / 100);
+  ctx.fillStyle = couleurs.rouge;
+  ctx.beginPath();
+  ctx.arc(50, 50, 50, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillStyle = couleurs.craie;
+  ctx.fill(new Path2D(TRACE_4), 'evenodd');
   ctx.restore();
 }
 
@@ -371,7 +375,7 @@ export async function creerVideo({ fichier, video, dessiner, jusquA = 0, avancer
 
 /** Dessine et compresse toutes les images. Renvoie de quoi écrire la piste vidéo, ou null si on l'a arrêtée. */
 async function encoder({ video, images, rotation, dessiner, jusquA, avancer, arret, l, h, reglages }) {
-  const toile = toileEtroite(l, h);
+  const toile = toileLarge(l, h);
   const ctx = toile.getContext('2d', { alpha: false });
   const produites = [];
   let description = null;

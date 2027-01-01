@@ -1,23 +1,24 @@
-// FA 4 IT — js/navigation.js (v19)
+// FA 4 IT — js/navigation.js (v19, transitions refaites en v30)
 // Les déplacements d'un écran à l'autre :
 // 1. la « pile » des écrans visités, comme un paquet de cartes : chaque nouvel écran
 //    se pose sur le dessus ; revenir en arrière retire la carte du dessus ;
-// 2. les transitions (View Transitions de Safari) : glisser, fondu, tuile qui s'agrandit ;
-// 3. le bouton ‹ du bas, qui ramène à l'écran d'où l'on vient et porte son nom ;
+// 2. les transitions : un écran s'ouvre en cercle depuis l'endroit touché, comme un disque,
+//    et s'y referme au retour ; les onglets glissent vers la gauche ou la droite ;
+// 3. le bouton de retour, en haut à gauche, qui ramène à l'écran d'où l'on vient ;
 // 4. le geste de retour : glisser le doigt depuis le bord gauche de l'écran.
-// Rien n'est animé si l'iPhone a le réglage « Réduire les animations ».
+// Avec le réglage « Réduire les animations » de l'iPhone, il ne reste qu'un fondu très court.
 
 import { ecrireTitre, suivreDefilement } from './ui.js';
 
 const racine = document.documentElement;
 const CLE_PILE = 'fa4it-pile';   // la pile est gardée le temps que l'app reste ouverte
-const DUREE_GLISSE = 300;         // en millisecondes : la même que --duree-glisse dans styles.css
 const BORD = 24;                  // largeur (px) de la bande du bord gauche où le geste commence
 
 /* ==========================================================================
    1. La pile des écrans
    Chaque étape de l'historique porte son numéro (history.state.n).
-   pile[n] = { h: adresse, titre, defilement, ouverts, viaTuile }
+   pile[n] = { h: adresse, titre, defilement, ouverts, point }
+   point = [x, y] : l'endroit de l'écran d'où il s'est ouvert
    ========================================================================== */
 
 let pile = [];
@@ -73,7 +74,7 @@ function restaurerPosition(entree) {
   suivreDefilement();
 }
 
-/** Le titre de l'écran affiché (pour le bouton ‹ de l'écran suivant). */
+/** Le titre de l'écran affiché (pour le bouton de retour de l'écran suivant). */
 export function noterTitre(titre) {
   if (!pile[courant]) return;
   pile[courant].titre = titre;
@@ -81,8 +82,8 @@ export function noterTitre(titre) {
 }
 
 /* --------------------------------------------------------------------------
-   Ce que l'on vient de toucher (menu, tuile, ⌂) : noté au moment du toucher,
-   lu quand l'adresse change, pour choisir la bonne transition.
+   Ce que l'on vient de toucher (onglet, retour, autre lien) : noté au moment du toucher,
+   lu quand l'adresse change, pour choisir la bonne transition et savoir d'où elle part.
    -------------------------------------------------------------------------- */
 
 let indice = null;
@@ -117,39 +118,33 @@ export function noterChangementAdresse() {
   const ecranQuitte = pile[quitte];
   sauverPosition(quitte);
   const touche = lireIndice();
+  const point = touche?.point ?? null;
   let type;
   let restaurer = false;
+  let depart = point;   // le centre du cercle
 
   if (!Number.isInteger(n)) {
     // Nouvelle étape (lien, bouton) : elle se pose sur le dessus de la pile
     courant = quitte + 1;
     history.replaceState({ n: courant }, '');
     pile.length = courant;
-    pile[courant] = { h: location.hash, viaTuile: touche?.type === 'tuile' ? touche.href : null };
-    type = { fondu: 'fondu', tuile: 'tuile', accueil: 'arriere', retour: 'arriere' }[touche?.type] ?? 'avant';
+    pile[courant] = { h: location.hash, point };
+    type = { onglet: 'onglet', retour: 'arriere' }[touche?.type] ?? 'avant';
   } else {
     // Retour (ou avance) dans l'historique : on retrouve l'écran tel qu'on l'avait laissé
     courant = n;
     pile[courant] = { ...(pile[courant] ?? {}), h: location.hash };
-    restaurer = true;
-    if (n < quitte) {
-      type = n === quitte - 1 && ecranQuitte?.viaTuile && estAccueil(location.hash) ? 'tuile-retour' : 'arriere';
-    } else {
-      type = 'avant';
-    }
+    restaurer = touche?.type !== 'onglet';
+    type = touche?.type === 'onglet' ? 'onglet' : n < quitte ? 'arriere' : 'avant';
+    depart = n < quitte ? ecranQuitte?.point : pile[courant].point;   // il se referme là où il s'était ouvert
   }
   ecrirePile();
   const sansAnimationIci = animeParSafari;
   animeParSafari = false;
-  return {
-    type: sansAnimationIci ? null : type,
-    tuile: touche?.type === 'tuile' ? touche.element : null,
-    viaTuile: ecranQuitte?.viaTuile ?? null,
-    restaurer,
-  };
+  return { type: sansAnimationIci ? null : type, point: depart, duDisque: touche?.duDisque === true, restaurer };
 }
 
-let ligneAMontrer = null;   // une série à remettre à l'écran après le retour (‹ Séance)
+let ligneAMontrer = null;   // une série à remettre à l'écran après le retour (bouton de retour)
 
 /** Remet l'écran affiché dans la position gardée (après un retour). */
 export function restaurerPositionCourante() {
@@ -165,7 +160,7 @@ export function restaurerPositionCourante() {
 
 /**
  * Pour le code des écrans : aller à une adresse. Si c'est l'écran d'où l'on vient,
- * on y revient (comme ‹), sinon on pose un nouvel écran.
+ * on y revient (comme le bouton de retour), sinon on pose un nouvel écran.
  */
 export function allerA(adresse) {
   if (pile[courant - 1]?.h === adresse) {
@@ -173,6 +168,13 @@ export function allerA(adresse) {
   } else {
     location.hash = adresse;
   }
+}
+
+/** Fin d'un écran (v30) : revient à l'accueil ou à « adresse » si l'on en vient, sinon va à « adresse ». */
+export function quitterVers(adresse) {
+  const avant = pile[courant - 1]?.h;
+  if (avant !== undefined && estAccueil(avant)) window.history.back();
+  else allerA(adresse);
 }
 
 /** Change l'adresse de l'écran affiché sans créer d'étape (ex. autre charge dans « Évolution »). */
@@ -187,106 +189,162 @@ export function remplacerAdresse(adresse) {
    2. Les transitions
    ========================================================================== */
 
-/** Vrai si l'on ne doit rien animer (iPhone réglé sur « Réduire les animations »). */
+/** Vrai si rien ne doit bouger (iPhone réglé sur « Réduire les animations »). */
 export function sansAnimation() {
-  return typeof document.startViewTransition !== 'function'
+  return typeof Element.prototype.animate !== 'function'
     || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 const page = () => document.getElementById('page');
 
-// Pendant l'agrandissement d'une tuile, la page est coupée au bas de l'écran :
-// on n'agrandit que ce qui se voit.
-function bornerPage(oui) {
-  const element = page();
-  if (!element) return;
-  if (oui) {
-    const haut = element.getBoundingClientRect().top;
-    element.style.maxHeight = `${Math.max(0, window.innerHeight - haut)}px`;
-    element.style.overflow = 'hidden';
-    element.style.viewTransitionName = 'tuile';
-  } else {
-    element.style.maxHeight = '';
-    element.style.overflow = '';
-    element.style.viewTransitionName = '';
-  }
-}
+const DUREES = { avant: 620, arriere: 480, entree: 360, attente: 110, sortie: 150, fondu: 160, geste: 320 };   // en millisecondes
+const REGULIER = 'cubic-bezier(.45, 0, .55, 1)';   // le cercle : même vitesse au départ et à l'arrivée, pour qu'on le voie
+const POSE = 'cubic-bezier(.33, 1, .68, 1)';        // les onglets : arrivée douce
+const LISERE = 12;                                  // épaisseur du bord rouge du cercle, comme celui du disque
+const RECUL = 'scale(.95)';                         // l'écran du dessous recule un peu
 
-/** La couleur de départ (ou d'arrivée) de la tuile : bleue pour Séance, blanche pour les autres. */
-function couleurTuile(tuile) {
-  racine.style.setProperty('--tuile-couleur', getComputedStyle(tuile).backgroundColor);
-}
-
-const trouverTuile = (href) => [...document.querySelectorAll('#ecran .tuile')].find((t) => t.getAttribute('href') === href) ?? null;
-
-let jeton = 0;   // numéro de la transition en cours (une nouvelle remplace l'ancienne)
+let finir = null;   // termine tout de suite la transition en cours
 
 /**
- * Change d'écran : « appliquer » remplace le contenu. Avec une transition, Safari
- * photographie l'écran d'avant, appelle « appliquer », puis anime de l'un à l'autre.
- * Types : avant, arriere, fondu, tuile, tuile-retour (null = sans animation).
+ * Met l'écran affiché de côté, dans une copie posée par-dessus la page : ses éléments y sont
+ * déplacés (pas copiés), et « page » est prête pour l'écran suivant.
  */
-export async function jouerTransition(type, appliquer, { tuile = null, viaTuile = null } = {}) {
-  if (!type || sansAnimation()) {
+function mettreDeCote() {
+  const origine = page();
+  const ecran = document.getElementById('ecran');
+  const fantome = document.createElement('div');
+  fantome.className = 'fantome';
+  fantome.inert = true;
+  const copie = origine.cloneNode(false);
+  copie.append(...[...origine.children].map((enfant) => enfant.cloneNode(enfant !== ecran)));
+  copie.removeAttribute('id');
+  copie.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+  copie.style.paddingBottom = getComputedStyle(origine).paddingBottom;
+  const contenu = copie.lastElementChild;
+  const defilement = window.scrollY;
+  contenu.append(...ecran.childNodes);
+  fantome.append(copie);
+  origine.after(fantome);   // après « page » : getElementById trouve d'abord le nouvel écran
+  fantome.scrollTop = defilement;
+  return { fantome, copie, contenu };
+}
+
+/** Un point de l'écran, vu depuis le coin d'un élément. */
+function pointDans(element, [x, y]) {
+  const cadre = element.getBoundingClientRect();
+  return `${x - cadre.left}px ${y - cadre.top}px`;
+}
+
+const milieu = () => [window.innerWidth / 2, window.innerHeight / 2];
+
+/** La place de la page en cours dans le menu : pour savoir si l'on va vers la droite ou vers la gauche. */
+const rangDansLeMenu = () => [...document.querySelectorAll('.menu-lien')].findIndex((lien) => lien.hasAttribute('aria-current'));
+
+/**
+ * Change d'écran : « appliquer » remplace le contenu. L'ancien écran reste à côté le temps de
+ * l'animation ; le nouveau est déjà le vrai : on peut le toucher et le faire défiler tout de suite.
+ * Types : avant, arriere, onglet (null = sans animation).
+ */
+export async function jouerTransition(type, appliquer, { point = null, duDisque = false } = {}) {
+  finir?.();
+  if (!type) {
     appliquer();
     return;
   }
-  if (type === 'tuile' && !tuile) type = 'avant';
-  const mon = ++jeton;
-  racine.dataset.transition = type;
-  if (tuile) {
-    tuile.style.viewTransitionName = 'tuile';
-    couleurTuile(tuile);
-  }
-  if (type === 'tuile-retour') bornerPage(true);
-  let tuileArrivee = null;
-
-  const transition = document.startViewTransition(() => {
-    if (tuile) tuile.style.viewTransitionName = '';
-    if (type === 'tuile-retour') bornerPage(false);
+  if (sansAnimation()) {
     appliquer();
-    if (type === 'tuile') bornerPage(true);
-    if (type === 'tuile-retour') {
-      tuileArrivee = trouverTuile(viaTuile);
-      if (tuileArrivee) {
-        tuileArrivee.style.viewTransitionName = 'tuile';
-        couleurTuile(tuileArrivee);
-      }
-    }
-  });
-  try {
-    await transition.finished;
-  } catch {
-    /* transition interrompue par une autre : rien à faire */
-  } finally {
-    if (tuileArrivee) tuileArrivee.style.viewTransitionName = '';
-    if (mon === jeton) {
-      bornerPage(false);
-      delete racine.dataset.transition;
-    }
+    page().animate?.([{ opacity: 0 }, { opacity: 1 }], DUREES.fondu);
+    poserFocus();
+    return;
   }
+
+  const rangAvant = rangDansLeMenu();
+  const { fantome } = mettreDeCote();
+  appliquer();
+  poserFocus();
+  const nouveau = page();
+  const animations = [];
+  let anneau = null;
+
+  if (type === 'onglet') {
+    const sens = rangDansLeMenu() >= rangAvant ? 1 : -1;
+    nouveau.classList.add('dessus');
+    animations.push(
+      nouveau.animate([{ opacity: 0, transform: `translateX(${64 * sens}px)` }, { opacity: 1, transform: 'none' }],
+        { duration: DUREES.entree, delay: DUREES.attente, easing: POSE, fill: 'backwards' }),
+      fantome.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-32 * sens}px)` }],
+        { duration: DUREES.sortie, easing: POSE, fill: 'forwards' }),
+    );
+  } else {
+    const ouvre = type === 'avant';
+    const centre = point ?? milieu();
+    const [x, y] = centre;
+    const rayon = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) + 10;
+    const dessus = ouvre ? nouveau : fantome;
+    const dessous = ouvre ? fantome : nouveau;
+    const options = { duration: ouvre ? DUREES.avant : DUREES.arriere, easing: REGULIER, fill: 'both', direction: ouvre ? 'normal' : 'reverse' };
+    const cercle = (element, de, a) => {
+      const ou = pointDans(element, centre);
+      return element.animate([{ clipPath: `circle(${de}px at ${ou})` }, { clipPath: `circle(${a}px at ${ou})` }], options);
+    };
+    anneau = document.createElement('div');
+    anneau.className = 'anneau';
+    fantome.after(anneau);
+    dessus.classList.add('dessus');
+    dessous.style.transformOrigin = pointDans(dessous, milieu());
+    animations.push(
+      cercle(dessus, ouvre ? 24 : 0, rayon),
+      cercle(anneau, ouvre ? 24 + LISERE : 0, rayon + LISERE),
+      dessous.animate([{ transform: 'none' }, { transform: RECUL }], options),
+    );
+    // Depuis « Commencer la séance », l'écran sort du grand disque, qui tourne
+    const disque = duDisque && fantome.querySelector('.grand-disque');
+    if (disque) animations.push(disque.animate([{ transform: 'none' }, { transform: 'rotate(-70deg) scale(1.5)' }], options));
+  }
+
+  const fin = () => {
+    if (finir !== fin) return;
+    finir = null;
+    clearTimeout(minuteur);
+    animations.forEach((animation) => animation.cancel());
+    fantome.remove();
+    anneau?.remove();
+    nouveau.classList.remove('dessus');
+    nouveau.style.transformOrigin = '';
+  };
+  finir = fin;
+  // Un minuteur plutôt que « finished » : il passe même si l'iPhone suspend les animations (app en arrière-plan)
+  const minuteur = setTimeout(fin, { avant: DUREES.avant, arriere: DUREES.arriere, onglet: DUREES.attente + DUREES.entree }[type] + 30);
 }
 
+/** VoiceOver et le clavier reprennent au titre du nouvel écran. */
+function poserFocus() {
+  document.getElementById('titre').focus({ preventScroll: true });
+}
+
+// Toucher l'ancien écran pendant l'animation la termine : on n'attend jamais
+document.addEventListener('pointerdown', (evenement) => {
+  if (finir && !page().contains(evenement.target)) finir();
+}, { capture: true, passive: true });
+
 /* ==========================================================================
-   3. Le bouton ‹ du bas
+   3. Le bouton de retour
    ========================================================================== */
 
-const nomCourt = (titre) => (titre && titre.length <= 12 ? titre : 'Retour');
-
 /**
- * S'il y a un écran d'avant, le bouton ‹ y ramène. S'il va déjà là où le bouton menait
- * (ex. « Séances » vers la liste), il garde son nom ; sinon il prend le nom de cet écran.
+ * S'il y a un écran d'avant, le bouton de retour y ramène, et le dit à VoiceOver.
+ * S'il va déjà là où le bouton menait (ex. la liste des séances), il garde son nom.
  */
 export function preparerBoutonRetour(n = courant) {
-  const bouton = document.querySelector('#actions .bouton-retour');
+  const bouton = document.querySelector('#haut-retour .bouton-retour');
   const precedent = pile[n - 1];
   if (!bouton || !precedent) return;
   const destinationHabituelle = bouton.getAttribute('href') ?? bouton.dataset.adresse ?? null;
-  if (precedent.h !== destinationHabituelle) bouton.textContent = nomCourt(precedent.titre);   // v24 : la flèche est dessinée par styles.css
+  if (precedent.h !== destinationHabituelle && precedent.titre) bouton.setAttribute('aria-label', `Retour : ${precedent.titre}`);
   bouton.dataset.retourPile = '';
 }
 
-/** Le dernier accueil de la pile (pour que ⌂ y revienne au lieu d'empiler). */
+/** Le dernier accueil de la pile (pour que l'onglet Accueil y revienne au lieu d'empiler). */
 function etapeAccueil() {
   for (let i = courant - 1; i >= 0; i -= 1) {
     if (estAccueil(pile[i]?.h)) return i;
@@ -294,26 +352,28 @@ function etapeAccueil() {
   return null;
 }
 
+/** L'endroit touché, ou le milieu de l'élément (clavier, VoiceOver). */
+function pointTouche(evenement, element) {
+  if (evenement.detail > 0 && (evenement.clientX || evenement.clientY)) return [evenement.clientX, evenement.clientY];
+  const cadre = element.getBoundingClientRect();
+  return [cadre.left + cadre.width / 2, cadre.top + cadre.height / 2];
+}
+
 // Écouté « en premier » (phase de capture), avant les actions des boutons de app.js
 document.addEventListener('click', (evenement) => {
   const element = evenement.target.closest('a, button');
   if (!element) return;
+  const point = pointTouche(evenement, element);
 
-  if (element.matches('#actions .bouton-retour[data-retour-pile]')) {
+  if (element.matches('#haut-retour .bouton-retour[data-retour-pile]')) {
     evenement.preventDefault();
     evenement.stopPropagation();
     ligneAMontrer = element.dataset.ligne ?? null;
     window.history.back();
     return;
   }
-  if (element.classList.contains('bouton-retour')) noterIndice({ type: 'retour' });
-  if (element.id === 'bouton-accueil') {
-    noterIndice({ type: 'accueil' });
-    const i = etapeAccueil();
-    if (i !== null) {
-      evenement.preventDefault();
-      window.history.go(i - courant);
-    }
+  if (element.classList.contains('bouton-retour')) {
+    noterIndice({ type: 'retour', point });
     return;
   }
   if (element.matches('a[data-remplacer]')) {
@@ -322,13 +382,29 @@ document.addEventListener('click', (evenement) => {
     remplacerAdresse(element.getAttribute('href'));
     return;
   }
-  if (element.classList.contains('menu-lien')) {
-    if (element.getAttribute('href') !== location.hash) noterIndice({ type: 'fondu' });
+  // Les onglets, et le menu quand il est une colonne : l'écran glisse sur le côté
+  const colonne = window.matchMedia('(min-width: 1000px)').matches;
+  if (element.matches('.onglet') || (colonne && element.matches('.menu a'))) {
+    const adresse = element.getAttribute('href');
+    if (adresse === location.hash) {
+      if (element.matches('.onglet')) window.scrollTo({ top: 0, behavior: sansAnimation() ? 'auto' : 'smooth' });
+      return;
+    }
+    noterIndice({ type: 'onglet' });
+    const i = estAccueil(adresse) ? etapeAccueil() : null;
+    if (i !== null) {
+      evenement.preventDefault();
+      window.history.go(i - courant);
+    }
     return;
   }
-  if (element.classList.contains('tuile')) {
-    noterIndice({ type: 'tuile', element, href: element.getAttribute('href') });
+  const disque = element.hasAttribute('data-depuis-disque') && document.querySelector('#ecran .grand-disque');
+  if (disque) {
+    const cadre = disque.getBoundingClientRect();
+    noterIndice({ type: 'avant', duDisque: true, point: [cadre.left + cadre.width / 2, cadre.top + cadre.height / 2] });
+    return;
   }
+  noterIndice({ type: 'avant', point });
 }, true);
 
 // Retour fait par Safari lui-même (dans le navigateur, pas dans l'app installée) : déjà animé
@@ -338,12 +414,11 @@ window.addEventListener('popstate', (evenement) => {
 
 /* ==========================================================================
    4. Le geste de retour : glisser depuis le bord gauche
-   La page suit le doigt : on lance la transition « arriere » puis on la pilote
-   à la main. En lâchant après un tiers de l'écran (ou d'un geste vif), on revient ;
-   sinon la page se remet en place.
+   L'écran suit le doigt et découvre celui d'avant. En lâchant après un tiers de l'écran
+   (ou d'un geste vif), on revient ; sinon il se remet en place.
    ========================================================================== */
 
-let outils = null;      // fourni par app.js : { preparerVue, appliquerVue, gesteAutorise }
+let outils = null;      // fourni par app.js : { preparerVue, appliquerVue, allumerAdresse, garderEcranAllume, gesteAutorise }
 let geste = null;       // le geste en cours
 let finGeste = Promise.resolve();
 
@@ -368,7 +443,7 @@ function gestePossible() {
     && courant > 0
     && pile[courant - 1]
     && document.getElementById('menu')?.hidden !== false
-    && !racine.dataset.transition
+    && !finir
     && outils.gesteAutorise();
 }
 
@@ -429,26 +504,25 @@ function vitesseDoigt() {
 
 const decider = () => !geste.annule && (geste.dx / window.innerWidth > 0.33 || (vitesseDoigt() > 0.35 && geste.dx > 20));
 
-/** Fait avancer des animations jusqu'à « vers » (0 = départ, 1 = arrivée), en douceur. */
-function amener(animations, depuis, vers) {
-  const duree = Math.max(120, Math.abs(vers - depuis) * DUREE_GLISSE);
+/** Place l'écran quitté et celui du dessous : p va de 0 (rien n'a bougé) à 1 (on est revenu). */
+function placer(fantome, p) {
+  fantome.style.transform = `translateX(${(p * 100).toFixed(2)}%)`;
+  page().style.transform = p < 1 ? `scale(${(0.95 + 0.05 * p).toFixed(4)})` : '';
+}
+
+/** Termine le mouvement tout seul, de l'endroit où le doigt s'est levé jusqu'à « vers ». */
+function amener(fantome, depuis, vers) {
+  const duree = Math.max(140, Math.abs(vers - depuis) * DUREES.geste);
   const debut = performance.now();
   return new Promise((fini) => {
     const image = (maintenant) => {
-      const t = Math.min(1, (maintenant - debut) / duree);
-      const doux = 1 - (1 - t) ** 3;
-      placer(animations, depuis + (vers - depuis) * doux);
+      const t = Math.min(1, Math.max(0, (maintenant - debut) / duree));
+      placer(fantome, depuis + (vers - depuis) * (1 - (1 - t) ** 3));
       if (t < 1) requestAnimationFrame(image);
       else fini();
     };
     requestAnimationFrame(image);
   });
-}
-
-function placer(animations, progression) {
-  for (const animation of animations) {
-    animation.currentTime = progression * animation.effect.getComputedTiming().endTime;
-  }
 }
 
 async function demarrerGeste() {
@@ -475,63 +549,51 @@ async function demarrerGeste() {
   }
 
   // Ce qui est à l'écran est mis de côté (pas redessiné) : si le geste est annulé, on le remet tel quel.
-  const mise = {};
-  racine.dataset.transition = 'geste';   // comme « arriere », mais sans courbe (styles.css)
-  const mon = ++jeton;
-  const transition = document.startViewTransition(() => {
-    const ecran = document.getElementById('ecran');
-    mise.contenu = document.createDocumentFragment();
-    mise.contenu.append(...ecran.childNodes);
-    mise.titre = document.getElementById('titre').textContent;
-    mise.actions = document.getElementById('actions').innerHTML;
-    mise.classes = document.body.className;
-    mise.titreDocument = document.title;
-    mise.hash = location.hash;
-    outils.appliquerVue(vue, cible.h);
-    preparerBoutonRetour(etape);
-    restaurerPosition(cible);
-  });
-
-  let animations = [];
-  try {
-    await transition.ready;
-    animations = document.getAnimations().filter((a) => a.effect?.pseudoElement?.startsWith('::view-transition'));
-    animations.forEach((animation) => animation.pause());   // c'est le doigt qui les fait avancer
-  } catch {
-    geste = null;
-    if (mon === jeton) delete racine.dataset.transition;
-    return;
-  }
+  const garder = (id) => { const f = document.createDocumentFragment(); f.append(...document.getElementById(id).childNodes); return f; };
+  const mise = {
+    titre: document.getElementById('titre-compact').textContent,
+    sansRetour: document.getElementById('haut').hidden,
+    classes: document.body.className,
+    titreDocument: document.title,
+    hash: location.hash,
+    allume: page().dataset.allume === 'oui',
+  };
+  const { fantome, contenu } = mettreDeCote();
+  for (const id of ['haut-retour', 'haut-droite', 'actions']) mise[id] = garder(id);
+  fantome.classList.add('dessus');
+  outils.appliquerVue(vue, cible.h);
+  preparerBoutonRetour(etape);
+  restaurerPosition(cible);
+  const nouveau = page();
+  nouveau.style.transformOrigin = pointDans(nouveau, milieu());
 
   const progression = () => Math.min(1, geste.dx / window.innerWidth);
-  placer(animations, progression());
-  geste.suivre = () => placer(animations, progression());
+  placer(fantome, progression());
+  geste.suivre = () => placer(fantome, progression());
   if (!geste.lache) await new Promise((fini) => { geste.relacher = fini; });
   geste.suivre = null;
 
-  if (decider()) {
-    await amener(animations, progression(), 1);
-    animations.forEach((a) => a.finish());
-    await transition.finished.catch(() => {});
-    geste = null;
-    if (mon === jeton) delete racine.dataset.transition;
+  const revenir = decider();
+  await amener(fantome, progression(), revenir ? 1 : 0);
+  nouveau.style.transform = '';
+  nouveau.style.transformOrigin = '';
+  geste = null;
+  if (revenir) {
     // L'écran d'avant est affiché : on recule l'historique sans le redessiner
+    fantome.remove();
     etapeDejaAffichee = etape;
     window.history.back();
-  } else {
-    await amener(animations, progression(), 0);
-    // On remet l'écran d'origine, puis on retire la transition (invisible : c'est la même image)
-    document.getElementById('ecran').replaceChildren(mise.contenu);
-    ecrireTitre(mise.titre);
-    document.getElementById('actions').innerHTML = mise.actions;
-    document.body.className = mise.classes;
-    document.title = mise.titreDocument;
-    outils.allumerAdresse(mise.hash);
-    preparerBoutonRetour(courant);
-    restaurerPosition(ecranQuitte);
-    transition.skipTransition();
-    await transition.finished.catch(() => {});
-    geste = null;
-    if (mon === jeton) delete racine.dataset.transition;
+    return;
   }
+  // On remet l'écran d'origine, puis on retire la copie (invisible : c'est la même image)
+  document.getElementById('ecran').replaceChildren(...contenu.childNodes);
+  for (const id of ['haut-retour', 'haut-droite', 'actions']) document.getElementById(id).replaceChildren(mise[id]);
+  document.getElementById('haut').hidden = mise.sansRetour;
+  ecrireTitre(mise.titre);
+  outils.allumerAdresse(mise.hash);
+  document.body.className = mise.classes;
+  document.title = mise.titreDocument;
+  outils.garderEcranAllume(mise.allume);
+  restaurerPosition(ecranQuitte);
+  fantome.remove();
 }

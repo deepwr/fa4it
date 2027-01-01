@@ -6,53 +6,59 @@
   <title>FA 4 IT : relier votre Google Sheets</title>
   <link rel="icon" href="icons/favicon.png">
   <style>
-    /* Mode d'emploi à ouvrir sur un ordinateur (v20). Mêmes couleurs et mêmes filets que l'app (v24). */
-    :root { color-scheme: light dark; --bleu: #89CFF0; --sur-bleu: #14202B; --bleu-clair: #DAEFFA; --saumon-clair: #FFE1E6; --fond: #F5F9FC; --texte: #14202B; --secondaire: #4B5A69; --accent: #14608A; --filet: #14202B; --voile: #CFDCE6; --code: #14202B; --sur-code: #EFF5F9;
-      --police: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; --police-code: ui-monospace, Menlo, monospace; }
+    /* Mode d'emploi à ouvrir sur un ordinateur (v20). Mêmes couleurs et même police que l'app (v30, « Magnésie »). */
+    @font-face { font-family: Archivo; src: url("polices/archivo.woff2") format("woff2"); font-weight: 400 900; font-stretch: 100% 125%; font-display: swap; }
+    :root { color-scheme: light dark; --fond: #e9e6df; --carte: #f8f6f1; --ligne: #ebe8e1; --encre: #141414; --sec: #5b5750; --filet: #d3cfc6; --action: #141414; --sur-action: #f4f1ea; --rouge: #c8202c; --code: #0b0b0c; --sur-code: #f4f1ea;
+      --police: Archivo, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --police-code: ui-monospace, Menlo, monospace; }
     /* v22 : suit le mode clair ou sombre de l'ordinateur */
     @media (prefers-color-scheme: dark) {
-      :root { --bleu-clair: #1A3A4E; --saumon-clair: #452631; --fond: #0E161E; --texte: #EFF5F9; --secondaire: #A3B3C1; --accent: #89CFF0; --filet: #7E93A5; --voile: #2A3947; --code: #17222D; }
+      :root { --fond: #0b0b0c; --carte: #18181a; --ligne: #232326; --encre: #f4f1ea; --sec: #aba69d; --filet: #333336; --action: #f4f1ea; --sur-action: #111111; }
     }
     * { box-sizing: border-box; }
     html, body { overflow-x: clip; }
-    body { margin: 0; background: var(--fond); color: var(--texte); font: 17px/1.5 var(--police); }
-    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; display: flex; flex-direction: column; gap: 40px; }
-    h1, h2 { margin: 0; font-stretch: 75%; font-weight: 800; line-height: 1.1; text-wrap: balance; overflow-wrap: break-word; }
-    h1 { font-size: 44px; }
-    h1 + p { margin-top: -28px; }
-    h2 { font-size: 26px; }
+    body { margin: 0; background: var(--fond); color: var(--encre); font: 17px/1.5 var(--police); -webkit-font-smoothing: antialiased; }
+    main { max-width: 800px; margin: 0 auto; padding: 40px 20px 64px; display: flex; flex-direction: column; gap: 16px; }
+    h1, h2 { margin: 0; font-stretch: 125%; font-weight: 850; letter-spacing: -.02em; line-height: 1.08; text-wrap: balance; overflow-wrap: break-word; }
+    h1 { font-size: clamp(32px, 6vw, 48px); }
+    h2 { font-size: 24px; }
     p { margin: 0; }
-    strong { font-weight: 600; }
-    .secondaire { color: var(--secondaire); }
-    .carte { border-top: 2px solid var(--filet); padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+    strong { font-weight: 700; }
+    .logo { display: flex; align-items: center; gap: .06em; margin-bottom: 24px; font-size: 30px; font-stretch: 125%; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+    .logo svg { width: 1.16em; height: 1.16em; }
+    .intro { margin-bottom: 16px; }
+    .secondaire { color: var(--sec); }
+    .carte { padding: 24px; border-radius: 30px; background: var(--carte); display: flex; flex-direction: column; gap: 14px; }
     ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; }
-    ol li { counter-increment: etape; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--voile); }
-    ol li::before { content: counter(etape); font-stretch: 75%; font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-    .encart { padding: 12px 16px; border-radius: 4px; background: var(--bleu-clair); }
-    .attention { padding: 12px 16px; border-radius: 4px; background: var(--saumon-clair); }
+    ol li { counter-increment: etape; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--filet); }
+    ol li::before { content: counter(etape); font-size: 24px; font-stretch: 125%; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .encart { padding: 14px 16px; border-radius: 20px; background: var(--ligne); }
+    .attention { padding: 14px 16px; border-radius: 20px; background: color-mix(in srgb, var(--rouge) 16%, var(--carte)); }
     .barre-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 4px; background: var(--bleu); color: var(--sur-bleu); font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1; cursor: pointer; }
-    button:focus-visible, a:focus-visible, pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-    pre { margin: 0; max-height: 360px; overflow: auto; padding: 16px; border-radius: 4px; background: var(--code); color: var(--sur-code); font: 13px/1.45 var(--police-code); }
+    button { min-height: 52px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--action); color: var(--sur-action); font: 750 17px/1 var(--police); cursor: pointer; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+    button:active { transform: scale(.97); }
+    button:focus-visible, a:focus-visible, pre:focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; }
+    pre { margin: 0; max-height: 360px; overflow: auto; padding: 16px; border-radius: 20px; background: var(--code); color: var(--sur-code); font: 13px/1.45 var(--police-code); }
     code { overflow-wrap: anywhere; }
-    a { color: var(--accent); }
+    a { color: inherit; font-weight: 650; text-underline-offset: 4px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
   </style>
 </head>
 <body>
 <main>
-  <h1>Relier FA 4 IT à votre Google Sheets</h1>
-  <p class="secondaire">À faire une fois, sur un ordinateur (environ 10 minutes). Le script est à vous : il tourne avec votre compte Google, lit votre programme et écrit vos résultats dans vos colonnes, rien d’autre.</p>
+  <div class="logo" role="img" aria-label="FA4IT">FA<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#c8202c"/><circle cx="50" cy="50" r="42" fill="none" stroke="#8f1720" stroke-width="3"/><path d="M57 16h15v42h11v14H72v13H56V72H17V59zM56 36L36 58h20z" fill="#f4f1ea" fill-rule="evenodd"/></svg>IT</div>
+  <h1>Relier FA&nbsp;4&nbsp;IT à votre Google Sheets</h1>
+  <p class="secondaire intro">À faire une fois, sur un ordinateur (environ 10 minutes). Le script est à vous : il tourne avec votre compte Google, lit votre programme et écrit vos résultats dans vos colonnes, rien d’autre.</p>
 
   <section class="carte">
     <h2>Les étapes</h2>
     <ol>
-      <li><span>Ouvrez <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> avec le compte Google qui peut modifier votre classeur, puis <strong>Nouveau projet</strong>. Nommez-le « FA 4 IT ».</span></li>
-      <li><span>Effacez tout le texte de <strong>Code.gs</strong>, collez le code plus bas (bouton « Copier le code »), puis <strong>Enregistrez</strong> (⌘S ou Ctrl+S).</span></li>
-      <li><span>En haut, dans la liste des fonctions, choisissez <strong>installer</strong>, puis <strong>▷ Exécuter</strong>. Google demande l’autorisation : Examiner les autorisations › votre compte. Il affiche « Google n’a pas validé cette application » : <strong>Paramètres avancés › Accéder à FA 4 IT (non sécurisé) › Autoriser</strong>. C’est normal : le script est à vous et personne d’autre ne le voit. Le journal d’exécution affiche <strong>Votre code FA 4 IT : XXXX-XXXX-XXXX-XXXX</strong>.</span></li>
+      <li><span>Ouvrez <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> avec le compte Google qui peut modifier votre classeur, puis <strong>Nouveau projet</strong>. Nommez-le «&nbsp;FA 4 IT&nbsp;».</span></li>
+      <li><span>Effacez tout le texte de <strong>Code.gs</strong>, collez le code plus bas (bouton «&nbsp;Copier le code&nbsp;»), puis <strong>Enregistrez</strong> (⌘S ou Ctrl+S).</span></li>
+      <li><span>En haut, dans la liste des fonctions, choisissez <strong>installer</strong>, puis <strong>▷ Exécuter</strong>. Google demande l’autorisation : Examiner les autorisations › votre compte. Il affiche «&nbsp;Google n’a pas validé cette application&nbsp;» : <strong>Paramètres avancés › Accéder à FA 4 IT (non sécurisé) › Autoriser</strong>. C’est normal : le script est à vous et personne d’autre ne le voit. Le journal d’exécution affiche <strong>Votre code FA 4 IT : XXXX-XXXX-XXXX-XXXX</strong>.</span></li>
       <li><span><strong>Déployer › Nouveau déploiement</strong>, roue ⚙︎ › <strong>Application Web</strong>. Exécuter en tant que : <strong>Moi</strong>. Qui a accès : <strong>Tout le monde</strong>. Déployez, puis copiez l’<strong>URL de l’application Web</strong> (elle se termine par /exec).</span></li>
       <li><span>Envoyez-vous l’adresse et le code (Notes, mail, AirDrop). Sur l’iPhone : <strong>FA 4 IT › Sauvegarde › Google Sheets du coach</strong> : collez le lien du classeur, l’adresse et le code, puis <strong>Tester la liaison</strong>.</span></li>
     </ol>
-    <p class="encart">« Tout le monde » veut dire que l’adresse répond sans compte Google. Elle ne fait rien sans votre code : gardez-le pour vous.</p>
+    <p class="encart">«&nbsp;Tout le monde&nbsp;» veut dire que l’adresse répond sans compte Google. Elle ne fait rien sans votre code : gardez-le pour vous.</p>
   </section>
 
   <section class="carte">

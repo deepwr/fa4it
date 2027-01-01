@@ -18,7 +18,7 @@
 // le Sheets » (écran #/mise-a-jour), sans passer par un fichier CSV.
 
 import { lireBloc, lireBlocs, modifierBloc, lireReglage, ecrireReglage } from './db.js';
-import { echapper, afficherMessage, pluriel, formaterDateHeure } from './ui.js';
+import { echapper, afficherMessage, confirmer, prevenir, pluriel, formaterDateHeure } from './ui.js';
 import { importerTableau } from './import-coach.js';
 
 const CLE_ADRESSE = 'sheetsAdresse';
@@ -431,7 +431,7 @@ async function partagerGuide() {
     await navigator.clipboard.writeText(adresse);
     afficherMessage('Lien du guide copié');
   } catch {
-    window.alert(`Ouvrez sur votre ordinateur :\n${adresse}`);
+    await prevenir('Ouvrez sur votre ordinateur', adresse);
   }
 }
 
@@ -447,8 +447,7 @@ async function majDepuisSheets() {
 }
 
 async function envoyerSeance(bouton) {
-  const texte = await envoyerJours(bouton.dataset.bloc, [bouton.dataset.jour]);
-  window.alert(texte);
+  await prevenir('Google Sheets', await envoyerJours(bouton.dataset.bloc, [bouton.dataset.jour]));
   signalerChangement();
 }
 
@@ -462,9 +461,12 @@ async function envoyerBloc(bouton) {
     afficherMessage('Aucune séance faite dans ce bloc');
     return;
   }
-  if (!window.confirm(`Envoyer les résultats de ${pluriel(jours.length, 'séance')} dans l’onglet « ${bloc.source} » du Google Sheets ?\n\nLes cases déjà remplies dans les colonnes de l’athlète seront mises à jour.`)) return;
-  const texte = await envoyerJours(bloc.id, jours.map((jour) => jour.id));
-  window.alert(texte);
+  if (!(await confirmer({
+    titre: 'Envoyer au Google Sheets ?',
+    texte: `Les résultats de ${pluriel(jours.length, 'séance')} iront dans l’onglet « ${bloc.source} ».\n\nLes cases déjà remplies dans les colonnes de l’athlète seront mises à jour.`,
+    valider: 'Envoyer',
+  }))) return;
+  await prevenir('Google Sheets', await envoyerJours(bloc.id, jours.map((jour) => jour.id)));
   signalerChangement();
 }
 
@@ -477,11 +479,11 @@ export async function proposerEnvoiApresSeance(idBloc, idJour) {
   const bloc = await lireBloc(idBloc);
   const jour = bloc?.source ? bloc.semaines.flatMap((s) => s.jours).find((j) => j.id === idJour) : null;
   if (!jour || lignesDuJour(jour).lignes.length === 0) return;
-  if (!window.confirm('Envoyer les résultats de cette séance dans le Google Sheets du coach ?')) return;
+  if (!(await confirmer({ titre: 'Envoyer au coach ?', texte: 'Les résultats de cette séance iront dans le Google Sheets du coach.', valider: 'Envoyer' }))) return;
   try {
-    window.alert(await envoyerJours(idBloc, [idJour]));
+    await prevenir('Google Sheets', await envoyerJours(idBloc, [idJour]));
   } catch (erreur) {
-    window.alert(`Pas envoyé : ${erreur.message}\n\nVous pourrez réessayer depuis la séance (« Envoyer au Sheets »).`);
+    await prevenir('Pas envoyé', `${erreur.message}\n\nVous pourrez réessayer depuis la séance (« Envoyer au Sheets »).`);
   }
 }
 

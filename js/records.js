@@ -10,7 +10,7 @@
 
 import { compteDansE1rm, evaluerSerie, formaterE1rm } from './e1rm.js';
 import { MOUVEMENTS, dateDeSeance } from './modele.js';
-import { echapper, formaterDate, formaterNombre, pluriel } from './ui.js';
+import { echapper, formaterDate, formaterNombre, pluriel, petiteUnite } from './ui.js';
 
 const ORDRE = ['squat', 'bench', 'deadlift'];
 const REPS_AFFICHEES = 10;
@@ -142,7 +142,7 @@ function ligneRecord(titre, valeur, marque) {
   return `
     <a class="ligne-record" href="${echapper(marque.adresse)}">
       <span class="ligne-record-texte"><span class="e1rm-nom">${titre}</span><span class="texte-secondaire">${ecrireMarque(marque)}</span><span class="texte-secondaire">${formaterDate(marque.date)}</span></span>
-      <strong class="e1rm-valeur">${valeur}</strong>
+      <strong class="e1rm-valeur">${petiteUnite(valeur)}</strong>
       <span class="chevron" aria-hidden="true">›</span>
     </a>`;
 }
@@ -182,8 +182,8 @@ export function sectionRecords(blocs) {
       <section class="carte carte-totaux">
         <h2>Total des trois mouvements</h2>
         <div class="chiffres-suivi">
-          <div><span class="etiquette-chiffre">Plus lourds faits</span><strong>${formaterNombre(totalReel)} kg</strong></div>
-          ${totalE1rm !== null ? `<div><span class="etiquette-chiffre">Meilleurs e1RM</span><strong>${formaterE1rm(totalE1rm)}</strong></div>` : ''}
+          <div><span class="etiquette-chiffre">Plus lourds faits</span><strong>${petiteUnite(`${formaterNombre(totalReel)} kg`)}</strong></div>
+          ${totalE1rm !== null ? `<div><span class="etiquette-chiffre">Meilleurs e1RM</span><strong>${petiteUnite(formaterE1rm(totalE1rm))}</strong></div>` : ''}
         </div>
       </section>` : ''}
     <div class="grille-suivi grille-compacte">${cartes}</div>
@@ -209,7 +209,7 @@ export function sectionVolume(bloc) {
       <li>
         <span class="volume-semaine">S${formaterNombre(numero) || '?'}</span>
         <span class="volume-piste" aria-hidden="true"><span class="volume-barre" style="--part:${(kg / maximum).toFixed(3)}"></span></span>
-        <strong class="volume-tonnage">${kg > 0 ? formaterTonnage(kg) : '—'}</strong>
+        <strong class="volume-tonnage">${kg > 0 ? formaterTonnage(kg) : '–'}</strong>
         <span class="volume-series">${faites}/${prevues}<span class="visuellement-cache"> séries faites</span></span>
       </li>`).join('');
     return `

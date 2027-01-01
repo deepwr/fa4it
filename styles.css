@@ -1,275 +1,206 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
- * paper: #F5F9FC (oklch 98% 0.006 235) · accent: #89CFF0 (oklch 82% 0.083 229) · display: SF, étroit · body: SF
- * nav: ⌂ et ☰ (gardés), colonne fixe sur grand écran · signature: la barre chargée de la prochaine série · states: vide, rempli, erreur, fait, repos
- * axes: light/display-condensed/chromatic-blue · posture: feuille de match · contrast: texte ≥ 4,5:1 et bords des champs ≥ 3:1, mesurés clair et sombre · finish-review: in-thread · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, le verset passe au second plan derrière la séance */
-
 /* ==========================================================================
-   FA 4 IT — styles.css
-   Toute l'apparence de l'app.
-   Les réglages modifiables (couleurs, arrondis, ombres, tailles) sont
-   regroupés juste en dessous, dans « :root ». Pour changer une couleur
-   partout dans l'app, modifiez-la une seule fois ici : une fois pour le
-   mode clair, une fois pour le mode sombre (bloc « prefers-color-scheme »).
+   FA4IT — styles.css (v30 : « Magnésie »)
+   Le noir de la salle, le blanc de la craie, le rouge du disque de 25 kg.
+   Toutes les couleurs, tailles et durées de l'app sont des variables, définies ici
+   une seule fois : les autres fichiers .css ne font que les utiliser.
 
-   v24 : l'app se lit comme une feuille de match. Des filets et des cases
-   jointes, pas de cartes ; les titres et les chiffres en San Francisco étroit ;
-   la barre chargée de la prochaine série, avec ses vrais disques.
+   - Le verre (.verre) est réservé à ce qui flotte : onglets, retour, repos, menu, message.
+   - Le rouge est réservé au disque, à l'e1RM et aux alertes.
+   - Les trois lampes (voir js/lampes.js) s'allument quand une semaine est complète.
+
+   Police : Archivo (Omnibus-Type), licence SIL Open Font License 1.1.
    ========================================================================== */
 
+@font-face {
+  font-family: Archivo;
+  src: url("polices/archivo.woff2") format("woff2");
+  font-weight: 400 900;
+  font-stretch: 100% 125%;
+  font-display: swap;
+}
+
+/* --------------------------------------------------------------------------
+   1. Les variables
+   -------------------------------------------------------------------------- */
+
 :root {
-  /* --- Couleurs (mode clair) --------------------------------------------- */
-  --bleu: #89CFF0;              /* le bleu du logo : boutons principaux, prochaine séance, ce qui est fait */
-  --bleu-presse: #6CBFE6;       /* bleu au moment où l'on appuie */
-  --bleu-clair: #DAEFFA;        /* séries faites, consignes du coach */
-  --accent: #14608A;            /* bleu lisible : liens, icônes, champ en cours */
-  --sur-bleu: #14202B;          /* texte posé sur le bleu ou le saumon : foncé dans les deux modes */
-  --sur-bleu-filet: #5E9BBB;    /* filets posés sur le bleu */
-  --saumon: #FF91A4;            /* le saumon du logo : contour des alertes, e1RM */
-  --saumon-clair: #FFE1E6;      /* fond des alertes */
-  --alerte-texte: #9C1F39;      /* texte des boutons de suppression */
-  --fond: #F5F9FC;              /* fond de l'app */
-  --carte: #FCFEFF;             /* cases à remplir, menu, fenêtres */
-  --champ: #E6EFF6;             /* petits panneaux */
-  --texte: #14202B;             /* texte principal */
-  --texte-secondaire: #4B5A69;  /* étiquettes, textes d'aide */
-  --filet: #14202B;             /* filet épais en haut de chaque partie */
-  --bordure: #7B8FA0;           /* contour des cases et des champs */
-  --voile: #CFDCE6;             /* filets fins, fond des jauges */
-  --voile-menu: rgba(15, 22, 30, 0.45);   /* assombrit l'écran derrière le menu ☰ */
+  color-scheme: light dark;
 
-  /* --- Courbes : assez soutenues pour se lire sur le fond ---------------- */
-  --courbe-reel: #2A86BC;       /* bleu = réel */
-  --courbe-e1rm: #DB4460;       /* saumon = e1RM */
+  /* Couleurs, mode clair. Changer --fond : changer aussi « theme-color » dans index.html. */
+  --fond: #e9e6df;              /* le fond des écrans */
+  --carte: #f8f6f1;             /* les cartes */
+  --ligne: #ebe8e1;             /* une série, une case dans une carte */
+  --haut: #dedad1;              /* boutons secondaires, fond des jauges */
+  --encre: #141414;             /* textes et nombres */
+  --sec: #5b5750;               /* textes secondaires */
+  --filet: #d3cfc6;             /* traits fins entre deux lignes */
+  --contour: #85817a;           /* bord des champs et des cases à cocher */
+  --action: #141414;            /* le bouton principal, ce qui est choisi, ce qui est fait */
+  --sur-action: #f4f1ea;
+  --rouge: #c8202c;             /* le disque de 25 kg */
+  --rouge-sombre: #8f1720;
+  --rouge-trait: #c8202c;       /* courbe de l'e1RM */
+  --danger: #a3141f;            /* texte des boutons qui suppriment */
+  --grain: none;                /* la poussière de craie : en sombre seulement */
 
-  /* --- Disques (v22) : couleurs de compétition IPF, les mêmes dans les deux modes --- */
-  --disque-25: #D23B45;
-  --disque-20: #2C6BBF;
-  --disque-15: #EDBB35;
-  --disque-10: #3A9A56;
-  --disque-5: #F7F9FB;
-  --disque-2-5: #2B333D;
-  --disque-petit: #A9B3BF;      /* 1,25 kg et moins */
-  --disque-bord: rgba(15, 22, 30, 0.45);
-  --acier: #6B7B8A;             /* la barre */
+  /* Le verre */
+  --verre: rgba(255, 255, 255, .66);
+  --reflet: 1;
+  --ombre: .16;
+  --bord: .2;
+  --choisi: rgba(20, 20, 20, .1);
 
-  /* --- Vidéo (Labo VBT) : les mêmes dans les deux modes ------------------- */
-  --fond-video: #14202B;
-  --sur-video: #FFFFFF;
+  /* Toujours pareils, en clair comme en sombre */
+  --craie: #f4f1ea;
+  --noir: #0b0b0c;              /* vidéo, caméra, boîtier des lampes */
+  --acier: #8f8b83;
+  --trait-video: #ff4d57;       /* montée de la barre, cercle de calage : se voit sur toute image */
 
-  /* --- Arrondis : presque droits, comme les angles du logo --------------- */
-  --arrondi-carte: 8px;         /* fenêtres et messages */
-  --arrondi-champ: 4px;         /* boutons, champs, cases */
-  --arrondi-pilule: 999px;      /* interrupteurs et pastilles des légendes seulement */
+  /* Les disques, aux couleurs de compétition IPF */
+  --disque-25: #c8202c;
+  --disque-20: #2a62b4;
+  --disque-15: #e6b32e;
+  --disque-10: #2f8a4a;
+  --disque-5: #fbfaf6;
+  --disque-2-5: #33333a;
+  --disque-petit: #aaa69d;
+  --disque-bord: rgba(20, 20, 20, .4);
 
-  /* --- Ombres : seulement ce qui flotte vraiment (menu, fenêtres) -------- */
-  --ombre-forte: 0 12px 36px rgba(20, 32, 43, 0.22);
+  /* Textes : en « rem », pour suivre la taille de texte choisie sur l'iPhone.
+     1rem = 17 px par défaut ; chaque taille a un maximum, pour que rien ne déborde. */
+  --police: Archivo, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --t-mini: min(13rem / 17, 20px);
+  --t-legende: min(14rem / 17, 22px);
+  --t-second: min(15rem / 17, 23px);
+  --t-corps: min(16rem / 17, 25px);
+  --t-bouton: min(1rem, 25px);
+  --t-chiffre: min(25rem / 17, 34px);
+  --t-carte: min(22rem / 17, 31px);
+  --t-titre: min(33rem / 17, 42px);
+  --t-grand: min(44rem / 17, 58px);
 
-  /* --- Espacements et tailles -------------------------------------------- */
-  --espace-xs: 4px;
-  --espace-s: 8px;
-  --espace-m: 16px;
-  --espace-l: 24px;
-  --espace-xl: 32px;
-  --marge-ecran: 16px;          /* marge à gauche et à droite (plus grande sur iPad et Mac) */
-  --zone-tactile: 44px;         /* taille minimale d'une zone à toucher (règle Apple) */
-  --hauteur-bouton: 52px;
-  --hauteur-champ: 48px;
-  --hauteur-repos: 60px;        /* minuteur de repos, au-dessus des boutons du bas */
-  --bas-actions: max(12px, var(--zone-bas));   /* sous les boutons du bas */
-  --largeur-menu: 0px;          /* 248px sur grand écran : le menu devient une colonne fixe */
-  --largeur-page: 1160px;       /* au-delà, le contenu reste centré */
+  /* Espaces et arrondis */
+  --marge: 18px;                /* à gauche et à droite de l'écran */
+  --zone-tactile: 44px;         /* la plus petite zone à toucher (règle Apple) */
+  --rond-carte: 30px;
+  --rond-tuile: 26px;
+  --rond-ligne: 20px;
+  --rond-case: 16px;
+  --rond-pilule: 999px;
+  --largeur-menu: 0px;          /* 264px sur grand écran : le menu devient une colonne */
+  --largeur-page: 1160px;
 
-  /* --- Police : celle de l'iPhone. Titres et chiffres dans sa version étroite.
-         Le verset seul est en New York, la police à empattements de l'iPhone. --- */
-  --police: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --police-titre: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
-  --police-chiffres: var(--police-titre);
-  --police-verset: ui-serif, "New York", Georgia, serif;
-  --etroit: 75%;                /* largeur des lettres des titres et des chiffres (100 % = normale) */
-  --taille-texte: 17px;         /* au moins 16 px dans les champs, sinon l'iPhone zoome */
-  --taille-petite: 15px;
-  --taille-mini: 13px;
-  --taille-sous-titre: 24px;
-  --taille-section: 30px;
-  --taille-titre: 40px;
+  /* Mouvements (js/navigation.js a les mêmes durées pour les changements d'écran) */
+  --sortie: cubic-bezier(.23, 1, .32, 1);
+  --appui: .16s;
+  --etat: .2s;
 
-  /* --- Mouvement --------------------------------------------------------- */
-  --courbe: cubic-bezier(0.32, 0.72, 0, 1);   /* départ vif, arrivée douce (proche d'iOS) */
-  --duree-appui: 0.12s;
-  --duree-etat: 0.2s;
-  --duree-glisse: 0.3s;
-  --duree-fondu: 0.2s;
-  --duree-tuile: 0.42s;
-  --duree-menu: 0.18s;
-
-  /* --- Dessin du triangle des alertes ------------------------------------ */
-  --dessin-alerte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2zM12 10v4.5M12 17.4v.1'/%3E%3C/svg%3E");
-
-  /* --- Zones protégées de l'écran (Dynamic Island, barre du bas) --------- */
+  /* Autour de l'encoche et de la barre du bas de l'iPhone */
   --zone-haut: env(safe-area-inset-top, 0px);
   --zone-bas: env(safe-area-inset-bottom, 0px);
   --zone-gauche: env(safe-area-inset-left, 0px);
   --zone-droite: env(safe-area-inset-right, 0px);
+  --bas-barre: max(18px, calc(var(--zone-bas) - 8px));   /* sous les onglets */
+  --place-bas: 104px;           /* hauteur gardée libre derrière les barres du bas */
+
+  --dessin-fleche: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  --dessin-alerte: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2zM12 10v4.5M12 17.4v.1'/%3E%3C/svg%3E");
 }
 
-/* --------------------------------------------------------------------------
-   Mode sombre (v22) : suit tout seul le réglage de l'iPhone
-   (Réglages › Luminosité et affichage › Clair, Sombre ou Automatique).
-   Seules les couleurs changent ; tout le reste de l'app utilise ces variables.
-   -------------------------------------------------------------------------- */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bleu-presse: #A9DDF5;
-    --bleu-clair: #1A3A4E;
-    --accent: #89CFF0;
-    --saumon-clair: #452631;
-    --alerte-texte: #FFB3C0;
-    --fond: #0E161E;
-    --carte: #17222D;
-    --champ: #1D2A37;
-    --texte: #EFF5F9;
-    --texte-secondaire: #A3B3C1;
-    --filet: #7E93A5;
-    --bordure: #657B8F;
-    --voile: #2A3947;
-    --voile-menu: rgba(4, 8, 12, 0.6);
-    --courbe-reel: #4AA5D8;
-    --courbe-e1rm: #F0708A;
-    --disque-bord: rgba(239, 245, 249, 0.3);
-    --acier: #8A9AA9;
-    --ombre-forte: 0 12px 36px rgba(0, 0, 0, 0.55);
+    --fond: #0b0b0c;
+    --carte: #18181a;
+    --ligne: #232326;
+    --haut: #2e2e32;
+    --encre: #f4f1ea;
+    --sec: #aba69d;
+    --filet: #333336;
+    --contour: #77736c;
+    --action: #f4f1ea;
+    --sur-action: #111111;
+    --rouge-trait: #f2555e;
+    --danger: #ff868c;
+    --grain: url("icons/grain.png");
+    --verre: rgba(18, 18, 20, .62);
+    --reflet: .5;
+    --ombre: .5;
+    --bord: .55;
+    --choisi: rgba(255, 255, 255, .18);
+    --acier: #9a968d;
+    --disque-bord: rgba(244, 241, 234, .28);
   }
 }
 
-/* iPad en portrait, iPhone en paysage : un peu plus d'air sur les côtés */
-@media (min-width: 700px) {
-  :root { --marge-ecran: 28px; }
+@media (prefers-contrast: more) {
+  :root { --sec: var(--encre); --filet: var(--contour); }
 }
 
-/* iPad en paysage, Mac : le menu ☰ devient une colonne toujours visible */
-@media (min-width: 1000px) {
-  :root { --marge-ecran: 40px; --largeur-menu: 248px; }
-}
+/* --------------------------------------------------------------------------
+   2. La base
+   -------------------------------------------------------------------------- */
 
-/* ==========================================================================
-   Bases
-   ========================================================================== */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-[hidden] {
-  display: none !important;
-}
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
 
 html {
-  overflow-x: clip;
+  font-size: 106.25%;           /* 17 px si le navigateur n'a pas d'autre réglage */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  color-scheme: light dark;      /* listes, calendriers et ascenseurs de Safari suivent aussi */
-  background: var(--fond);       /* iOS 26 prend cette couleur pour le haut de l'écran */
+  overflow-x: clip;
+  scroll-padding: calc(var(--zone-haut) + 76px) 0 calc(var(--place-bas) + var(--zone-bas) + 24px);   /* un champ choisi au clavier n'est jamais caché par une barre */
+}
+
+/* iPhone et iPad : la taille de texte des Réglages (Luminosité et affichage, Accessibilité) */
+@supports (font: -apple-system-body) {
+  @media (pointer: coarse) {
+    html { font: -apple-system-body; }
+  }
 }
 
 body {
-  display: flow-root;   /* la marge du haut de la barre ⌂ ☰ reste dans la page (pas de défilement en trop) */
-  overflow-x: clip;
-  margin: 0;
   min-height: 100dvh;
-  padding-left: var(--largeur-menu);
-  font-family: var(--police);
-  font-size: var(--taille-texte);
-  line-height: 1.4;
-  color: var(--texte);
-  background: var(--fond);
-  -webkit-tap-highlight-color: transparent;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Bande fixe qui cache le contenu quand il défile sous la Dynamic Island */
-body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--zone-haut);
-  background: var(--fond);
-  z-index: 20;
-}
-
-h1,
-h2,
-h3,
-p {
   margin: 0;
+  overflow-x: clip;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: var(--police);
+  font-size: var(--t-corps);
+  font-weight: 400;
+  line-height: 1.45;
+  overscroll-behavior-y: contain;
 }
 
-p { text-wrap: pretty; }
+h1, h2, h3, p, figure, blockquote, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+a { color: inherit; }
+a, button, summary, label, select { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+svg { display: block; flex: none; }
+strong, b { font-weight: 650; }
+[hidden] { display: none !important; }
 
-strong,
-b,
-th { font-weight: 600; }
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
+h1, h2, h3, .num, .carte-titre {
+  font-stretch: 125%;
+  font-weight: 850;
+  line-height: 1.04;
+  letter-spacing: -.02em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
-/* Contour bien visible quand on se déplace au clavier */
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
+h1 { font-size: var(--t-titre); }
+h2 { font-size: var(--t-carte); }
+h1:focus { outline: none; }     /* il reçoit la lecture VoiceOver à l'ouverture d'un écran : ce n'est pas un bouton */
 
-/* La voix de l'app : titres et chiffres en San Francisco étroit et gras */
-h1,
-.carte h2,
-.boite-contenu h2,
-.titre-section,
-.carte-titre,
-.tuile-titre,
-.menu-lien,
-.titre-compact,
-.details-section > summary {
-  font-family: var(--police-titre);
-  font-stretch: var(--etroit);
-  font-weight: 800;
-  letter-spacing: -0.005em;
-  line-height: 1.1;
-  text-wrap: balance;            /* titres sur deux lignes : pas de mot tout seul */
-  overflow-wrap: anywhere;
-}
+.num, .nombre, .nb { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.texte-secondaire { color: var(--sec); font-size: var(--t-second); }
 
-/* ==========================================================================
-   En-tête et zone de contenu
-   ========================================================================== */
+.icone { fill: none; stroke: currentColor; }
 
-#page {
-  max-width: var(--largeur-page);
-  margin-inline: auto;
-}
+:focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; border-radius: 8px; }
 
-.barre-haut {
-  padding:
-    var(--espace-s)
-    calc(var(--marge-ecran) + var(--zone-droite))
-    var(--espace-m)
-    calc(var(--marge-ecran) + var(--zone-gauche));
-}
-
-/* Sur l'accueil, pas de grand titre visible (il reste lu par VoiceOver) */
-.page-accueil .barre-haut {
-  padding: 0;
-}
-
-.page-accueil .barre-haut h1 {
+/* Lu par VoiceOver, pas affiché */
+.visuellement-cache {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -278,1796 +209,736 @@ h1,
   white-space: nowrap;
 }
 
-.barre-haut h1 {
-  font-size: var(--taille-titre);
-  line-height: 1;
+/* « Aller au contenu » : n'apparaît qu'au clavier */
+.evitement {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--zone-haut) + 10px);
+  left: 16px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--rond-pilule);
+  background: var(--action);
+  color: var(--sur-action);
+  font-weight: 700;
 }
-
-.ecran {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--espace-l);
-  padding:
-    0
-    calc(var(--marge-ecran) + var(--zone-droite))
-    calc(var(--zone-bas) + var(--espace-xl))
-    calc(var(--marge-ecran) + var(--zone-gauche));
-}
-
-/* Quand il y a des boutons d'action en bas, on laisse plus de place */
-body.avec-actions .ecran {
-  padding-bottom: calc(var(--bas-actions) + var(--hauteur-bouton) + 12px + var(--espace-xl));
-}
-
-/* Minuteur de repos affiché (v22) : la place qu'il prend en plus */
-body.avec-repos { --place-repos: var(--hauteur-repos); }
-body.avec-repos .ecran {
-  padding-bottom: calc(var(--zone-bas) + var(--espace-xl) + var(--place-repos));
-}
-body.avec-actions.avec-repos .ecran {
-  padding-bottom: calc(var(--bas-actions) + var(--hauteur-bouton) + 12px + var(--espace-xl) + var(--place-repos));
-}
+.evitement:not(:focus) { transform: translateY(-120px); }
 
 /* --------------------------------------------------------------------------
-   Grands écrans (v22) : iPad, Mac, iPhone en paysage
-   data-ecran est posé sur <body> par app.js (nom de l'écran affiché).
-   Par défaut, une colonne de largeur confortable ; les écrans faits de
-   parties indépendantes passent sur deux colonnes.
+   3. La page : retour, titre, contenu
    -------------------------------------------------------------------------- */
-@media (min-width: 700px) {
-  .ecran { column-gap: var(--espace-xl); }
 
-  body:is([data-ecran="serie"], [data-ecran="vbt"], [data-ecran="sheets"],
-    [data-ecran="mise-a-jour"], [data-ecran="installer"], [data-ecran="bienvenue"], [data-ecran="jour"], [data-ecran="libre"], [data-ecran="pas"]) {
-    --largeur-page: 760px;
-  }
+.page {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  padding:
+    calc(var(--zone-haut) + 20px)
+    calc(var(--zone-droite) + var(--marge))
+    calc(var(--zone-bas) + var(--place-bas) + 24px)
+    calc(var(--zone-gauche) + var(--marge));
+  background: var(--grain) 0 0 / 160px, var(--fond);
+}
+/* Sous l'heure et la Dynamic Island : ce qui défile s'efface au lieu de se mélanger aux chiffres */
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 6;
+  inset: 0 0 auto;
+  height: calc(var(--zone-haut) * 1.12);
+  background: linear-gradient(var(--fond) 72%, transparent);
+  pointer-events: none;
+}
+.avec-repos .page { padding-bottom: calc(var(--zone-bas) + var(--place-bas) + 98px); }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Retour à gauche, avancement à droite : ils restent quand on fait défiler */
+.haut {
+  position: sticky;
+  z-index: 5;
+  top: calc(var(--zone-haut) + 12px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 14px;
+  pointer-events: none;
+}
+.haut > * { pointer-events: auto; }
+.haut-retour, .haut-droite { display: flex; flex: none; }
+.haut-droite { margin-left: auto; }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran > * {
-    grid-column: 1 / -1;
-  }
+/* Le titre en petit, quand le grand est sorti de l'écran */
+.titre-compact {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--rond-pilule);
+  overflow: hidden;
+  font-size: var(--t-second);
+  font-weight: 700;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px);
+  transition: opacity var(--etat), transform var(--etat) var(--sortie), visibility var(--etat);
+}
+.titre-sorti .titre-compact { opacity: 1; visibility: visible; transform: none; }
 
-  body:is([data-ecran="sauvegarde"], [data-ecran="historique"], [data-ecran="activite"]) .ecran > .carte:not(.vide, .carte-large) {
-    grid-column: auto;
-    align-self: start;
-  }
+.entete { padding-top: 12px; }
+.haut:not([hidden]) + .entete { padding-top: 0; }
+[data-ecran="accueil"] .entete { position: absolute; clip-path: inset(50%); }
+
+.ecran { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 16px; }
+
+/* Ligne d'informations : « Bloc 2   Semaine 4   sam. 21 nov. » */
+.infos { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--sec); font-size: var(--t-second); }
+.ecran > .infos:first-child { margin-top: -10px; }
+
+/* --------------------------------------------------------------------------
+   4. Le verre
+   -------------------------------------------------------------------------- */
+
+.verre {
+  position: relative;
+  background: var(--verre);
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(190%);
+  box-shadow:
+    inset 0 1px .5px rgba(255, 255, 255, var(--reflet)),
+    inset 1px 0 .5px rgba(255, 255, 255, calc(var(--reflet) * .4)),
+    inset 0 -1px .5px rgba(255, 255, 255, calc(var(--reflet) * .35)),
+    inset 0 10px 18px -12px rgba(255, 255, 255, calc(var(--reflet) * .8)),
+    0 10px 28px rgba(0, 0, 0, var(--ombre));
 }
 
-/* ==========================================================================
-   Les parties d'un écran (classe « carte ») et les textes
-   Depuis la v24, une partie n'est plus une boîte : un filet épais l'ouvre,
-   comme une épreuve sur une feuille de match.
-   ========================================================================== */
+/* Le bord courbe du verre, qui grossit un peu la lumière de ce qui passe dessous */
+.verre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 5px;
+  border-radius: inherit;
+  opacity: var(--bord);
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(3px) brightness(1.5) saturate(160%);
+  backdrop-filter: blur(3px) brightness(1.5) saturate(160%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
 
-.carte {
+@media (prefers-reduced-transparency: reduce) {
+  .verre { background: var(--carte); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--contour); }
+  .verre::after { display: none; }
+}
+
+.rond { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; }
+.pilule { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--rond-pilule); font-size: var(--t-second); font-weight: 650; }
+
+/* Petite croix des fenêtres */
+.bouton-rond { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--haut); stroke: currentColor; }
+
+/* --------------------------------------------------------------------------
+   5. En bas, au niveau du pouce : repos, actions, onglets, menu, message
+   -------------------------------------------------------------------------- */
+
+.bas {
+  position: fixed;
+  z-index: 10;
+  right: calc(var(--zone-droite) + 16px);
+  bottom: var(--bas-barre);
+  left: calc(var(--zone-gauche) + 16px);
   display: flex;
   flex-direction: column;
-  gap: var(--espace-m);
-  min-width: 0;
-  padding: 12px 0 var(--espace-s);
-  border-top: 2px solid var(--filet);
+  gap: 10px;
+  pointer-events: none;
 }
+.bas > * { pointer-events: auto; }
 
-.carte h2 {
-  font-size: var(--taille-sous-titre);
+.onglets, .actions { display: flex; gap: 10px; animation: monter .3s var(--sortie) .26s backwards; }
+@keyframes monter { from { opacity: 0; transform: translateY(20px); } }
+body:not(.pret) .onglets, body:not(.pret) .actions { animation: none; }
+
+.avec-actions .onglets, .page-bienvenue .onglets { display: none; }
+body:not(.avec-actions) .actions { display: none; }
+
+.barre-onglets { display: grid; flex: 1; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: var(--rond-pilule); }
+.onglet {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  height: 54px;
+  border-radius: var(--rond-pilule);
+  font-size: min(12rem / 17, 14px);
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
 }
-
-.texte-secondaire {
-  max-width: 68ch;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
+/* La goutte de verre sous l'onglet en cours : js/app.js la fait glisser */
+.goutte {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 4);
+  height: 54px;
+  border-radius: var(--rond-pilule);
+  background: var(--choisi);
+  box-shadow: inset 0 1px .5px rgba(255, 255, 255, calc(var(--reflet) * .6));
 }
+.onglets > .rond { width: 62px; height: 62px; }
+.onglets > .rond[aria-current] { box-shadow: inset 0 0 0 2px var(--encre), 0 10px 28px rgba(0, 0, 0, var(--ombre)); }
 
-.vide {
-  gap: var(--espace-s);
-  padding-bottom: var(--espace-l);
+.actions > .bouton { flex: 1; min-height: 58px; box-shadow: 0 10px 28px rgba(0, 0, 0, var(--ombre)); }
+
+/* Le menu des autres pages : il sort du bouton « … » */
+.voile { position: fixed; z-index: 11; inset: 0; }
+.menu {
+  position: fixed;
+  z-index: 12;
+  right: calc(var(--zone-droite) + 16px);
+  bottom: calc(var(--bas-barre) + 72px);
+  width: 272px;
+  padding: 8px;
+  border-radius: var(--rond-carte);
+  transform-origin: calc(100% - 31px) calc(100% + 40px);
+  transition: opacity .3s var(--sortie), transform .3s var(--sortie);
 }
-
-.vide .texte-secondaire {
-  max-width: 44ch;
+@starting-style { .menu { opacity: 0; transform: scale(.5); } }
+.menu.se-ferme { opacity: 0; transform: scale(.8); transition-duration: .16s; }
+.menu-lien {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: var(--t-bouton);
+  font-weight: 650;
+  text-decoration: none;
 }
+.menu-lien[aria-current], .menu-lien:active { background: var(--choisi); }
+.menu-haut, .menu-lien.en-onglet { display: none; }
 
-/* Jauge d'avancement : --part (de 0 à 1) est posé par le code */
-.jauge {
-  display: block;
-  height: 8px;
-  overflow: hidden;
-  background: var(--voile);
-}
-
-.jauge::before {
+/* Le minuteur de repos (js/repos.js) ; --part : la part du repos déjà passée */
+.repos { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; min-height: 62px; padding: 4px 8px 4px 18px; border-radius: 31px; }
+.repos > * { position: relative; z-index: 1; }
+.repos::before {
   content: "";
-  display: block;
-  height: 100%;
-  background: var(--courbe-reel);
-  transform: translateX(calc((var(--part, 0) - 1) * 100%));
-  transition: transform 0.35s var(--courbe);
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--choisi) 0 0) no-repeat 0 0 / calc(var(--part, 0) * 100%) 100%;
+  overflow: hidden;
 }
+.repos-lien { display: flex; align-items: center; gap: 14px; min-height: 50px; text-decoration: none; }
+.repos-temps { font-size: min(26rem / 17, 32px); font-stretch: 112%; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+.repos-texte { display: grid; font-size: var(--t-legende); font-weight: 650; line-height: 1.25; }
+.repos-suite { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.repos-bouton { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 12px; border-radius: 24px; background: var(--choisi); font-size: var(--t-second); font-weight: 700; white-space: nowrap; }
+.repos-pret { background: var(--action); color: var(--sur-action); --choisi: color-mix(in srgb, var(--sur-action) 16%, transparent); }
+.repos-pret::before { display: none; }
 
-/* ==========================================================================
-   Boutons
-   ========================================================================== */
+/* Un message court, parfois avec « Annuler » */
+.message {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 12px 18px;
+  border-radius: 24px;
+  font-size: var(--t-second);
+  font-weight: 600;
+  line-height: 1.35;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity var(--etat), transform var(--etat) var(--sortie), visibility var(--etat);
+}
+.message.visible { opacity: 1; visibility: visible; transform: none; }
+.message.avec-annuler { padding: 6px 6px 6px 18px; }
+.message > * { position: relative; z-index: 1; }
+.message-annuler { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--action); color: var(--sur-action); font-weight: 700; }
+
+/* --------------------------------------------------------------------------
+   6. Les cartes et les listes
+   -------------------------------------------------------------------------- */
+
+.carte {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 18px;
+  border-radius: var(--rond-carte);
+  background: var(--carte);
+}
+.carte > h2 + .texte-secondaire { margin-top: -8px; }
+.carte > p { max-width: 62ch; }
+
+.titre-section { margin: 20px 0 -2px; }
+.ecran > .titre-section:first-child { margin-top: 0; }
+
+/* Une carte qui ouvre un écran */
+.carte-lien { flex-flow: row wrap; align-items: center; gap: 6px 14px; text-decoration: none; }
+.carte-lien-texte { display: grid; flex: 1 1 0; gap: 6px; min-width: min(100%, 9.2rem); }
+.carte-titre { display: block; font-size: min(20rem / 17, 28px); }
+.carte-lien-quand { display: grid; margin-left: auto; align-self: start; justify-items: end; color: var(--sec); font-size: var(--t-second); white-space: nowrap; }
+/* En très grand texte, ce qui est à droite passe dessous plutôt que de couper un mot */
+.carte-entete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 12px; }
+.carte-entete > .carte-titre { flex: 1 1 0; min-width: min-content; }
+
+/* Un bloc, une semaine du programme : les trois lampes, puis l'avancement (js/programmation.js) */
+.carte-avancement .jauge { margin-top: 4px; }
+
+/* Des lignes séparées par un trait fin, sans carte autour */
+.liste-cartes { display: grid; gap: 14px; }
+.liste-lignes { display: grid; grid-template-columns: minmax(0, 1fr); }
+.liste-lignes > .carte-lien { align-items: start; padding: 14px 0; border-top: 1px solid var(--filet); border-radius: 0; background: none; }
+.liste-lignes .carte-titre { font-size: var(--t-bouton); font-stretch: 100%; font-weight: 700; letter-spacing: 0; line-height: 1.3; }
+.liste-lignes .carte-lien-texte { gap: 2px; }
+
+/* La flèche « › », dessinée */
+.chevron { flex: none; width: 20px; height: 20px; background: currentColor; font-size: 0; -webkit-mask: var(--dessin-fleche) center / contain no-repeat; mask: var(--dessin-fleche) center / contain no-repeat; }
+
+/* Un libellé à gauche, une valeur à droite */
+.rang { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 12px 0; border-top: 1px solid var(--filet); }
+.rang > :last-child { color: var(--sec); }
+
+.jauge { display: block; height: 8px; border-radius: 8px; overflow: clip; background: var(--haut); }
+.jauge::before { content: ""; display: block; height: 100%; border-radius: inherit; background: var(--encre); transform: translateX(calc((var(--part, 0) - 1) * 100%)); transition: transform .35s var(--sortie); }
+
+/* Chemin : Programme › Bloc › Semaine */
+.fil { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-block: -12px -8px; color: var(--sec); font-size: var(--t-second); }
+.fil > span { display: inline-flex; align-items: center; gap: 8px; }
+.fil a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.fil > :last-child { color: var(--encre); }
+
+/* --------------------------------------------------------------------------
+   7. Boutons et champs
+   -------------------------------------------------------------------------- */
 
 .bouton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--espace-s);
-  min-height: var(--hauteur-bouton);
-  min-width: var(--zone-tactile);
-  padding: 0 20px;
-  border: none;
-  border-radius: var(--arrondi-champ);
-  background: var(--bleu);
-  color: var(--sur-bleu);
-  font-size: var(--taille-texte);
-  font-weight: 600;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border-radius: var(--rond-pilule);
+  background: var(--action);
+  color: var(--sur-action);
+  font-size: var(--t-bouton);
+  font-weight: 750;
+  line-height: 1.15;
   text-align: center;
   text-decoration: none;
-  cursor: pointer;
-  touch-action: manipulation;   /* supprime le petit délai du double-tap */
-  -webkit-user-select: none;
-  user-select: none;
-  transition: transform var(--duree-appui) var(--courbe), background-color var(--duree-appui) var(--courbe);
+  transition: transform var(--appui) var(--sortie);
 }
+.bouton-secondaire, .bouton-alerte { background: var(--haut); color: var(--encre); font-weight: 650; }
+.bouton-alerte { color: var(--danger); }
+.bouton-large { width: 100%; }
+.bouton-petit { min-height: 48px; padding: 8px 16px; font-size: var(--t-corps); font-weight: 650; }
+.bouton:disabled { opacity: .45; cursor: default; }
 
-.bouton:active {
-  transform: scale(0.98);
-  background: var(--bleu-presse);
-}
+.bouton:active, .rond:active, .tuile:active, .carte-lien:active, .choix-type:active, .pas-bouton:active, .bascule-faite:active, .puce-charge:active, .onglet:active, .jour-semaine:active { transform: scale(.97); }
+.rond, .tuile, .carte-lien, .choix-type, .pas-bouton, .bascule-faite, .puce-charge, .onglet, .jour-semaine { transition: transform var(--appui) var(--sortie); }
+.bouton:disabled:active { transform: none; }
 
-/* Le second choix : un contour, pas de fond */
-.bouton-secondaire {
-  border: 1px solid var(--bordure);
-  background: var(--carte);
-  color: var(--texte);
-}
+.rangee { display: flex; flex-wrap: wrap; gap: 8px; }
+.pile { display: grid; gap: 14px; }
+.zone-danger { margin-top: 10px; }
 
-.bouton-secondaire:active {
-  background: var(--bleu);
-  color: var(--sur-bleu);
-}
+.lien { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
-.bouton-alerte {
-  background: var(--saumon-clair);
-  color: var(--alerte-texte);
-}
-
-.bouton-alerte:active {
-  background: var(--saumon);
-  color: var(--sur-bleu);
-}
-
-.bouton-large {
-  width: 100%;
-}
-
-.bouton:disabled {
-  border: 1px dashed var(--bordure);
-  background: none;
-  color: var(--texte-secondaire);
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* Petit bouton (+ Série, Supprimer…) : garde une zone tactile de 44 points */
-.bouton-petit {
-  min-height: var(--zone-tactile);
-  padding: 0 var(--espace-m);
-  font-size: var(--taille-petite);
-}
-
-/* Retirer, supprimer (petits boutons) : discrets, sans fond */
-.bouton-alerte.bouton-petit {
-  padding-inline: 12px;
-  background: none;
-}
-
-.bouton-alerte.bouton-petit:active {
-  background: var(--saumon-clair);
-  color: var(--alerte-texte);
-}
-
-/* Avec une souris ou un trackpad : léger retour au survol */
-@media (hover: hover) {
-  .bouton:not(.bouton-secondaire, .bouton-alerte):hover { background: var(--bleu-presse); }
-  .bouton-secondaire:hover { background: var(--bleu-clair); }
-  .bouton-alerte:hover { background: var(--saumon-clair); text-decoration: underline; }
-}
-
-/* Sur grand écran, un bouton n'a pas besoin de faire toute la largeur */
-@media (min-width: 700px) {
-  .bouton-large {
-    width: auto;
-    min-width: 260px;
-    align-self: flex-start;
-  }
-}
-
-/* ==========================================================================
-   Champs de saisie
-   ========================================================================== */
-
-.groupe {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-xs);
-  min-width: 0;
-}
-
-.etiquette {
-  font-size: var(--taille-petite);
-  font-weight: 400;
-  color: var(--texte-secondaire);
-}
-
+.groupe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.etiquette { color: var(--sec); font-size: var(--t-second); font-weight: 500; }
 .champ {
   width: 100%;
-  min-width: 0;
-  min-height: var(--hauteur-champ);
-  padding: 0 12px;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--carte);
-  font-size: var(--taille-texte);
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--rond-case);
+  background: var(--ligne);
+  box-shadow: inset 0 0 0 1px var(--contour);
+  font-size: max(16px, var(--t-bouton));   /* sous 16 px, l'iPhone zoome sur le champ */
+  line-height: 1.3;
   -webkit-appearance: none;
   appearance: none;
 }
+textarea.champ { padding-block: 14px; resize: vertical; }
+input[type="date"].champ { display: flex; align-items: center; text-align: left; }
+input[type="date"].champ::-webkit-date-and-time-value { text-align: left; }
+.champ::placeholder { color: var(--sec); opacity: 1; }
+.champ:focus-visible { outline: none; box-shadow: inset 0 0 0 2.5px var(--encre); border-radius: var(--rond-case); }
+.champ.en-alerte { box-shadow: inset 0 0 0 2.5px var(--rouge-trait); }
 
-.champ::placeholder {
-  color: var(--texte-secondaire);
-  opacity: 0.85;
-}
+/* Une liste à choix : la flèche est à nous, le reste est celui de l'iPhone */
+.choix { position: relative; display: block; }
+.choix .champ { padding-right: 46px; text-overflow: ellipsis; cursor: pointer; }
+.choix::after { content: ""; position: absolute; top: 50%; right: 16px; width: 20px; height: 20px; background: currentColor; transform: translateY(-50%) rotate(90deg); pointer-events: none; -webkit-mask: var(--dessin-fleche) center / contain no-repeat; mask: var(--dessin-fleche) center / contain no-repeat; }
+.choix-bloc .champ { min-height: 56px; padding-left: 18px; border-radius: var(--rond-ligne); background: var(--carte); box-shadow: none; font-weight: 650; }
+.choix-bloc .champ:focus-visible { box-shadow: inset 0 0 0 2.5px var(--encre); }
 
-.champ:focus,
-.champ:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
+.grille-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
-textarea.champ {
-  min-height: calc(var(--hauteur-champ) * 2);
-  padding: 12px;
-  line-height: 1.4;
-  resize: vertical;
-  field-sizing: content;         /* le champ grandit avec le texte */
-}
+/* Interrupteur */
+.interrupteur { position: relative; flex: none; width: 56px; height: 34px; margin: 0; border-radius: var(--rond-pilule); background: var(--contour); cursor: pointer; transition: background-color var(--etat); -webkit-appearance: none; appearance: none; }
+.interrupteur::before { content: ""; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform .22s var(--sortie), background-color var(--etat); }
+.interrupteur:checked { background: var(--action); }
+.interrupteur:checked::before { background: var(--sur-action); transform: translateX(22px); }
+.interrupteur:focus-visible { border-radius: var(--rond-pilule); }
+.interrupteur:disabled { opacity: .5; }
 
-/* Dates : texte aligné à gauche comme les autres champs */
-input.champ[type="date"] {
-  display: flex;
-  align-items: center;
-  text-align: left;
-}
+.ligne-reglage { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; cursor: pointer; }
+.ligne-reglage-texte { display: grid; }
+.ligne-reglage-texte strong { font-weight: 650; }
+.carte > .ligne-reglage + .ligne-reglage { padding-top: 14px; border-top: 1px solid var(--filet); }
 
-input.champ[type="date"]::-webkit-date-and-time-value {
-  text-align: left;
-}
+/* Choix de la période, d'un filtre : une pilule claire se pose sur le choix */
+.periodes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 4px; border-radius: var(--rond-pilule); background: var(--carte); }
+.puce-periode { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 8px; border-radius: var(--rond-pilule); font-size: var(--t-second); font-weight: 650; text-decoration: none; }
+.puce-periode.active { background: var(--action); color: var(--sur-action); }
+.puce-periode:focus-visible { border-radius: var(--rond-pilule); }
 
-/* Listes déroulantes : petite flèche dessinée à droite */
-.choix {
-  position: relative;
-}
+/* Puces : une charge à reprendre, un disque disponible */
+.puces-charges { display: flex; flex-wrap: wrap; gap: 8px; }
+.puce-charge { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 52px; min-height: 48px; padding: 6px 16px; border-radius: 24px; background: var(--haut); font-size: var(--t-second); font-weight: 650; line-height: 1.2; text-align: center; }
+.puce-charge small { color: var(--sec); font-size: var(--t-mini); font-weight: 500; }
+.puce-charge[aria-pressed="true"] { background: var(--action); color: var(--sur-action); }
+.puce-charge[aria-pressed="true"] small { color: inherit; }
 
-.choix::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 16px;
-  width: 8px;
-  height: 8px;
-  border: solid var(--texte-secondaire);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
-
-.choix .champ {
-  padding-right: 40px;
-  text-overflow: ellipsis;
-}
-
-.choix-bloc .champ {
-  font-weight: 600;
-}
-
-@media (min-width: 700px) {
-  .choix-bloc { max-width: 420px; }
-}
-
-/* Champ dont la valeur dépasse la limite prévue */
-.champ.en-alerte {
-  border-color: var(--courbe-e1rm);
-  background: var(--saumon-clair);
-}
-
-/* ==========================================================================
-   Alertes
-   ========================================================================== */
+/* --------------------------------------------------------------------------
+   8. Alertes, rappels, encarts
+   -------------------------------------------------------------------------- */
 
 .alerte {
-  padding: 12px 12px 12px 44px;
-  border-radius: var(--arrondi-champ);
-  background: var(--saumon-clair);
-  color: var(--texte);
-  font-size: var(--taille-petite);
   position: relative;
+  max-width: none !important;
+  padding: 14px 16px 14px 48px;
+  border-radius: var(--rond-ligne);
+  background: color-mix(in srgb, var(--rouge) 16%, var(--carte));
+  font-size: var(--t-second);
+  line-height: 1.4;
 }
+.alerte::before { content: ""; position: absolute; top: 14px; left: 16px; width: 21px; height: 21px; background: var(--rouge-trait); -webkit-mask: var(--dessin-alerte) center / contain no-repeat; mask: var(--dessin-alerte) center / contain no-repeat; }
 
-/* Le triangle, dessiné : il prend la couleur du texte d'alerte */
-.alerte::before,
-.en-retard::before {
+/* Le rappel de sauvegarde : tout rouge, comme le disque */
+.alerte.carte-rappel { display: grid; gap: 14px; padding: 20px 18px; border-radius: var(--rond-carte); background: var(--rouge); color: #fff; }
+.alerte.carte-rappel::before { display: none; }
+.carte-rappel .bouton { background: #fff; color: var(--rouge-sombre); }
+.carte-rappel :focus-visible { outline-color: #fff; }
+
+.encart { padding: 14px 16px; border-radius: var(--rond-ligne); background: var(--ligne); font-size: var(--t-second); }
+.consignes { padding: 12px 14px; border-radius: var(--rond-case); background: var(--ligne); font-size: var(--t-second); line-height: 1.4; white-space: pre-line; }
+.ecran > .encart, .ecran > .consignes { background: var(--carte); }
+.etat-liaison { font-weight: 600; }
+
+/* --------------------------------------------------------------------------
+   9. Ce qui se déplie
+   -------------------------------------------------------------------------- */
+
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+/* La flèche tourne vers le bas une fois ouvert */
+.repli > summary::after, .details > summary::after, .details-section > summary::after, .echauffement > summary::after {
   content: "";
+  flex: none;
   width: 20px;
   height: 20px;
-  background: var(--alerte-texte);
-  -webkit-mask: var(--dessin-alerte) center / contain no-repeat;
-  mask: var(--dessin-alerte) center / contain no-repeat;
-}
-
-.alerte::before {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-}
-
-/* « Dernière sauvegarde : jamais », sur l'accueil */
-.en-retard {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espace-xs);
-  color: var(--alerte-texte);
-}
-
-.en-retard::before {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-
-/* Rappel de sauvegarde : une alerte avec son bouton */
-.carte-rappel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px var(--espace-m);
-}
-
-.carte-rappel p {
-  flex: 1 1 260px;
-}
-
-/* ==========================================================================
-   Mise en page
-   ========================================================================== */
-
-.rangee {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espace-s);
-}
-
-.pile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-m);
-}
-
-/* Deux colonnes égales (ex. séries / répétitions) */
-.grille-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--espace-m) 12px;
-}
-
-/* Une date a besoin de place : l'une sous l'autre sur un petit iPhone (v22) */
-@media (max-width: 439px) {
-  .grille-dates { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Titre d'un groupe de parties (ex. « Semaines ») */
-.titre-section {
-  margin-top: var(--espace-m);
-  font-size: var(--taille-section);
-}
-
-.ecran > .titre-section:first-child { margin-top: 0; }
-.titre-section + * { margin-top: -12px; }
-
-/* Espace avant les boutons de suppression */
-.zone-danger {
-  margin-top: var(--espace-m);
-}
-
-/* ==========================================================================
-   Lignes cliquables, listes et fil d'Ariane
-   ========================================================================== */
-
-.carte-lien {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  color: inherit;
-  text-decoration: none;
-  touch-action: manipulation;
-  transition: background-color var(--duree-appui) var(--courbe);
-}
-
-.carte-lien:active {
-  background: var(--bleu-clair);
-}
-
-.carte-lien-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--espace-xs);
-  min-width: 0;
-}
-
-.carte-lien-texte .jauge {
-  margin-top: var(--espace-xs);
-}
-
-.carte-titre {
-  font-size: 22px;
-}
-
-/* À droite d'une ligne : la date et la semaine, alignées d'une ligne à l'autre */
-.carte-lien-quand {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-self: flex-start;
-  gap: var(--espace-xs);
-  padding-top: 2px;
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.chevron {
-  flex: none;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--texte-secondaire);
-}
-
-/* Plusieurs lignes qui se suivent (séances, semaines, jours) : un filet épais, puis des filets fins */
-.liste-cartes {
-  border-top: 2px solid var(--filet);
-}
-
-.liste-cartes > .carte {
-  padding: 12px 0;
-  border-top: none;
-  border-bottom: 1px solid var(--voile);
-}
-
-@media (min-width: 700px) {
-  .liste-cartes {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    column-gap: var(--espace-xl);
-  }
-}
-
-@media (hover: hover) {
-  .carte-lien:hover .carte-titre { color: var(--accent); }
-}
-
-/* Chemin cliquable en haut de l'écran : Programme › Bloc › Semaine */
-.fil {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--espace-s);
-  margin-block: calc(var(--espace-s) * -1);
-  font-size: var(--taille-petite);
-  color: var(--texte-secondaire);
-}
-
-.fil a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px; /* sur deux lignes, le chemin reste groupé (v22) */
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-/* Bloc repliable (ex. « Modifier le bloc », exercices du programme).
-   « display: flex » est mal géré par Safari sur <details> : on reste en « block ». */
-details.carte {
-  display: block;
-  padding: 0;
-}
-
-.repli > summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 12px 0;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-  touch-action: manipulation;
-}
-
-.repli > summary::-webkit-details-marker {
-  display: none;
-}
-
-.repli > summary::after,
-.echauffement > summary::after,
-.details-section > summary::after {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin: -4px 4px 0 auto;
-  border: solid var(--texte-secondaire);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  transition: transform var(--duree-etat) var(--courbe);
-}
-
-.repli[open] > summary::after,
-.echauffement[open] > summary::after,
-.details-section[open] > summary::after {
-  margin-top: 4px;
-  transform: rotate(-135deg);
-}
-
-.repli-contenu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-m);
-  padding: var(--espace-xs) 0 var(--espace-m);
-  container-type: inline-size;
-}
-
-/* Assez de place : les quatre champs de la prescription tiennent sur une ligne */
-@container (min-width: 520px) {
-  .grille-prescription { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-/* ==========================================================================
-   Boutons d'action en bas (au niveau du pouce) : un bandeau plein, sous un filet
-   ========================================================================== */
-
-.barre-actions {
-  position: fixed;
-  left: calc(var(--largeur-menu) + var(--marge-ecran) + var(--zone-gauche));
-  right: calc(var(--marge-ecran) + var(--zone-droite));
-  bottom: var(--bas-actions);
-  display: flex;
-  gap: var(--espace-s);
-  z-index: 15;
-}
-
-.barre-actions:empty {
-  display: none;
-}
-
-body.avec-actions::after {
-  content: "";
-  position: fixed;
-  left: var(--largeur-menu);
-  right: 0;
-  bottom: 0;
-  height: calc(var(--bas-actions) + var(--hauteur-bouton) + 12px);
-  border-top: 1px solid var(--voile);
-  background: var(--fond);
-  box-shadow: 0 160px 0 var(--fond);   /* dans un onglet de Safari : aussi sous la barre d'adresse flottante */
-  z-index: 14;
-}
-
-.barre-actions .bouton {
-  flex: 1;
-}
-
-@media (max-width: 359px) {
-  .barre-actions .bouton { padding-inline: 8px; font-size: 15px; }
-}
-
-/* « Retour » dans la barre du bas : il prend juste la place de son texte ; sa flèche est dessinée */
-.barre-actions .bouton-retour {
-  flex: 0 0 auto;
-  padding-inline: 16px 20px;
-}
-
-.bouton-retour::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  margin-left: 4px;
-  border: solid currentColor;
-  border-width: 0 0 2px 2px;
-  transform: rotate(45deg);
-}
-
-/* Grand écran : les boutons gardent une taille normale, alignés sur le contenu */
-@media (min-width: 700px) {
-  .barre-actions {
-    max-width: calc(var(--largeur-page) - 2 * var(--marge-ecran));
-    margin-inline: auto;
-  }
-
-  .barre-actions .bouton:not(.bouton-retour) {
-    flex: 0 1 auto;
-    min-width: 260px;
-  }
-
-  .barre-actions .bouton:last-child:not(.bouton-retour) {
-    margin-left: auto;
-  }
-}
-
-/* ==========================================================================
-   Minuteur de repos (v22, voir js/repos.js)
-   Un bandeau au-dessus des boutons du bas. Il se remplit pendant le repos
-   (--part, de 0 à 1), puis devient bleu quand on peut repartir.
-   ========================================================================== */
-
-.repos {
-  position: fixed;
-  left: var(--largeur-menu);
-  right: 0;
-  bottom: 0;
-  z-index: 16;
-  display: flex;
-  align-items: center;
-  gap: var(--espace-xs);
-  height: calc(var(--hauteur-repos) + var(--zone-bas));
-  padding: 0 calc(var(--marge-ecran) + var(--zone-droite) - 12px) var(--zone-bas) calc(var(--marge-ecran) + var(--zone-gauche));
-  overflow: hidden;
-  border-top: 2px solid var(--filet);
-  background: var(--carte);
-  color: var(--texte);
-  isolation: isolate;
-  view-transition-name: repos;   /* reste en place pendant les transitions entre écrans */
-}
-
-body:not(.avec-actions) .repos { box-shadow: 0 160px 0 var(--carte); }
-
-/* Le remplissage : une bande qui avance (transform : rien n'est recalculé chaque seconde) */
-.repos::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--bleu-clair);
-  transform: scaleX(var(--part, 0));
-  transform-origin: left;
-  transition: transform 1s linear;
-}
-
-body.avec-actions .repos {
-  bottom: calc(var(--bas-actions) + var(--hauteur-bouton) + 12px);
-  height: var(--hauteur-repos);
-  padding-bottom: 0;
-}
-
-.repos-lien {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  height: 100%;
-  color: inherit;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.repos-temps {
-  min-width: 2.6ch;
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.repos-texte {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.repos-texte > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.repos-suite {
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-  font-weight: 400;
-}
-
-.repos-bouton {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--zone-tactile);
-  height: var(--zone-tactile);
-  padding: 0 12px;
-  border: none;
-  border-radius: var(--arrondi-champ);
-  background: none;
-  color: var(--accent);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.repos-bouton:active { background: var(--voile); }
-
-/* Le repos demandé est fait */
-.repos.repos-pret {
-  background: var(--bleu);
-  color: var(--sur-bleu);
-}
-
-.repos.repos-pret::before { background: none; }
-
-.repos-pret .repos-suite,
-.repos-pret .repos-bouton { color: inherit; }
-
-/* Petit iPhone (320 pt) : tout tient sur une ligne */
-@media (max-width: 359px) {
-  .repos-lien { gap: var(--espace-s); }
-  .repos-temps { font-size: 32px; }
-  .repos-bouton { padding: 0 var(--espace-xs); }
-}
-
-/* iPhone en paysage : sur la même ligne que « Séances » et « Terminer », pour garder de la hauteur */
-@media (min-width: 700px) and (max-height: 480px) {
-  body.avec-actions .repos {
-    right: calc(var(--marge-ecran) + var(--zone-droite) + 268px);
-    left: calc(var(--marge-ecran) + var(--zone-gauche) + 132px);
-    bottom: var(--bas-actions);
-    height: var(--hauteur-bouton);
-    padding-inline: 12px 0;
-    border: 1px solid var(--bordure);
-  }
-  body.avec-actions.avec-repos { --place-repos: 0px; }
-}
-
-/* ==========================================================================
-   Navigation : bouton ⌂ et menu ☰ en haut (v16), qui restent visibles quand
-   on fait défiler. Le titre de l'écran vient se placer entre les deux (v22).
-   Sur grand écran, le menu est une colonne fixe à gauche (v22).
-   ========================================================================== */
-
-.barre-navigation {
-  position: sticky;
-  top: calc(var(--zone-haut) + var(--espace-xs));
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--zone-tactile);
-  margin:
-    calc(var(--zone-haut) + var(--espace-xs))
-    calc(var(--marge-ecran) + var(--zone-droite))
-    0
-    calc(var(--marge-ecran) + var(--zone-gauche));
-  pointer-events: none;           /* entre les deux boutons, on touche l'écran dessous */
-}
-
-.barre-navigation > * {
-  pointer-events: auto;
-}
-
-/* Bandeau derrière la barre, dès que le contenu passe dessous */
-.barre-navigation::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: calc(var(--zone-haut) + var(--zone-tactile) + 8px);
-  border-bottom: 1px solid var(--voile);
-  background: var(--fond);
-  opacity: 0;                     /* tout en haut de l'écran : pas de bandeau sur le grand titre */
-  transition: opacity var(--duree-menu) var(--courbe);
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* Titre de l'écran entre ⌂ et ☰ : il apparaît quand le grand titre sort de l'écran.
-   Il double le grand titre (aria-hidden) : sans le script, rien ne manque. */
-.titre-compact {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 20px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: opacity var(--duree-menu) var(--courbe), transform var(--duree-menu) var(--courbe);
-  pointer-events: none;
-}
-
-/* Classes posées par suivreDefilement() (js/ui.js) */
-.contenu-defile .barre-navigation::before { opacity: 1; }
-.js body:not(.titre-sorti) .titre-compact { opacity: 0; transform: translateY(8px); }
-
-.page-accueil .titre-compact {
-  visibility: hidden;
-}
-
-/* Le bouton ☰ reste à droite, même quand le bouton de gauche est caché.
-   Les deux dessins s'alignent sur les marges de l'écran. */
-#bouton-menu {
   margin-left: auto;
-  margin-right: -12px;
-}
-
-#bouton-accueil { margin-left: -12px; }
-
-/* Bouton d'icône (⌂, ☰, ✕) : 44 points à toucher, le dessin seul est visible */
-.bouton-rond {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--zone-tactile);
-  height: var(--zone-tactile);
-  padding: 0;
-  border: none;
-  border-radius: var(--arrondi-champ);
-  background: none;
-  color: var(--texte);
-  stroke: var(--texte);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.bouton-rond:active {
-  background: var(--bleu-clair);
-}
-
-@media (hover: hover) {
-  .bouton-rond:hover { background: var(--champ); }
-}
-
-/* Le logo complet : les lettres de FA4IT dessinées autour du « 4 » (v24) */
-.marque {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--zone-tactile);
-  color: var(--texte);
-}
-
-.marque svg { display: block; width: 96px; height: auto; }
-.logo-lettres { fill: currentColor; }
-.logo-saumon { fill: var(--saumon); }
-.logo-bleu { fill: var(--bleu); }
-
-/* Le menu : un panneau qui descend du haut de l'écran, l'écran assombri derrière */
-.menu-fond {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: var(--voile-menu);
-}
-
-.menu {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
-  max-height: 100dvh;
-  overflow-y: auto;
-  padding:
-    calc(var(--zone-haut) + var(--espace-xs))
-    calc(var(--marge-ecran) + var(--zone-droite))
-    12px
-    calc(var(--marge-ecran) + var(--zone-gauche));
-  background: var(--carte);
-  box-shadow: var(--ombre-forte);
-}
-
-.menu[hidden],
-.menu-fond[hidden] {
-  display: none;
-}
-
-.menu-haut {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-haut .bouton-rond { margin-right: -12px; }
-
-.menu-lien {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-m);
-  min-height: 56px;
-  border-top: 1px solid var(--voile);
-  color: var(--texte);
-  font-size: 28px;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-.menu-lien .icone {
-  flex: none;
-  stroke: var(--texte-secondaire);
-}
-
-.menu-lien:active {
-  background: var(--bleu-clair);
-}
-
-.menu-lien[aria-current="page"] { color: var(--accent); }
-.menu-lien[aria-current="page"] .icone { stroke: var(--accent); }
-
-/* L'accueil et les pages se suivent : le filet de séparation suffit déjà */
-.menu-separateur {
-  display: none;
-}
-
-@media (hover: hover) {
-  .menu-lien:not([aria-current="page"]):hover { color: var(--accent); }
-}
-
-/* iPad en portrait : le menu n'a pas besoin de toute la largeur */
-@media (min-width: 700px) {
-  .menu { left: auto; width: 380px; }
-}
-
-/* iPhone en paysage : deux colonnes, pour que tout tienne sans défiler */
-@media (min-width: 700px) and (max-height: 480px) {
-  .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--espace-l); width: 560px; }
-  .menu-haut { grid-column: 1 / -1; }
-}
-
-/* Grand écran : le menu est toujours là, à gauche ; ⌂ et ☰ ne servent plus */
-@media (min-width: 1000px) {
-  .barre-navigation,
-  .menu-fond {
-    display: none;
-  }
-
-  .menu,
-  .menu[hidden] {
-    display: flex !important;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    right: auto;
-    width: var(--largeur-menu);
-    max-height: none;
-    padding: calc(var(--zone-haut) + 32px) 20px var(--espace-l) calc(28px + var(--zone-gauche));
-    border-right: 1px solid var(--voile);
-    background: var(--fond);
-    box-shadow: none;
-  }
-
-  .menu-haut { padding-bottom: var(--espace-l); }
-  .menu-haut .bouton-rond { display: none; }
-  .menu-haut .marque svg { width: 128px; }
-  .menu-lien { min-height: 52px; font-size: 24px; }
-
-  #page {
-    padding-top: calc(var(--zone-haut) + 32px);
-  }
-}
-
-/* ==========================================================================
-   Accueil (voir js/accueil.js) : le verset, la prochaine séance et sa barre
-   chargée, les derniers e1RM, puis les autres pages
-   ========================================================================== */
-
-.verset {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-s);
-  margin: 0;
-  padding: var(--espace-m) 0 var(--espace-xs);
-}
-
-.verset-texte {
-  max-width: 46ch;
-  margin: 0;
-  font-family: var(--police-verset);
-  font-size: 20px;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-.tuiles {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Une page de l'app : une ligne avec son dessin, son nom et où l'on en est */
-.tuile {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 var(--espace-m);
-  min-width: 0;
-  min-height: 68px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--voile);
-  background-color: var(--fond);
-  color: var(--texte);
-  text-decoration: none;
-  touch-action: manipulation;
-  transition: background-color var(--duree-appui) var(--courbe);
-}
-
-.tuile:active {
-  background-color: var(--bleu-clair);
-}
-
-.tuile .icone {
-  stroke: var(--accent);
-}
-
-.tuile-texte {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tuile-titre {
-  font-size: 22px;
-}
-
-.tuile-detail {
-  color: var(--texte-secondaire);
-  font-size: var(--taille-petite);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-/* La prochaine séance : le grand aplat bleu, d'un bord à l'autre de l'iPhone */
-.tuile-seance {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--espace-m);
-  margin-inline: calc((var(--marge-ecran) + var(--zone-gauche)) * -1) calc((var(--marge-ecran) + var(--zone-droite)) * -1);
-  padding: 20px var(--marge-ecran);
-  overflow: clip;
-  border-bottom: none;
-  background-color: var(--bleu);
-  color: var(--sur-bleu);
-}
-
-.tuile-seance:active { background-color: var(--bleu-presse); }
-
-.tuile-entete {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.tuile-seance .tuile-titre {
-  font-size: 44px;
-  line-height: 0.98;
-}
-
-.tuile-seance .tuile-texte { gap: var(--espace-s); }
-.tuile-seance .tuile-detail { color: var(--sur-bleu); font-size: var(--taille-texte); }
-.tuile-seance .icone { flex: none; margin-top: 8px; stroke: var(--sur-bleu); }
-
-/* Les exercices prévus : nom à gauche, prescription à droite, comme sur la feuille du coach */
-.apercu-seance {
-  display: flex;
-  flex-direction: column;
-  border-top: 2px solid var(--sur-bleu);
-}
-
-.apercu-seance > span {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--sur-bleu-filet);
-}
-
-.apercu-nom {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.apercu-prescription {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.tuile-seance .jauge { background: var(--sur-bleu-filet); }
-.tuile-seance .jauge::before { background: var(--sur-bleu); }
-
-.tuile-avancement {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-s);
-  font-size: var(--taille-petite);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Le Suivi : le dernier e1RM de chaque mouvement et sa courbe */
-.tuile-suivi {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 20px 0;
-  container-type: inline-size;   /* les trois nombres suivent la largeur de la colonne */
-}
-
-.tuile-suivi .tuile-titre { font-size: var(--taille-sous-titre); }
-
-.apercu-suivi {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.apercu-mouvement {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.apercu-valeur {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: clamp(24px, 9cqi, 34px);
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.apercu-valeur small {
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  color: var(--texte-secondaire);
-}
-
-.apercu-ecart {
-  color: var(--texte-secondaire);
-  font-size: var(--taille-mini);
-  font-variant-numeric: tabular-nums;
-}
-
-.mini-courbe {
-  display: block;
-  width: 100%;
-  max-width: 150px;
-  height: 30px;
-  margin-top: var(--espace-xs);
-  overflow: visible;
-}
-
-.mini-courbe polyline {
-  fill: none;
-  stroke: var(--courbe-e1rm);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mini-courbe circle {
-  fill: var(--courbe-e1rm);
-  stroke: var(--fond);
-  stroke-width: 2;
-}
-
-/* Grand écran : la séance à gauche sur toute la hauteur, le reste à droite */
-@media (min-width: 700px) {
-  .verset { padding-bottom: var(--espace-s); }
-  .verset-texte { font-size: 22px; }
-
-  .tuiles {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    column-gap: var(--espace-xl);
-    align-content: start;
-  }
-
-  .tuiles .tuile-seance {
-    grid-column: 1;
-    grid-row: 1 / span 6;
-    align-self: start;
-    margin-inline: 0;
-    padding: var(--espace-l);
-  }
-
-  .tuiles .tuile:not(.tuile-seance) { grid-column: 2; }
-  .tuiles .tuile-suivi { padding-top: 0; }
-}
-
-/* ==========================================================================
-   La barre chargée (v24, voir js/disques.js)
-   Les vrais disques de la charge, aux couleurs de compétition et à l'échelle :
-   un 25 et un 20 font 45 cm, un 10 en fait 32, un 5 en fait 23.
-   ========================================================================== */
-
-.barre {
-  --haut-disque: 108px;         /* hauteur d'un disque de 25 kg */
-  display: flex;
-  align-items: center;
-  height: var(--haut-disque);
-}
-
-/* Sur l'accueil, elle traverse l'aplat bleu d'un bord à l'autre */
-.tuile-seance .barre {
-  --acier: var(--sur-bleu);
-  margin: var(--espace-xs) calc(var(--marge-ecran) * -1);
-}
-
-.barre-cote {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  padding-inline: 0 24px;       /* le bout du manchon dépasse des disques */
-}
-
-.barre-cote.barre-gauche {
-  flex-direction: row-reverse;
-  padding-inline: 24px 0;
-}
-
-.barre-cote::before {            /* le manchon */
-  content: "";
-  position: absolute;
-  inset: calc(50% - 6px) 0 auto;
-  height: 12px;
-  background: var(--acier);
-}
-
-.barre-epaule {                  /* la butée, contre le premier disque */
-  position: relative;
-  flex: none;
-  width: 6px;
-  height: 24px;
-  background: var(--acier);
-}
-
-.barre-axe {                     /* entre les deux butées, là où l'on tient la barre */
-  position: relative;
-  flex: 1;
-  min-width: 24px;
-  height: 6px;
-  background: var(--acier);
-}
-
-.barre-charge {
-  position: absolute;
-  left: 50%;
-  bottom: 100%;
-  padding-bottom: 8px;
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.barre-libelle {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  padding-top: 8px;
-  font-size: var(--taille-petite);
-  line-height: 1.2;
-  text-align: center;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.plaque {
-  position: relative;
-  display: block;
-  flex: none;
-  width: var(--epaisseur);
-  height: calc(var(--haut-disque) * var(--diametre));
-  border-radius: 2px;
-  background: var(--couleur);
-  box-shadow: inset 0 0 0 1px var(--disque-bord);
-}
-
-.plaque,
-.disque { --couleur: var(--disque-petit); --diametre: 0.34; --epaisseur: 6px; }
-[data-disque="25"] { --couleur: var(--disque-25); --diametre: 1; --epaisseur: 14px; }
-[data-disque="20"] { --couleur: var(--disque-20); --diametre: 1; --epaisseur: 12px; }
-[data-disque="15"] { --couleur: var(--disque-15); --diametre: 0.89; --epaisseur: 11px; }
-[data-disque="10"] { --couleur: var(--disque-10); --diametre: 0.72; --epaisseur: 10px; }
-[data-disque="5"] { --couleur: var(--disque-5); --diametre: 0.52; --epaisseur: 9px; }
-[data-disque="2.5"] { --couleur: var(--disque-2-5); --diametre: 0.44; --epaisseur: 8px; }
-[data-disque="1.25"] { --diametre: 0.38; --epaisseur: 7px; }
-
-@media (min-width: 700px) {
-  .tuile-seance .barre { --haut-disque: 132px; margin-inline: calc(var(--espace-l) * -1); }
-}
-
-/* ==========================================================================
-   Message temporaire (en haut de l'écran)
-   ========================================================================== */
-
-.message {
-  position: fixed;
-  top: calc(var(--zone-haut) + var(--espace-s));
-  left: calc(50% + var(--largeur-menu) / 2);
-  width: max-content;
-  max-width: calc(100% - var(--largeur-menu) - 2 * var(--espace-m));
-  padding: 12px var(--espace-m);
-  border-radius: var(--arrondi-carte);
-  background: var(--texte);
-  color: var(--fond);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  box-shadow: var(--ombre-forte);
-  transform: translate(-50%, 0);
-  pointer-events: none;
-  transition: transform 0.25s var(--courbe), opacity 0.25s var(--courbe), visibility 0s;
-  z-index: 30;
-}
-
-/* Vide au repos : js/ui.js y écrit, puis le montre (.js est posé par js/app.js) */
-.message:has(> #message-texte:empty) { visibility: hidden; }
-.js .message:not(.visible) {
-  opacity: 0;
-  visibility: hidden;            /* son bouton n'est pas atteignable quand le message est caché */
-  transform: translate(-50%, -150%);
-  transition-delay: 0s, 0s, 0.25s;
-}
-
-/* Avec « Annuler » (v22) */
-.message.avec-annuler {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 4px 4px var(--espace-m);
-  pointer-events: auto;
-}
-
-.message-annuler {
-  flex: none;
-  min-height: var(--zone-tactile);
-  padding: 0 var(--espace-m);
-  border: none;
-  border-radius: var(--arrondi-champ);
-  background: color-mix(in srgb, var(--fond) 20%, transparent);
-  color: inherit;
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.message-annuler:focus-visible { outline-color: var(--fond); }
-
-/* ==========================================================================
-   Transitions entre écrans (v19) — View Transitions de Safari
-   Safari photographie l'écran d'avant, met le nouveau, puis anime de l'un à l'autre.
-   Le type de transition est écrit sur <html data-transition="…"> par js/navigation.js.
-   Rien n'est animé avec le réglage iPhone « Réduire les animations ».
-   ========================================================================== */
-
-/* La barre ⌂ ☰ ne bouge pas : elle a son propre calque (le logo et ⌂ se remplacent en fondu) ;
-   le menu aussi, pour s'effacer par-dessus */
-.barre-navigation { view-transition-name: barre; }
-.menu { view-transition-name: menu; }
-.menu-fond { view-transition-name: menu-fond; }
-::view-transition-group(barre) { animation-duration: var(--duree-fondu); z-index: 10; }
-::view-transition-group(menu-fond) { animation-duration: var(--duree-fondu); z-index: 11; }
-::view-transition-group(menu) { animation-duration: var(--duree-fondu); z-index: 12; }
-::view-transition-group(root) { animation-duration: var(--duree-glisse); }
-
-/* Vers l'avant : le nouvel écran arrive par la droite, l'ancien recule un peu à gauche */
-html[data-transition="avant"]::view-transition-old(root) {
-  animation: var(--duree-glisse) var(--courbe) both vt-recule;
-  mix-blend-mode: normal;
-}
-html[data-transition="avant"]::view-transition-new(root) {
-  animation: var(--duree-glisse) var(--courbe) both vt-arrive-droite;
-  mix-blend-mode: normal;
-  box-shadow: var(--ombre-forte);
-}
-
-/* Retour : l'écran du dessus repart vers la droite, celui d'avant revient
-   (« geste » : la même chose, pilotée par le doigt depuis le bord gauche) */
-html[data-transition="arriere"]::view-transition-old(root),
-html[data-transition="geste"]::view-transition-old(root) {
-  animation: var(--duree-glisse) var(--courbe) both vt-repart-droite;
-  mix-blend-mode: normal;
-  z-index: 1;
-  box-shadow: var(--ombre-forte);
-}
-html[data-transition="arriere"]::view-transition-new(root),
-html[data-transition="geste"]::view-transition-new(root) {
-  animation: var(--duree-glisse) var(--courbe) both vt-revient;
-  mix-blend-mode: normal;
-}
-/* Pendant le geste, la page suit le doigt exactement : pas de courbe.
-   (« (root) » est plus précis que « (*) » : il faut le nommer pour l'emporter.) */
-html[data-transition="geste"]::view-transition-old(root),
-html[data-transition="geste"]::view-transition-new(root),
-html[data-transition="geste"]::view-transition-group(*),
-html[data-transition="geste"]::view-transition-old(*),
-html[data-transition="geste"]::view-transition-new(*) {
-  animation-timing-function: linear;
-}
-
-@keyframes vt-arrive-droite { from { transform: translateX(100%); } }
-@keyframes vt-recule { to { transform: translateX(-30%); filter: brightness(0.93); } }
-@keyframes vt-repart-droite { to { transform: translateX(100%); } }
-@keyframes vt-revient { from { transform: translateX(-30%); filter: brightness(0.93); } }
-
-/* Par le menu ☰ : simple fondu, le nouvel écran se pose */
-html[data-transition="fondu"]::view-transition-group(root) { animation-duration: var(--duree-fondu); }
-html[data-transition="fondu"]::view-transition-old(root) { animation: var(--duree-fondu) var(--courbe) both vt-disparait; }
-html[data-transition="fondu"]::view-transition-new(root) { animation: var(--duree-fondu) var(--courbe) both vt-se-pose; }
-@keyframes vt-disparait { to { opacity: 0; } }
-@keyframes vt-se-pose { from { opacity: 0; transform: translateY(8px); } }
-
-/* Grand écran (v22) : le menu est fixe à gauche, l'écran change en fondu au lieu de glisser dessous */
-@media (min-width: 1000px) {
-  html:is([data-transition="avant"], [data-transition="arriere"])::view-transition-old(root) {
-    animation: var(--duree-fondu) var(--courbe) both vt-disparait;
-    box-shadow: none;
-  }
-  html:is([data-transition="avant"], [data-transition="arriere"])::view-transition-new(root) {
-    animation: var(--duree-fondu) var(--courbe) both vt-se-pose;
-    box-shadow: none;
-  }
-}
-
-/* Une ligne ou l'aplat bleu de l'accueil s'agrandit jusqu'à devenir la page (et rapetisse au retour par ⌂) */
-html[data-transition^="tuile"]::view-transition-group(tuile) {
-  animation-duration: var(--duree-tuile);
-  animation-timing-function: var(--courbe);
-  z-index: 5;
-}
-html[data-transition^="tuile"]::view-transition-image-pair(tuile) { overflow: clip; }
-html[data-transition="tuile"]::view-transition-image-pair(tuile) { animation: var(--duree-tuile) var(--courbe) both vt-tuile-ouvre; }
-html[data-transition="tuile-retour"]::view-transition-image-pair(tuile) { animation: var(--duree-tuile) var(--courbe) both vt-tuile-ferme; }
-html[data-transition^="tuile"]::view-transition-old(tuile),
-html[data-transition^="tuile"]::view-transition-new(tuile) { mix-blend-mode: normal; }
-html[data-transition="tuile"]::view-transition-old(tuile) { animation: calc(var(--duree-tuile) * 0.45) var(--courbe) both vt-disparait; }
-html[data-transition="tuile-retour"]::view-transition-old(tuile) { animation: calc(var(--duree-tuile) * 0.55) var(--courbe) both vt-disparait; }
-html[data-transition^="tuile"]::view-transition-new(tuile) { animation: var(--duree-tuile) linear both vt-apparait-apres; }
-html[data-transition^="tuile"]::view-transition-old(root),
-html[data-transition^="tuile"]::view-transition-new(root) { animation-duration: var(--duree-tuile); }
-
-/* --tuile-couleur : couleur de la ligne touchée (bleue pour la séance), posée par navigation.js */
-@keyframes vt-tuile-ouvre {
-  from { background: var(--tuile-couleur, var(--bleu)); }
-  to { background: var(--fond); }
-}
-@keyframes vt-tuile-ferme {
-  from { background: var(--fond); }
-  to { background: var(--tuile-couleur, var(--bleu)); }
-}
-@keyframes vt-apparait-apres { 0%, 30% { opacity: 0; } 100% { opacity: 1; } }
-
-/* Le menu ☰ descend du haut de l'écran, et remonte de même */
-.menu {
-  transition: opacity var(--duree-menu) var(--courbe), transform var(--duree-menu) var(--courbe);
-}
-.menu-fond { transition: opacity var(--duree-menu) var(--courbe); }
-@starting-style {
-  .menu { opacity: 0; transform: translateY(-24px); }
-  .menu-fond { opacity: 0; }
-}
-@media (min-width: 1000px) {
-  .menu { transition: none; } /* menu latéral : toujours affiché, pas d'entrée en fondu */
-}
-.menu.se-ferme { opacity: 0; transform: translateY(-16px); }
-.menu-fond.se-ferme { opacity: 0; }
-
-/* ==========================================================================
-   Partage avec les co-coachés (v20) : bienvenue, jours d'entraînement,
-   liaison avec le Google Sheets, mise à jour du programme
-   ========================================================================== */
-
-/* Bienvenue : plein écran, sans la barre ⌂ ☰ */
-.page-bienvenue { --largeur-menu: 0px; }
-.page-bienvenue .barre-navigation,
-.page-bienvenue .menu { display: none !important; }
-.page-bienvenue #page { padding-top: calc(var(--zone-haut) + var(--espace-l)); }
-
-.etape-bienvenue {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-m);
-  font-size: var(--taille-petite);
-  color: var(--texte-secondaire);
-}
-.points-etapes { display: flex; flex: 1; gap: var(--espace-xs); max-width: 320px; }
-.point-etape { flex: 1; height: 8px; background: var(--voile); }
-.point-fait,
-.point-actuel { background: var(--courbe-reel); }
-
-.intro-bienvenue { margin: 0; max-width: 60ch; font-size: var(--taille-texte); line-height: 1.45; }
-.logo-bienvenue { display: block; }
-
-.encart-bleu,
-.etat-liaison {
-  margin: 0;
-  padding: 12px;
-  border-radius: var(--arrondi-champ);
-  background: var(--bleu-clair);
-  font-size: var(--taille-petite);
-  line-height: 1.4;
-}
-
-.carte-conseillee { border-top-color: var(--courbe-reel); border-top-width: 6px; }
-.titre-avec-pastille { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espace-s); }
-.pastille-conseil {
-  flex: none;
-  color: var(--accent);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-}
-
-/* Étapes numérotées (installation, guide du script) */
-.liste-etapes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
-.etape-guide {
-  overflow-wrap: anywhere; /* l'adresse du guide est longue : elle peut passer à la ligne */
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--voile);
-  line-height: 1.4;
-}
-
-.numero-etape {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Jours d'entraînement : L Ma Me J V S D, sept cases jointes */
-.jours-semaine {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 1px;
-  overflow: clip;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--bordure);
-}
-.jour-semaine {
-  min-height: 52px;
-  padding: 0;
-  border: none;
-  background: var(--carte);
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.jour-semaine:focus-visible { outline-offset: -3px; }
-.jour-semaine[aria-pressed="true"] { background: var(--bleu); color: var(--sur-bleu); }
-.jours-resume {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-}
-.jours-resume li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--voile); }
-.jours-resume li span { color: var(--texte-secondaire); }
-
-/* Choix de l'onglet du Sheets */
-.liste-onglets { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; }
-.ligne-onglet {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  border-top: 1px solid var(--voile);
-}
-.ligne-onglet input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
-.ligne-onglet-nom { flex: 1; }
-.ligne-onglet-note { font-size: var(--taille-mini); color: var(--texte-secondaire); }
+  background: currentColor;
+  transform: rotate(90deg);
+  transition: transform var(--etat) var(--sortie);
+  -webkit-mask: var(--dessin-fleche) center / contain no-repeat;
+  mask: var(--dessin-fleche) center / contain no-repeat;
+}
+.repli[open] > summary::after, .details[open] > summary::after, .details-section[open] > summary::after, .echauffement[open] > summary::after { transform: rotate(-90deg); }
+
+.repli { display: block; }
+.repli > summary { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: -6px 0; font-weight: 700; }
+.repli > summary .texte-secondaire { font-weight: 400; }
+.repli-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 16px; }
+
+.details > summary { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-block: -6px; font-weight: 650; line-height: 1.3; }
+.details > :not(summary) { margin-top: 12px; }
+
+.details-section > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.details-section-contenu { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; gap: 14px; margin-top: 8px; }
 
 /* --------------------------------------------------------------------------
-   v21 : petite fenêtre qui demande une date (onglet du coach sans dates)
+   10. Les trois lampes (js/lampes.js)
    -------------------------------------------------------------------------- */
+
+.lampes { display: inline-flex; flex: none; gap: 5px; padding: 6px 8px; border-radius: var(--rond-pilule); background: #050506; box-shadow: inset 0 0 0 1px #3a3a3e; }
+.lampes i { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #66635d; }
+.lampes.on i { background: radial-gradient(circle at 50% 40%, #fff 45%, #ece6da 100%); box-shadow: 0 0 5px #fffaf0, 0 0 14px 2px rgba(255, 250, 236, .75); }
+
+/* Un trait de craie par séance : plein si elle est faite, creux sinon */
+.batons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 18px; }
+.batons i { width: 4px; height: 18px; border-radius: 3px; background: var(--encre); transform: rotate(7deg); }
+.batons i:nth-child(2n) { transform: rotate(-3deg) translateY(1px); }
+.batons i.non { background: none; box-shadow: inset 0 0 0 1px var(--contour); }
+
+.semaines { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 18px 4px; }
+.semaines > * { display: grid; justify-items: center; gap: 8px; font-size: var(--t-legende); text-decoration: none; }
+
+/* « Semaine 4 validée », en plein écran */
+.valide { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 24px; border: 0; background: #050506; color: var(--craie); text-align: center; }
+.valide[open] { display: grid; align-content: center; justify-items: center; gap: 30px; }
+.valide::backdrop { background: #050506; }
+.valide-lampes { display: flex; gap: 18px; padding: 20px 24px; border-radius: var(--rond-pilule); background: #0e0e10; box-shadow: inset 0 0 0 1.5px #3a3a3e; }
+.valide-lampes i { position: relative; width: min(22vw, 82px); aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px #55524c; }
+.valide-lampes i::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #fff 50%, #efe9dd 100%); box-shadow: 0 0 50px 8px rgba(255, 251, 238, .55); animation: allumer .14s ease-out calc(.42s + var(--i) * .26s) backwards; }
+.valide h2 { font-size: var(--t-titre); }
+.valide p { margin-top: 10px; font-size: var(--t-bouton); }
+.valide .bouton { min-width: 220px; min-height: 56px; background: var(--craie); color: #111; }
+.valide-texte, .valide .bouton { animation: arriver .3s var(--sortie) 1.12s backwards; }
+.valide :focus-visible { outline-color: var(--craie); }
+@keyframes allumer { from { opacity: 0; } }
+@keyframes arriver { from { opacity: 0; transform: translateY(10px); } }
+
+/* --------------------------------------------------------------------------
+   11. Les fenêtres
+   -------------------------------------------------------------------------- */
+
 .boite-dialogue {
-  width: min(calc(100% - 2 * var(--espace-m)), 420px);
+  width: min(100vw - 24px, 480px);
+  max-height: calc(100dvh - var(--zone-haut) - var(--zone-bas) - 32px);
   padding: 0;
   border: 0;
-  border-radius: var(--arrondi-carte);
+  border-radius: 34px;
   background: var(--carte);
-  color: var(--texte);
-  box-shadow: var(--ombre-forte);
+  color: var(--encre);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, .5);
+  transition: opacity .24s var(--sortie), transform .24s var(--sortie);
 }
-.boite-dialogue::backdrop { background: var(--voile-menu); }
-.boite-contenu { display: flex; flex-direction: column; gap: var(--espace-m); padding: 20px; }
-.boite-contenu h2 { font-size: var(--taille-section); }
-.boite-contenu h2, .boite-contenu p { margin: 0; }
-.boite-actions { display: flex; gap: var(--espace-s); }
-.boite-actions .bouton { flex: 1; }
+@starting-style { .boite-dialogue[open] { opacity: 0; transform: translateY(16px) scale(.96); } }
+.boite-dialogue::backdrop { background: rgba(0, 0, 0, .6); }
+.boite-contenu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px 20px 20px; }
+.boite-contenu p { white-space: pre-line; }
+.boite-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.boite-entete .texte-secondaire { margin-top: 6px; }
+.boite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.boite-actions .bouton { flex: 1 1 130px; }
 
 /* --------------------------------------------------------------------------
-   v22 : réglages à interrupteur, boutons de charge, fenêtre « Disques »
+   12. La barre chargée (js/disques.js) : les vrais disques, à l'échelle
    -------------------------------------------------------------------------- */
 
-/* Une ligne « titre, explication ……… interrupteur » */
-.ligne-reglage {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--espace-m);
-  min-height: var(--zone-tactile);
-}
-.carte > .ligne-reglage + .ligne-reglage { padding-top: var(--espace-m); border-top: 1px solid var(--voile); }
-.ligne-reglage-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ligne-reglage-texte strong { font-weight: 600; }
-.ligne-reglage .choix { flex: none; min-width: 132px; }
+[data-disque] { --couleur: var(--disque-petit); --diametre: .34; --epaisseur: 6px; }
+[data-disque="25"] { --couleur: var(--disque-25); --diametre: 1; --epaisseur: 13px; }
+[data-disque="20"] { --couleur: var(--disque-20); --diametre: 1; --epaisseur: 12px; }
+[data-disque="15"] { --couleur: var(--disque-15); --diametre: .89; --epaisseur: 11px; }
+[data-disque="10"] { --couleur: var(--disque-10); --diametre: .72; --epaisseur: 10px; }
+[data-disque="5"] { --couleur: var(--disque-5); --diametre: .52; --epaisseur: 9px; }
+[data-disque="2.5"] { --couleur: var(--disque-2-5); --diametre: .44; --epaisseur: 8px; }
+[data-disque="1.25"] { --diametre: .38; --epaisseur: 7px; }
 
-/* Interrupteur, comme dans les réglages de l'iPhone */
-.interrupteur {
-  position: relative;
-  flex: none;
-  width: 52px;
-  height: 32px;
-  margin: 0;
-  -webkit-appearance: none;
-  appearance: none;
-  border-radius: var(--arrondi-pilule);
-  background: var(--bordure);
-  cursor: pointer;
-  transition: background-color var(--duree-etat) var(--courbe);
-}
-.interrupteur::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--arrondi-pilule);
-  background: var(--disque-5);
-  transition: transform var(--duree-etat) var(--courbe);
-}
-.interrupteur:checked { background: var(--courbe-reel); }
-.interrupteur:checked::before { transform: translateX(20px); }
+/* Une moitié de barre : ce qu'il faut mettre d'un côté */
+.demi-barre { --haut-disque: 64px; position: relative; display: flex; flex: none; align-items: center; gap: 2px; min-width: 96px; height: var(--haut-disque); padding: 0 16px 0 22px; }
+.demi-barre::before { content: ""; position: absolute; right: 0; left: 0; height: 6px; background: var(--acier); }
+.demi-barre > * { position: relative; }
+.demi-barre-butee { width: 6px; height: 18px; border-radius: 2px; background: color-mix(in srgb, var(--acier) 65%, #fff); }
+.plaque { width: var(--epaisseur); height: calc(var(--haut-disque) * var(--diametre)); border-radius: 3px; background: var(--couleur); box-shadow: inset 0 0 0 1px var(--disque-bord); }
 
-/* Petit bouton avec une icône devant */
-.bouton-icone .icone { flex: none; stroke: currentColor; }
+/* Les disques vus de face, en petit (accueil) */
+.jeton { flex: none; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle, var(--noir) 0 3px, #c9c4ba 3.5px 7px, var(--couleur) 7.5px 14px, color-mix(in srgb, var(--couleur) 70%, #000) 14.5px); box-shadow: inset 0 0 0 1px var(--disque-bord); }
+.jeton:is([data-disque="10"], [data-disque="5"]) { width: 30px; height: 30px; }
+.jeton:is([data-disque="2.5"], [data-disque="1.25"], [data-disque="0.5"], [data-disque="0.25"]) { width: 24px; height: 24px; background: radial-gradient(circle, var(--noir) 0 2.5px, #c9c4ba 3px 5.5px, var(--couleur) 6px); }
 
-/* Boutons de charge : « 150 kg / dernière fois » */
-.puces-charges { display: flex; flex-wrap: wrap; gap: var(--espace-s); }
-.puce-charge {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 56px;
-  min-height: 48px;
-  padding: 4px 12px;
-  border: 1px solid var(--bordure);
-  border-radius: var(--arrondi-champ);
-  background: var(--carte);
-  color: var(--texte);
-  font-size: var(--taille-petite);
-  font-weight: 600;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform var(--duree-appui) var(--courbe);
-}
-.puce-charge strong { font-weight: 600; font-size: var(--taille-texte); }
-.puce-charge small { color: var(--texte-secondaire); font-size: var(--taille-mini); font-weight: 400; }
-.puce-charge:active { transform: scale(0.97); }
-.puce-charge[aria-pressed="true"],
-.puce-charge[aria-pressed="true"] small { color: var(--sur-bleu); }
-.puce-charge[aria-pressed="true"] { border-color: transparent; background: var(--bleu); }
+/* Fenêtre « Disques » */
+.champ-charge { min-height: 76px; font-size: var(--t-titre); font-stretch: 125%; font-weight: 850; text-align: center; }
+.montage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.barre-dessin { --haut-disque: 120px; position: relative; display: flex; align-items: flex-start; gap: 3px; min-height: 148px; padding-left: 20px; overflow-x: auto; }
+.barre-manchon { position: absolute; top: 55px; right: 0; left: 0; height: 10px; border-radius: 0 3px 3px 0; background: var(--acier); }
+.barre-bout { flex: none; width: 24px; }
+.disque { position: relative; display: flex; flex: none; flex-direction: column; align-items: center; min-width: 24px; }
+.disque-forme { width: calc(var(--epaisseur) * 1.5); height: calc(var(--haut-disque) * var(--diametre)); margin-block: calc((var(--haut-disque) - var(--haut-disque) * var(--diametre)) / 2); border-radius: 4px; background: var(--couleur); box-shadow: inset 0 0 0 1px var(--disque-bord); }
+.disque-poids { margin-top: 4px; font-size: var(--t-mini); font-weight: 650; font-variant-numeric: tabular-nums; }
+.montage-texte { display: grid; gap: 2px; }
+.montage-texte strong { font-size: var(--t-carte); font-stretch: 125%; font-weight: 850; letter-spacing: -.02em; line-height: 1.15; }
 
-/* Fenêtre « Disques » : une moitié de barre, disques du plus lourd au plus léger */
-.boite-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--espace-m); }
-.boite-entete .bouton-rond { margin: -8px -12px 0 0; }
-.champ-charge {
-  min-height: 60px;
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 34px;
-  font-weight: 800;
-  text-align: center;
+/* --------------------------------------------------------------------------
+   13. L'accueil (js/accueil.js)
+   -------------------------------------------------------------------------- */
+
+.logo { display: flex; align-items: center; gap: .06em; font-size: 27px; font-stretch: 125%; font-weight: 900; letter-spacing: -.02em; line-height: 1; text-decoration: none; }
+.logo svg { width: 1.16em; height: 1.16em; }
+
+[data-ecran="accueil"] .ecran { margin-top: 0; }
+.accueil-haut { display: grid; gap: 12px; }
+.accueil-haut .logo { min-height: 48px; }
+.verset { padding-right: 24px; }
+.verset blockquote { text-wrap: pretty; }
+.verset figcaption { margin-top: 4px; color: var(--sec); font-size: var(--t-legende); }
+
+/* La prochaine séance, sa charge, et le disque qui entre dans l'écran */
+.heros { position: relative; margin-top: 6px; padding-top: 20px; }
+.heros > :not(.grand-disque) { position: relative; }
+.grand-disque { position: absolute; right: -274px; bottom: -144px; width: 470px; height: 470px; }
+.heros:not(:has(.charge)) .grand-disque { top: 40px; bottom: auto; }
+.heros h2 { font-size: var(--t-titre); }
+.heros .infos { margin-top: 6px; color: inherit; font-weight: 500; }
+.charge-quoi { margin-top: 42px; font-size: var(--t-second); font-weight: 650; }
+.charge { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 0 -6px; font-size: clamp(88px, 30.5vw, 118px); font-weight: 900; line-height: .8; letter-spacing: -.06em; }
+.charge.longue { font-size: clamp(64px, 23vw, 92px); }
+.charge small { font-size: 30px; font-weight: 800; letter-spacing: 0; }
+/* Un contour de la couleur du fond, là où le nombre et le disque ont des tons trop proches */
+.charge > span, .charge small { paint-order: stroke fill; }
+@media (prefers-color-scheme: light) {
+  .grand-disque .creux { fill-opacity: .45; }
+  .charge small { -webkit-text-stroke: 5px var(--fond); }
 }
-.montage { display: flex; flex-direction: column; gap: var(--espace-m); }
-.montage-texte { display: flex; flex-direction: column; }
-.montage-texte strong {
-  font-family: var(--police-chiffres);
-  font-stretch: var(--etroit);
-  font-size: 30px;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+@media (prefers-color-scheme: dark) {
+  .heros:has([data-poids="15"], [data-poids="10"], [data-poids="5"]) .charge > span { -webkit-text-stroke: 8px var(--fond); }
+  .heros:has([data-poids="15"], [data-poids="10"], [data-poids="5"]) .charge small { -webkit-text-stroke: 7px var(--fond); }
+}
+.cotes { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; max-width: 164px; margin: 20px 0 18px; font-size: var(--t-second); font-weight: 500; line-height: 1.15; }
+.cotes-texte { flex: 100%; }
+.heros .bouton { min-height: 58px; }
+.heros-vide { display: grid; gap: 14px; }
+
+.exercices-accueil { display: grid; margin: -4px 0 -12px; }
+
+/* Un mouvement : son nom, sa courbe, son e1RM */
+.lift { display: grid; grid-template-columns: minmax(0, 78px) minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid var(--filet); }
+.lift:last-child { padding-bottom: 0; }
+.lift-nom { font-weight: 600; }
+.lift-valeur { display: grid; gap: 5px; text-align: right; }
+.lift-valeur .num { font-size: min(27rem / 17, 36px); }
+.lift-valeur small { color: var(--sec); font-size: var(--t-legende); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini-courbe { width: 100%; height: 36px; overflow: visible; fill: none; stroke: var(--encre); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mini-courbe circle { fill: var(--encre); stroke: none; }
+
+.tuiles { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tuile { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-height: 124px; padding: 16px; border-radius: var(--rond-tuile); background: var(--carte); text-decoration: none; }
+.tuile strong { display: block; font-size: min(1rem, 21px); font-stretch: 112%; font-weight: 800; }
+.tuile span > span { display: block; margin-top: 2px; color: var(--sec); font-size: var(--t-legende); line-height: 1.3; }
+.tuile.en-retard { background: var(--rouge); color: #fff; }
+.tuile.en-retard span > span { color: inherit; }
+
+a.carte:not(.carte-lien) { text-decoration: none; }
+
+/* --------------------------------------------------------------------------
+   14. Premier lancement et guides (js/bienvenue.js, js/sheets.js, js/pas.js)
+   -------------------------------------------------------------------------- */
+
+.etape-bienvenue { display: flex; align-items: center; gap: 10px; color: var(--sec); font-size: var(--t-second); }
+.points-etapes { display: inline-flex; gap: 6px; }
+.point-etape { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--contour); }
+.point-fait, .point-actuel { background: var(--encre); box-shadow: none; }
+.point-actuel { width: 26px; border-radius: 5px; }
+.intro-bienvenue { max-width: 52ch; font-size: var(--t-bouton); }
+.titre-avec-pastille { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.pastille-conseil { padding: 5px 12px; border-radius: var(--rond-pilule); background: var(--action); color: var(--sur-action); font-size: var(--t-mini); font-weight: 700; }
+
+.liste-etapes { display: grid; list-style: none; }
+.etape-guide { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--filet); }
+.etape-guide:last-child { padding-bottom: 0; }
+.etape-guide > :last-child { overflow-wrap: anywhere; }
+.numero-etape { font-size: var(--t-carte); font-stretch: 125%; font-weight: 850; line-height: 1.1; }
+
+.jours-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.jour-semaine { min-height: 50px; border-radius: 14px; background: var(--ligne); font-size: var(--t-second); font-weight: 650; }
+.jour-semaine[aria-pressed="true"] { background: var(--action); color: var(--sur-action); }
+.jours-resume { display: grid; gap: 4px; font-size: var(--t-second); list-style: none; }
+.jours-resume li { display: flex; gap: 10px; }
+.jours-resume strong { min-width: 1.6em; }
+
+.liste-onglets { display: grid; }
+.ligne-onglet { display: flex; align-items: center; gap: 14px; min-height: 54px; border-top: 1px solid var(--filet); cursor: pointer; }
+.ligne-onglet input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--action); }
+.ligne-onglet-nom { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.ligne-onglet-note { color: var(--sec); font-size: var(--t-legende); }
+
+/* --------------------------------------------------------------------------
+   15. Le passage d'un écran à l'autre (js/navigation.js)
+   L'écran que l'on quitte est mis de côté dans .fantome ; l'anneau est le liseré rouge.
+   -------------------------------------------------------------------------- */
+
+.fantome { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.fantome.dessus, .page.dessus { z-index: 4; }
+.fantome .page { z-index: auto; }
+.anneau { position: fixed; z-index: 3; inset: 0; background: var(--rouge); pointer-events: none; }
+
+/* --------------------------------------------------------------------------
+   16. Plus large qu'un téléphone
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 700px) {
+  :root { --marge: 28px; }
+  .onglets, .actions, .repos { width: 100%; max-width: 440px; margin-inline: auto; }
+  .ecran { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ecran > :not(.carte, .repli), .carte-large, .ecran > .liste-cartes, .ecran > section.carte:only-of-type { grid-column: 1 / -1; }
+  .liste-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .liste-lignes { max-width: 760px; }
+  .ecran > .carte-prochaine { grid-column: 1 / -1; max-width: 760px; }   /* la largeur des listes */
+  .periodes { max-width: 420px; }
+  .choix-bloc { max-width: 420px; }
+  .heros { max-width: 640px; }
+  .tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .charge { font-size: 118px; }
+  .charge.longue { font-size: 100px; }
+  .grand-disque { right: 0; }
+  .cotes { max-width: 240px; }
+  [data-ecran="accueil"] .ecran { overflow: clip; }
+  .carte-exercices { grid-row: span 2; }   /* le bloc et le suivi se rangent à sa droite */
 }
 
-.barre-dessin {
-  --haut-disque: 120px;
-  position: relative;
-  display: flex;
-  gap: 4px;
-  height: 148px;
-  padding-left: 32px;
-  overflow: hidden;
+/* Ordinateur, iPad couché : le menu est une colonne fixe, sans barre en bas */
+@media (min-width: 1000px) {
+  :root { --largeur-menu: 264px; --marge: 40px; --place-bas: 40px; }
+  .page, .fantome .page { padding-inline: max(calc(var(--largeur-menu) + var(--marge)), calc((100vw - var(--largeur-page)) / 2 + var(--largeur-menu) / 2)) max(var(--marge), calc((100vw - var(--largeur-page)) / 2 - var(--largeur-menu) / 2)); }
+  .onglets, .voile { display: none; }
+  .menu, .menu[hidden] { display: block !important; top: 20px; right: auto; bottom: 20px; left: 20px; width: 224px; padding: 20px 10px; transition: none; }
+  .menu-haut { display: block; padding: 0 16px 22px; }
+  .menu-lien.en-onglet { display: flex; }
+  .page-bienvenue .menu { display: none !important; }
+  .accueil-haut > .logo { display: none; }   /* il est déjà en haut du menu */
+  .bas { left: calc(var(--largeur-menu) + var(--marge)); right: var(--marge); }
+  .avec-actions { --place-bas: 104px; }
 }
-.barre-dessin::before {            /* la barre */
-  content: "";
-  position: absolute;
-  top: 54px;
-  left: 0;
-  right: 0;
-  height: 12px;
-  background: var(--acier);
-}
-.barre-manchon { position: relative; width: 8px; height: 32px; margin-top: 44px; background: var(--acier); }
-.disque { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 24px; }
-.disque-forme {
-  display: block;
-  width: calc(var(--epaisseur) * 1.6);
-  height: calc(var(--haut-disque) * var(--diametre));
-  margin-block: calc((var(--haut-disque) - var(--haut-disque) * var(--diametre)) / 2);
-  border-radius: 2px;
-  background: var(--couleur);
-  box-shadow: inset 0 0 0 1px var(--disque-bord);
-}
-.disque-poids { margin-top: 4px; font-size: var(--taille-mini); font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
 
-/* ==========================================================================
-   Pour les personnes qui ont désactivé les animations dans iOS
-   ========================================================================== */
+/* Petit téléphone (iPhone SE) */
+@media (max-width: 359px) {
+  :root { --marge: 14px; --t-titre: 29px; }
+  .carte { padding-inline: 14px; }
+  .lift { grid-template-columns: 66px minmax(0, 1fr) auto; gap: 10px; }
+  .lift-valeur .num { font-size: 23px; }
+  .semaines { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+  .semaines .lampes { gap: 3px; padding: 5px 6px; }
+  .semaines .lampes i { width: 13px; height: 13px; }
+  .bouton { padding-inline: 16px; }
+}
+
+/* --------------------------------------------------------------------------
+   17. « Réduire les animations » : seuls les fondus restent
+   -------------------------------------------------------------------------- */
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-  }
+  *, ::before, ::after { transition-duration: .01s !important; animation-duration: .01s !important; animation-delay: 0s !important; }
+  .bouton:active, .rond:active, .tuile:active, .carte-lien:active, .choix-type:active, .pas-bouton:active, .bascule-faite:active, .puce-charge:active, .onglet:active, .jour-semaine:active { transform: none; opacity: .7; }
+}
+
+@media print {
+  .bas, .menu, .haut { display: none !important; }
 }

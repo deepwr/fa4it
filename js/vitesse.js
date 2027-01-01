@@ -16,7 +16,7 @@
 //   #/vitesse/<nom de l'exercice>/<charge>/<rang>                           évolution à charge égale
 
 import { lireBlocs, lireBloc } from './db.js';
-import { BLANC, echapper, carteVide, pluriel, formaterNombre } from './ui.js';
+import { BLANC, echapper, carteVide, pluriel, formaterNombre, petiteUnite } from './ui.js';
 import { allerA, remplacerAdresse } from './navigation.js';
 import { dateDeSeance } from './modele.js';
 
@@ -42,7 +42,7 @@ function auCentieme(valeur) {
 
 /** « 2026-11-20 » → « 20/11 ». */
 export function dateCourte(dateIso) {
-  if (!dateIso) return '—';
+  if (!dateIso) return '–';
   const [, mois, jour] = dateIso.slice(0, 10).split('-');
   return `${jour}/${mois}`;
 }
@@ -350,7 +350,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
     const textePerteTuile = perte
       ? `<strong class="tuile-valeur">${Math.round(perte.perte * 100) <= 0 ? 'Aucune' : `${Math.round(perte.perte * 100)} %`}</strong>
          <span class="texte-secondaire">de ${formaterVitesse(perte.premiere)} à ${formaterVitesse(perte.derniere)}</span>`
-      : '<strong class="tuile-valeur">—</strong><span class="texte-secondaire">une seule rep</span>';
+      : '<strong class="tuile-valeur">–</strong><span class="texte-secondaire">une seule rep</span>';
     carteReps = `
       <section class="carte">
         <h2>Vitesse de chaque rep</h2>
@@ -362,7 +362,7 @@ async function ecranDetail([idBloc, idSemaine, idJour, idExercice, liste = 'seri
           </div>
           <div class="tuile-vitesse">
             <span class="etiquette-tuile">Moyenne</span>
-            <strong class="tuile-valeur">${moyenne !== null ? `${formaterVitesse(moyenne)} m/s` : '—'}</strong>
+            <strong class="tuile-valeur">${moyenne !== null ? petiteUnite(`${formaterVitesse(moyenne)} m/s`) : '–'}</strong>
             <span class="texte-secondaire">sur ${pluriel(reps.length, 'rep')}</span>
           </div>
         </div>
@@ -642,7 +642,7 @@ async function ecranEvolution([nomEncode = '', chargeTexte = '', rangTexte = '']
       <td><a class="lien" href="${echapper(adresseDetail(p))}">${dateCourte(p.date)}</a></td>
       <td>${echapper(seanceCourte(p))}</td>
       <td class="nombre${i === 0 ? ' fort' : ''}">${formaterVitesse(p.moyenne)}</td>
-      <td class="nombre">${p.perte ? textePerte(p.perte) : '—'}</td>
+      <td class="nombre">${p.perte ? textePerte(p.perte) : '–'}</td>
     </tr>`).join('');
 
   return {

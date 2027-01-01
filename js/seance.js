@@ -4,6 +4,7 @@
 // Chaque exercice a deux listes de lignes : « echauffement » (ramp-up, la
 // dernière ligne étant le last warm-up) et « series » (séries de travail).
 // Les boutons et champs indiquent leur liste avec data-liste.
+// v30 : une ligne par série ; la toucher ouvre ses réglages (charge, répétitions, RPE, vitesse, vidéo).
 // v25 : une séance commencée reste « En cours » jusqu'à sa dernière série cochée, ou jusqu'à
 // « Terminer » (voir « État d'une séance » dans modele.js).
 // v24 : la barre chargée de la prochaine série, sous le nom de chaque exercice (disques.js).
@@ -21,14 +22,16 @@ import {
   seancesAFaire, suivreSeance,
 } from './modele.js';
 import {
-  BLANC, echapper, carteVide, afficherMessage, pluriel, formaterDateCourte, formaterDateHeure,
-  formaterNombre, arrondirAuDemi, jauge, partFaite, sansCoupure,
+  BLANC, echapper, carteVide, afficherMessage, confirmer, demander, htmlNom, pluriel, formaterDateCourte, formaterDateHeure,
+  formaterNombre, arrondirAuDemi, jauge, sansCoupure,
 } from './ui.js';
 import { calculerE1rm, seriesDuJour, htmlResultats, compteDansE1rm } from './e1rm.js';
 import { proposerRampUp } from './echauffement.js';
 import { proposerEnvoiApresSeance } from './sheets.js';
 import { indexDesVitesses, ligneVitesseSeance, aUneVideo } from './vitesse.js';
-import { allerA } from './navigation.js';
+import { quitterVers, sansAnimation } from './navigation.js';
+import { icone } from './dessins.js';
+import { montrerSemaineValidee, semaineComplete } from './lampes.js';
 import {
   annulerReposDe, arreterRepos, boutonRepos, chargerReglagesSeance, lancerReposApres, preparerSon,
 } from './repos.js';
@@ -62,8 +65,10 @@ const LECTURE = {
 
 // Boutons − et + : de combien on avance, et dans quelles limites.
 const PAS = {
+  charge: { pas: 2.5, min: 0, max: 999 },
   repetitions: { pas: 1, min: 0, max: 50 },
   rpe: { pas: 0.5, min: 1, max: 10 },
+  vitesse: { pas: 0.01, min: 0, max: 5 },
 };
 
 /* ==========================================================================
@@ -124,21 +129,19 @@ function alertesSerie(serie, prescription, liste = 'series') {
 
 /**
  * Mesure vidéo d'une ligne :
- * - pas encore filmée : bouton « Vidéo » dans l'en-tête (Squat, Bench, Deadlift et variantes) ;
+ * - pas encore filmée : bouton « Filmer ou importer une vidéo » dans ses réglages (Squat, Bench, Deadlift et variantes) ;
  * - filmée, ou vitesse comparable à charge égale : UNE ligne qui ouvre le détail de la série
  *   (barres des reps, perte de vitesse, comparaison, « Remesurer en vidéo ») — voir vitesse.js.
- * Renvoie les deux morceaux : { bouton, ligne } (v22 : le bouton est à côté de « À faire »).
+ * Renvoie les deux morceaux : { bouton, ligne }.
  */
 function zoneVideo(ids, exercice, serie, index, liste = 'series', vitesses = null) {
   const ligne = vitesses ? ligneVitesseSeance(vitesses, ids, liste, index, serie) : '';
   if (exercice.mouvement === 'autre' || aUneVideo(serie)) return { bouton: '', ligne };
   const adresse = `#/vbt/${ids.bloc}/${ids.semaine}/${ids.jour}/${ids.exercice}/${liste}/${index}`;
-  const quoi = liste === 'series' ? `la série ${index + 1}` : 'le last warm-up';
-  const bouton = `<a class="bouton-video" href="${echapper(adresse)}" aria-label="Mesurer ${quoi} en vidéo">${ICONE_VIDEO}Vidéo</a>`;
+  const quoi = liste === 'series' ? `la série ${index + 1}` : 'l’échauffement';
+  const bouton = `<a class="bouton bouton-secondaire bouton-video" href="${echapper(adresse)}">${icone('video', 22)}Filmer ou importer une vidéo<span class="visuellement-cache"> de ${quoi}</span></a>`;
   return { bouton, ligne };
 }
-
-const ICONE_VIDEO = '<svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>';
 
 /** « 4 × 5 @ RPE 7  max 112,5 kg » (séparés par BLANC) */
 export function resumePrescription(prescription) {
@@ -181,7 +184,7 @@ function carteSeance(bloc, { semaine, jour }, prochaine = false) {
   return `
     <a class="carte carte-lien${prochaine ? ' carte-prochaine' : ''}" href="${adresseSeance(bloc.id, semaine.id, jour.id)}">
       <span class="carte-lien-texte">
-        <strong class="carte-titre">${echapper(jour.nom)}</strong>
+        <strong class="carte-titre">${htmlNom(jour.nom)}</strong>
         <span class="texte-secondaire">${etat}</span>
         ${prochaine && enCoursDeSaisie ? jauge(faites, total) : ''}
       </span>
@@ -230,19 +233,16 @@ async function ecranListe() {
       ? `<h2 class="titre-section">${dejaCommencee ? 'En cours' : 'Prochaine séance'}</h2>${carteSeance(bloc, prochaine, true)}`
       : carteVide('Tout est fait', 'Toutes les séances de ce bloc sont réalisées.')}
     ${suivantes.length > 0
-      ? `<h2 class="titre-section">Ensuite</h2><div class="liste-cartes">${suivantes.slice(0, 6).map((j) => carteSeance(bloc, j)).join('')}</div>`
+      ? `<h2 class="titre-section">Ensuite</h2><div class="liste-lignes">${suivantes.slice(0, 6).map((j) => carteSeance(bloc, j)).join('')}</div>`
       : ''}
     ${faits.length > 0
-      ? `<h2 class="titre-section">Déjà faites</h2><div class="liste-cartes">${faits.map((j) => carteSeance(bloc, j)).join('')}</div>`
+      ? `<h2 class="titre-section">Déjà faites</h2><div class="liste-lignes">${faits.map((j) => carteSeance(bloc, j)).join('')}</div>`
       : ''}
   `;
 
   return {
     titre: 'Séance',
     html,
-    actions: prochaine
-      ? `<a class="bouton" href="${adresseSeance(bloc.id, prochaine.semaine.id, prochaine.jour.id)}">${dejaCommencee ? 'Reprendre' : 'Commencer'} la séance</a>`
-      : '',
   };
 }
 
@@ -252,103 +252,95 @@ async function ecranListe() {
 
 let compteurChamps = 0;
 
-/** Champ − valeur + (répétitions, RPE). */
-function champPasAPas({ ids, index, liste = 'series', champ, etiquette, valeur, depart, enAlerte }) {
+// La ligne dont les réglages sont ouverts (une à la fois), gardée quand l'écran est redessiné
+let ligneOuverte = null;
+let jourAffiche = null;
+
+/** Un réglage d'une série : son nom, et « − valeur + ». La valeur se tape aussi au clavier. */
+function champPasAPas({ ids, index, liste, champ, etiquette, valeur, depart, enAlerte = false }) {
   const idHtml = `saisie-${++compteurChamps}`;
   const attributs = attributsSerie(ids, index, liste);
   const nom = etiquette.toLowerCase();
+  const bouton = (sens, signe, verbe) => `<button class="pas-bouton" type="button" data-action="pas-serie" data-sens="${sens}" data-champ="${champ}" data-saisie="${idHtml}" data-depart="${formaterNombre(depart)}" aria-label="${verbe} ${nom}, ${liste === 'series' ? `série ${index + 1}` : 'last warm-up'}">${signe}</button>`;
   return `
-    <div class="groupe">
-      <label class="etiquette" for="${idHtml}">${etiquette}</label>
+    <div class="reglage">
+      <label for="${idHtml}">${etiquette}</label>
       <div class="pas-a-pas">
-        <button class="bouton bouton-secondaire pas-bouton" type="button" data-action="pas-serie" data-sens="-1" data-champ="${champ}" data-saisie="${idHtml}" data-depart="${formaterNombre(depart)}" aria-label="Diminuer ${nom}, série ${index + 1}">−</button>
-        <input id="${idHtml}" class="champ${enAlerte ? ' en-alerte' : ''}" type="text" inputmode="decimal" autocomplete="off" value="${formaterNombre(valeur)}" data-changement="saisir-serie" data-champ="${champ}" ${attributs}>
-        <button class="bouton bouton-secondaire pas-bouton" type="button" data-action="pas-serie" data-sens="1" data-champ="${champ}" data-saisie="${idHtml}" data-depart="${formaterNombre(depart)}" aria-label="Augmenter ${nom}, série ${index + 1}">+</button>
+        ${bouton(-1, '−', 'Diminuer')}
+        <input id="${idHtml}" class="num${enAlerte ? ' en-alerte' : ''}" type="text" inputmode="decimal" autocomplete="off" placeholder="–" value="${formaterNombre(valeur)}" data-changement="saisir-serie" data-champ="${champ}" ${attributs}>
+        ${bouton(1, '+', 'Augmenter')}
       </div>
     </div>
   `;
 }
 
-/** Champ simple (charge, vitesse). */
-function champSimple({ ids, index, liste = 'series', champ, etiquette, valeur, indice, enAlerte }) {
-  const idHtml = `saisie-${++compteurChamps}`;
+const ecrireValeur = (valeur) => formaterNombre(valeur) || '–';
+
+/**
+ * Une série : son numéro, sa charge, ses répétitions, son RPE et la case « faite », sur une ligne.
+ * Toucher la ligne ouvre ses réglages dessous. Le last warm-up a la même forme.
+ */
+function ligneComplete(ids, exercice, serie, index, { liste = 'series', vitesses, record = '', depart }) {
+  const id = idLigne(exercice.id, index, liste);
+  const alertes = alertesSerie(serie, exercice.prescription, liste);
+  const video = zoneVideo(ids, exercice, serie, index, liste, vitesses);
+  const ouverte = ligneOuverte === id;
+  const travail = liste === 'series';
+  const nom = travail ? `Série ${index + 1}` : 'Last warm-up';
+  const valeur = (champ, unite) => `<span class="num"><span data-valeur="${champ}">${ecrireValeur(serie[champ])}</span><small>${unite}</small></span>`;
+  const reglage = (champ, etiquette, enAlerte) => champPasAPas({ ids, index, liste, champ, etiquette, valeur: serie[champ], depart: depart[champ], enAlerte });
   return `
-    <div class="groupe">
-      <label class="etiquette" for="${idHtml}">${etiquette}</label>
-      <input id="${idHtml}" class="champ${enAlerte ? ' en-alerte' : ''}" type="text" inputmode="decimal" autocomplete="off" placeholder="${indice}" value="${formaterNombre(valeur)}" data-changement="saisir-serie" data-champ="${champ}" ${attributsSerie(ids, index, liste)}>
+    <div class="serie${travail ? '' : ' serie-echauffement'}${serie.faite ? ' faite' : ''}" id="${echapper(id)}">
+      ${travail ? '' : '<p class="serie-nom" aria-hidden="true">Last warm-up</p>'}
+      <div class="serie-tete">
+        <button class="serie-ouvrir" type="button" data-action="ouvrir-serie" aria-expanded="${ouverte}" aria-controls="reglages-${echapper(id)}">
+          <span class="serie-numero"><span class="visuellement-cache">${nom}</span><span aria-hidden="true">${travail ? index + 1 : ''}</span></span>
+          ${valeur('charge', 'kg')}${valeur('repetitions', 'rép.')}${valeur('rpe', 'RPE')}
+          <span class="visuellement-cache">, modifier</span>
+        </button>
+        <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributsSerie(ids, index, liste)} aria-pressed="${serie.faite}" aria-label="${nom}, faite">${icone('coche', 22, 3)}</button>
+      </div>
+      <div class="serie-reglages" id="reglages-${echapper(id)}"${ouverte ? '' : ' hidden'}>
+        ${reglage('charge', 'Charge (kg)', alertes.some((m) => m.startsWith('Charge')))}
+        ${reglage('repetitions', 'Répétitions')}
+        ${reglage('rpe', 'RPE', alertes.some((m) => m.startsWith('RPE')))}
+        ${reglage('vitesse', 'Vitesse moy. (m/s)')}
+        ${video.bouton}
+      </div>
+      ${video.ligne}
+      ${travail ? `<p class="serie-record"${record ? '' : ' hidden'}>${icone('record', 18)}<span>${record}</span></p>` : ''}
+      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.join('\n')}</p>
     </div>
   `;
 }
 
 function ligneSerie(ids, exercice, serie, index, vitesses, record = '') {
-  const prescription = exercice.prescription;
-  const alertes = alertesSerie(serie, prescription);
-  const chargeEnAlerte = alertes.some((m) => m.startsWith('Charge'));
-  const rpeEnAlerte = alertes.some((m) => m.startsWith('RPE'));
-  const video = zoneVideo(ids, exercice, serie, index, 'series', vitesses);
-  return `
-    <div class="serie${serie.faite ? ' faite' : ''}" id="${echapper(idLigne(exercice.id, index))}">
-      <div class="serie-entete">
-        <span class="serie-numero">Série ${index + 1}</span>
-        ${video.bouton}
-        <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributsSerie(ids, index)} aria-pressed="${serie.faite}">${serie.faite ? '✓ Faite' : 'À faire'}</button>
-      </div>
-      <div class="champs-serie">
-        ${champSimple({ ids, index, champ: 'charge', etiquette: 'Charge (kg)', valeur: serie.charge, indice: 'kg', enAlerte: chargeEnAlerte })}
-        ${champPasAPas({ ids, index, champ: 'repetitions', etiquette: 'Répétitions', valeur: serie.repetitions, depart: prescription.repetitions ?? 5 })}
-        ${champPasAPas({ ids, index, champ: 'rpe', etiquette: 'RPE', valeur: serie.rpe, depart: prescription.rpeCible ?? 8, enAlerte: rpeEnAlerte })}
-        ${champSimple({ ids, index, champ: 'vitesse', etiquette: 'Vitesse moy. (m/s)', valeur: serie.vitesse, indice: 'm/s' })}
-      </div>
-      ${video.ligne}
-      <p class="serie-record"${record ? '' : ' hidden'}>${ICONE_RECORD}<span>${record}</span></p>
-      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.join('\n')}</p>
-    </div>
-  `;
+  const { chargeMax, repetitions, rpeCible } = exercice.prescription;
+  const depart = { charge: chargeMax ?? estimations.get(exercice.id) ?? 20, repetitions: repetitions ?? 5, rpe: rpeCible ?? 8, vitesse: 0.4 };
+  return ligneComplete(ids, exercice, serie, index, { vitesses, record, depart });
 }
-
-const ICONE_RECORD = '<svg class="icone" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg>';
 
 /**
  * Une ligne d'échauffement.
  * Paliers intermédiaires : une seule ligne compacte (charge × répétitions, case faite).
- * Last warm-up : carte complète avec RPE et vitesse moyenne.
+ * Last warm-up : comme une série, avec RPE et vitesse moyenne.
  */
 function ligneEchauffement(ids, exercice, serie, index, total, vitesses) {
   const liste = 'echauffement';
   const attributs = attributsSerie(ids, index, liste);
-  const idHtml = echapper(idLigne(exercice.id, index, liste));
 
   if (index < total - 1) {
     return `
-      <div class="palier${serie.faite ? ' faite' : ''}" id="${idHtml}">
+      <div class="palier${serie.faite ? ' faite' : ''}" id="${echapper(idLigne(exercice.id, index, liste))}">
         <span class="palier-numero" aria-hidden="true">${index + 1}</span>
         <input class="champ" type="text" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Charge du palier ${index + 1} (kg)" value="${formaterNombre(serie.charge)}" data-changement="saisir-serie" data-champ="charge" ${attributs}>
         <span class="palier-fois" aria-hidden="true">×</span>
         <input class="champ" type="text" inputmode="numeric" autocomplete="off" placeholder="rép." aria-label="Répétitions du palier ${index + 1}" value="${formaterNombre(serie.repetitions)}" data-changement="saisir-serie" data-champ="repetitions" ${attributs}>
-        <button class="bascule-faite bascule-compacte" type="button" data-action="basculer-faite" ${attributs} aria-pressed="${serie.faite}" aria-label="Palier ${index + 1} fait">✓</button>
+        <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributs} aria-pressed="${serie.faite}" aria-label="Palier ${index + 1}, fait">${icone('coche', 22, 3)}</button>
       </div>
     `;
   }
-
-  const alertes = alertesSerie(serie, exercice.prescription, liste);
-  const video = zoneVideo(ids, exercice, serie, index, liste, vitesses);
-  return `
-    <div class="serie serie-echauffement${serie.faite ? ' faite' : ''}" id="${idHtml}">
-      <div class="serie-entete">
-        <span class="serie-numero">Last warm-up</span>
-        ${video.bouton}
-        <button class="bascule-faite" type="button" data-action="basculer-faite" ${attributs} aria-pressed="${serie.faite}">${serie.faite ? '✓ Faite' : 'À faire'}</button>
-      </div>
-      <div class="champs-serie">
-        ${champSimple({ ids, index, liste, champ: 'charge', etiquette: 'Charge (kg)', valeur: serie.charge, indice: 'kg' })}
-        ${champPasAPas({ ids, index, liste, champ: 'repetitions', etiquette: 'Répétitions', valeur: serie.repetitions, depart: 1 })}
-        ${champPasAPas({ ids, index, liste, champ: 'rpe', etiquette: 'RPE', valeur: serie.rpe, depart: 6 })}
-        ${champSimple({ ids, index, liste, champ: 'vitesse', etiquette: 'Vitesse moy. (m/s)', valeur: serie.vitesse, indice: 'm/s' })}
-      </div>
-      ${video.ligne}
-      <p class="alerte serie-alerte" role="status"${alertes.length > 0 ? '' : ' hidden'}>${alertes.join('\n')}</p>
-    </div>
-  `;
+  return ligneComplete(ids, exercice, serie, index, { liste, vitesses, depart: { charge: 20, repetitions: 1, rpe: 6, vitesse: 0.4 } });
 }
 
 /** « 6 paliers, last warm-up 137,5 kg × 1 » */
@@ -376,7 +368,7 @@ function sectionEchauffement(ids, exercice, vitesses) {
   const ouvert = lignes.some((serie) => !serie.faite);
   return `
     <details class="echauffement" id="echauffement-${echapper(exercice.id)}"${ouvert ? ' open' : ''}>
-      <summary><span><strong>Échauffement</strong><br><span class="texte-secondaire" id="resume-echauffement-${echapper(exercice.id)}">${resumeEchauffement(lignes)}</span></span></summary>
+      <summary><span><strong>Échauffement</strong><span class="texte-secondaire" id="resume-echauffement-${echapper(exercice.id)}">${resumeEchauffement(lignes)}</span></span></summary>
       ${lignes.length > 1 ? '<p class="palier-legende" aria-hidden="true"><span>N°</span><span>Charge (kg)</span><span></span><span>Rép.</span><span>Fait</span></p>' : ''}
       ${lignes.map((serie, index) => ligneEchauffement(ids, exercice, serie, index, lignes.length, vitesses)).join('')}
       <div class="rangee">
@@ -397,7 +389,7 @@ function carteExerciceSeance(idsJour, exercice, { vitesses, reperes, records }) 
     <section class="carte carte-exercice" id="exercice-${echapper(exercice.id)}">
       <div class="entete-exercice">
         <h2>${echapper(exercice.nom)}</h2>
-        <p class="prescription">${resumePrescription(exercice.prescription).split(BLANC).map((morceau) => `<span>${morceau}</span>`).join('')}</p>
+        <p class="prescription">${resumePrescription(exercice.prescription).split(BLANC).join(', ')}</p>
         <p class="texte-secondaire">${MOUVEMENTS[exercice.mouvement] ?? 'Autre'}${competition}</p>
         ${exercice.consignes ? `<p class="consignes">${echapper(exercice.consignes.split(' · ').join('\n'))}</p>` : ''}
         ${exercice.noteSheets ? `<p class="note-sheets">Noté dans le Sheets : « ${echapper(exercice.noteSheets)} »</p>` : ''}
@@ -405,11 +397,11 @@ function carteExerciceSeance(idsJour, exercice, { vitesses, reperes, records }) 
       ${surBarre(exercice) ? `<button class="bouton-disques" id="disques-${echapper(exercice.id)}" type="button" data-action="ouvrir-disques" ${attributsSerie(ids, 0)}>${contenuDisques(exercice)}</button>` : ''}
       ${htmlReperes(reperes, exercice, attributsSerie(ids, 0))}
       ${sectionEchauffement(ids, exercice, vitesses)}
-      ${lignes || '<p class="texte-secondaire">Aucune série prévue.</p>'}
+      ${lignes ? `<div class="series">${lignes}</div>` : '<p class="texte-secondaire">Aucune série prévue.</p>'}
       <div class="rangee">
         <button class="bouton bouton-secondaire bouton-petit" type="button" data-action="ajouter-serie" ${attributsSerie(ids, exercice.series.length)}>+ Série</button>
-        ${boutonRepos(ids, exercice)}
         <button class="bouton bouton-alerte bouton-petit" type="button" data-action="retirer-serie" ${attributsSerie(ids, exercice.series.length - 1)}${exercice.series.length === 0 ? ' disabled' : ''} aria-label="Retirer la dernière série">− Série</button>
+        ${boutonRepos(ids, exercice)}
       </div>
     </section>
   `;
@@ -462,8 +454,13 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
   await chargerReglagesSeance();
   reglagesBarre = await lireReglagesBarre();
   estimations.clear();
-  const quand = [sansCoupure(`Semaine ${formaterNombre(semaine.numero)}`)];
-  if (jour.datePrevue) quand.push(formaterDateCourte(jour.datePrevue));
+  if (jourAffiche !== idJour) {
+    // À l'ouverture, les réglages de la prochaine série à faire sont déjà dépliés
+    jourAffiche = idJour;
+    ligneOuverte = jour.dateRealisee ? null : prochaineLigne(jour);
+  }
+  const infos = [echapper(bloc.nom), sansCoupure(`Semaine ${formaterNombre(semaine.numero)}`)];
+  if (jour.datePrevue) infos.push(formaterDateCourte(jour.datePrevue));
   const exercices = jour.exercices.length > 0
     ? jour.exercices.map((exercice) => {
       const reperes = reperesExercice(dejaFaits, jour, exercice);
@@ -474,34 +471,33 @@ async function ecranSaisie([idBloc, idSemaine, idJour]) {
 
   return {
     titre: jour.nom,
+    coin: `<span class="pilule verre nb" id="progression-seance">${faites}/${total} séries</span>`,
     ecranAllume: enCours(jour),   // l'iPhone ne se verrouille pas pendant la séance (voir repos.js)
     html: `
+      <p class="infos">${infos.map((info) => `<span>${info}</span>`).join('')}<span id="tonnage-seance">${texteTonnage(jour)}</span></p>
       <div class="seance">
-      <section class="carte seance-resume">
-        <p class="texte-secondaire">${echapper(bloc.nom)}<br>${quand.join(BLANC)}</p>
-        <p class="progression" id="progression-seance" style="--part:${partFaite(faites, total)}">${faites}/${total} séries faites</p>
-        <p class="texte-secondaire" id="tonnage-seance">${texteTonnage(jour)}</p>
-        <div class="rangee">
-          <a class="bouton bouton-secondaire bouton-petit" href="#/jour/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">Modifier la prescription</a>
-          ${bloc.source ? `<button class="bouton bouton-secondaire bouton-petit" type="button" data-action="envoyer-seance-sheets" data-bloc="${echapper(bloc.id)}" data-jour="${echapper(jour.id)}">${jour.envoiSheets ? 'Renvoyer au Sheets' : 'Envoyer au Sheets'}</button>` : ''}
+        <div class="seance-exercices">
+          ${exercices}
+          <section class="carte">
+            <h2><label for="notes-seance">Notes de séance</label></h2>
+            <textarea id="notes-seance" class="champ" rows="3" placeholder="Sommeil, douleurs, sensations…" data-changement="noter-seance" data-bloc="${echapper(bloc.id)}" data-semaine="${echapper(semaine.id)}" data-jour="${echapper(jour.id)}">${echapper(jour.notes ?? '')}</textarea>
+            <p class="texte-secondaire">Gardées dans l’app et dans vos sauvegardes. Elles ne sont pas envoyées au coach.</p>
+          </section>
         </div>
-        ${bloc.source ? `
-          <p class="texte-secondaire">${jour.envoiSheets ? `Envoyée au Sheets du coach le ${formaterDateHeure(jour.envoiSheets)}` : (jour.repriseSheets ? `Reprise du Sheets du coach le ${formaterDateHeure(jour.repriseSheets)} (déjà notée là-bas)` : 'Pas encore envoyée au Sheets du coach')}</p>
-        ` : ''}
-      </section>
-      <div class="seance-exercices">
-        ${exercices}
-        <section class="carte">
-          <label class="etiquette-forte" for="notes-seance">Notes de séance</label>
-          <textarea id="notes-seance" class="champ" rows="3" placeholder="Sommeil, douleurs, sensations…" data-changement="noter-seance" data-bloc="${echapper(bloc.id)}" data-semaine="${echapper(semaine.id)}" data-jour="${echapper(jour.id)}">${echapper(jour.notes ?? '')}</textarea>
-          <p class="texte-secondaire">Gardées dans l’app et dans vos sauvegardes. Elles ne sont pas envoyées au coach.</p>
-        </section>
-      </div>
-      <section class="carte seance-e1rm" id="e1rm-seance">${contenuE1rm(semaine, jour)}</section>
+        <div class="seance-cote">
+          <section class="carte" id="e1rm-seance">${contenuE1rm(semaine, jour)}</section>
+          ${bloc.source ? `
+            <section class="carte">
+              <h2>Sheets du coach</h2>
+              <p class="texte-secondaire">${jour.envoiSheets ? `Envoyée au Sheets du coach le ${formaterDateHeure(jour.envoiSheets)}` : (jour.repriseSheets ? `Reprise du Sheets du coach le ${formaterDateHeure(jour.repriseSheets)} (déjà notée là-bas)` : 'Pas encore envoyée au Sheets du coach')}</p>
+              <button class="bouton bouton-secondaire" type="button" data-action="envoyer-seance-sheets" data-bloc="${echapper(bloc.id)}" data-jour="${echapper(jour.id)}">${jour.envoiSheets ? 'Renvoyer au Sheets' : 'Envoyer au Sheets'}</button>
+            </section>` : ''}
+          <a class="bouton bouton-secondaire" href="#/jour/${echapper(bloc.id)}/${echapper(semaine.id)}/${echapper(jour.id)}">Modifier la prescription</a>
+        </div>
       </div>
     `,
     actions: `
-      <a class="bouton bouton-secondaire bouton-retour" href="#/seance">Séances</a>
+      <a class="bouton-retour" href="#/seance">Séances</a>
       <button class="bouton" type="button" data-action="terminer-seance" data-bloc="${echapper(bloc.id)}" data-semaine="${echapper(semaine.id)}" data-jour="${echapper(jour.id)}">Terminer</button>
     `,
   };
@@ -527,6 +523,7 @@ function actualiserLigne(idExercice, index, serie, prescription, source = null, 
     if (saisie && (saisie === source || saisie !== document.activeElement)) {
       saisie.value = formaterNombre(serie[champ]);
     }
+    ligne.querySelector(`[data-valeur="${champ}"]`)?.replaceChildren(ecrireValeur(serie[champ]));
   }
 
   // Alertes (charge et RPE pour les séries de travail ; nombre de reps de la vidéo partout)
@@ -539,11 +536,42 @@ function actualiserLigne(idExercice, index, serie, prescription, source = null, 
     zone.textContent = alertes.join('\n');
   }
 
-  // Série faite ou non (la case compacte d'un palier garde son « ✓ »)
   ligne.classList.toggle('faite', serie.faite);
-  const bascule = ligne.querySelector('.bascule-faite');
-  bascule.setAttribute('aria-pressed', String(serie.faite));
-  if (!bascule.classList.contains('bascule-compacte')) bascule.textContent = serie.faite ? '✓ Faite' : 'À faire';
+  ligne.querySelector('.bascule-faite').setAttribute('aria-pressed', String(serie.faite));
+}
+
+/** La prochaine série à faire de la séance, en commençant par « exercice » s'il est donné. null si tout est fait. */
+function prochaineLigne(jour, exercice = null) {
+  const ordre = exercice ? [exercice, ...jour.exercices.filter((e) => e !== exercice)] : jour.exercices;
+  for (const e of ordre) {
+    const index = e.series.findIndex((serie) => !serie.faite);
+    if (index !== -1) return idLigne(e.id, index);
+  }
+  return null;
+}
+
+/** Ouvre les réglages d'une ligne et ferme ceux de l'ancienne (null : ferme seulement). */
+function ouvrirLigne(id) {
+  const poser = (idLigneVoulue, oui) => {
+    const ligne = idLigneVoulue && document.getElementById(idLigneVoulue);
+    const reglages = ligne?.querySelector('.serie-reglages');
+    if (!reglages) return;
+    reglages.hidden = !oui;
+    ligne.querySelector('.serie-ouvrir').setAttribute('aria-expanded', String(oui));
+    if (oui && !sansAnimation()) {
+      reglages.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+    }
+  };
+  if (id === ligneOuverte) return;
+  poser(ligneOuverte, false);
+  poser(id, true);
+  ligneOuverte = id;
+}
+
+/** Toucher une série : ouvre ou ferme ses réglages. */
+function basculerReglages(bouton) {
+  const { id } = bouton.closest('.serie');
+  ouvrirLigne(id === ligneOuverte ? null : id);
 }
 
 /** Séance pas encore faite, ou d'aujourd'hui (pas une ancienne séance que l'on relit). */
@@ -603,8 +631,7 @@ function actualiserProgression(jour) {
   const zone = document.getElementById('progression-seance');
   if (!zone) return;
   const { faites, total } = avancement(jour);
-  zone.textContent = `${faites}/${total} séries faites`;
-  zone.style.setProperty('--part', partFaite(faites, total));   // la jauge dessous (v22)
+  zone.textContent = `${faites}/${total} séries`;
 }
 
 /* ==========================================================================
@@ -659,7 +686,7 @@ async function saisirSerie(saisie) {
   await enregistrerValeur(saisie, champ, valeur);
 }
 
-/** Boutons − et + : la première pression donne la valeur prévue (ex. RPE cible). */
+/** Boutons − et + : la première pression donne la valeur prévue (ex. charge max, RPE cible). */
 async function pasSerie(bouton) {
   const champ = bouton.dataset.champ;
   const regle = PAS[champ];
@@ -667,7 +694,7 @@ async function pasSerie(bouton) {
   const actuelle = LECTURE[champ](saisie.value);
   const depart = lireNombre(bouton.dataset.depart) ?? regle.min;
   const brute = actuelle === null ? depart : actuelle + Number(bouton.dataset.sens) * regle.pas;
-  const valeur = Math.min(regle.max, Math.max(regle.min, brute));
+  const valeur = Math.round(Math.min(regle.max, Math.max(regle.min, brute)) * 100) / 100;   // 0,42 + 0,01 = 0,43, sans erreur d'arrondi
   saisie.value = formaterNombre(valeur);
   await enregistrerValeur(saisie, champ, valeur);
 }
@@ -703,6 +730,10 @@ async function basculerFaite(bouton) {
   const record = actualiserSeance(semaine, jour).get(`${idExercice}:${index}`);
   if (serie.faite && serie.charge === null) afficherMessage('Série faite. Pensez à noter la charge.');
   else if (serie.faite && liste === 'series' && record) afficherMessage(record);
+
+  // La série faite se replie, la suivante s'ouvre (un palier ne change rien)
+  const id = idLigne(idExercice, index, liste);
+  if (serie.faite && (liste === 'series' || ligneOuverte === id)) ouvrirLigne(prochaineLigne(jour, exercice));
 
   // Repos : après une série de travail de la séance du jour, sauf la toute dernière
   if (liste !== 'series') return;
@@ -795,7 +826,8 @@ async function ajouterSerie(bouton) {
     suivreSeance(jour);
     return lignes.length - 1;
   });
-  signalerChangement(idLigne(idExercice, index, liste));
+  ligneOuverte = idLigne(idExercice, index, liste);
+  signalerChangement(ligneOuverte);
 }
 
 /** Ligne sans rien de noté (les répétitions sont déjà remplies d'après la prescription). */
@@ -822,7 +854,7 @@ async function retirerSerie(bouton) {
     return;
   }
   // Série filmée : sa trajectoire est effacée avec elle, on ne pourrait pas la rendre. On demande donc avant.
-  if (derniere.vbt && !window.confirm(`${nom} de « ${exercice.nom} » : effacer ses valeurs et sa mesure vidéo ?`)) return;
+  if (derniere.vbt && !(await confirmer({ titre: 'Effacer cette série ?', texte: `${nom} de « ${exercice.nom} » : ses valeurs et sa mesure vidéo seront effacées.`, valider: 'Effacer', alerte: true }))) return;
 
   await modifierBloc(idBloc, (b) => {
     const trouve = trouver(b, idSemaine, idJour, idExercice);
@@ -857,9 +889,17 @@ async function proposerRampUpSeance(bouton) {
 
   let cible = exercice.series.find((serie) => aUneValeur(serie.charge))?.charge ?? exercice.prescription.chargeMax;
   if (!aUneValeur(cible)) {
-    const reponse = window.prompt(`Charge de votre première série de travail en « ${exercice.nom} » (kg) ?`);
+    const reponse = await demander({
+      titre: 'Proposer un ramp-up',
+      contenu: `
+        <div class="groupe">
+          <label class="etiquette" for="charge-ramp-up">Charge de votre première série de travail en « ${echapper(exercice.nom)} » (kg)</label>
+          <input id="charge-ramp-up" class="champ" name="charge" type="text" inputmode="decimal" autocomplete="off" required>
+        </div>`,
+      valider: 'Proposer',
+    });
     if (reponse === null) return;
-    cible = LECTURE.charge(reponse);
+    cible = LECTURE.charge(reponse.charge);
     if (!cible) throw new Error('Charge non comprise : tapez un nombre, par exemple 112,5.');
   }
 
@@ -879,18 +919,29 @@ async function proposerRampUpSeance(bouton) {
 async function terminerSeance(bouton) {
   const { bloc: idBloc, semaine: idSemaine, jour: idJour } = bouton.dataset;
   const bloc = await lireBloc(idBloc);
-  const { faites, total } = avancement(trouver(bloc, idSemaine, idJour).jour);
-  if (faites < total && !window.confirm(`${total - faites} série(s) ne sont pas cochées « Faite ». Terminer quand même ?`)) return;
+  const avant = trouver(bloc, idSemaine, idJour).jour;
+  const { faites, total } = avancement(avant);
+  if (faites < total && !(await confirmer({
+    titre: 'Terminer quand même ?',
+    texte: `${pluriel(total - faites, 'série n’est pas cochée « Faite »', 'séries ne sont pas cochées « Faites »')}.`,
+    valider: 'Terminer',
+  }))) return;
 
-  await modifierBloc(idBloc, (b) => { cloreSeance(trouver(b, idSemaine, idJour).jour); });
+  const dejaClose = Boolean(avant.dateRealisee) && !avant.dateCommencee;   // une ancienne séance que l'on relit
+  const semaine = await modifierBloc(idBloc, (b) => {
+    const trouve = trouver(b, idSemaine, idJour);
+    cloreSeance(trouve.jour);
+    return trouve.semaine;
+  });
   arreterRepos();
   const { jour } = trouver(bloc, idSemaine, idJour);
   const records = recordsPrecedents ? recordsDeLaSeance(jour, recordsPrecedents).size : 0;
   const kg = tonnage(jour.exercices);
+  if (!dejaClose && semaineComplete(semaine)) await montrerSemaineValidee(semaine);   // les trois lampes (v30)
   afficherMessage(`Séance terminée : ${[`${faites}/${total} séries`, kg > 0 ? formaterTonnage(kg) : '', records > 0 ? pluriel(records, 'record') : '']
     .filter(Boolean).map((morceau) => morceau.replaceAll(' ', '\u00a0')).join(', ')}`);
   await proposerEnvoiApresSeance(idBloc, idJour);   // si le lien avec le Google Sheets est réglé
-  allerA('#/seance');   // v19 : retour à la liste (en arrière si l'on en vient)
+  quitterVers('#/seance');   // retour à l'accueil ou à la liste, selon d'où l'on vient
 }
 
 async function choisirBloc(liste) {
@@ -907,6 +958,7 @@ export const ecransSeance = {
 };
 
 export const boutonsSeance = {
+  'ouvrir-serie': basculerReglages,
   'pas-serie': pasSerie,
   'basculer-faite': basculerFaite,
   'ajouter-serie': ajouterSerie,

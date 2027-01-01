@@ -17,7 +17,7 @@
 
 import { TABLE_RPE } from './rpe-table.js';
 import { MOUVEMENTS, estFormatCompetition } from './modele.js';
-import { echapper, pluriel } from './ui.js';
+import { echapper, pluriel, petiteUnite } from './ui.js';
 
 const ORDRE_MOUVEMENTS = ['squat', 'bench', 'deadlift'];
 
@@ -186,7 +186,7 @@ export function htmlResultats(resultat, { precedent = null, avecSemaine = false,
     return `
       <div class="ligne-e1rm">
         <span class="e1rm-nom">${echapper(groupe.libelle)}</span>
-        <strong class="e1rm-valeur">${formaterE1rm(groupe.moyenne)}</strong>
+        <strong class="e1rm-valeur">${petiteUnite(formaterE1rm(groupe.moyenne))}</strong>
         <span class="e1rm-detail"><span>${pluriel(groupe.nombre, 'série')}</span><span>min ${formaterE1rm(groupe.min)}</span><span>max ${formaterE1rm(groupe.max)}</span>${texteEcart}</span>
       </div>
     `;
