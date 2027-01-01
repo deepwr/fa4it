@@ -8,8 +8,9 @@
 //   2. si vous avez ajouté un fichier, ajoutez-le aussi dans FICHIERS.
 // C'est le changement de VERSION qui déclenche la mise à jour sur l'iPhone.
 
-const VERSION = 'v31';
+const VERSION = 'v32';
 const CACHE = `fa4it-${VERSION}`;
+const LOGO = 'icons/apple-touch-icon.png';   // l'icône de l'écran d'accueil
 
 // Tous les fichiers de l'app (chemins relatifs à ce fichier sw.js).
 // Si un seul manque, l'installation échoue : vérifiez l'orthographe.
@@ -83,8 +84,9 @@ async function installer() {
   const cache = await caches.open(CACHE);
   // { cache: 'reload' } : on contourne le cache du navigateur pour avoir la vraie dernière version
   await cache.addAll(FICHIERS.map((fichier) => new Request(fichier, { cache: 'reload' })));
+  const logo = new Uint8Array(await (await cache.match(LOGO)).arrayBuffer());
   for (const page of ['./', 'index.html']) {
-    const html = adressesDeLaVersion(await (await cache.match(page)).text());
+    const html = logoDansLaPage(adressesDeLaVersion(await (await cache.match(page)).text()), logo);
     await cache.put(page, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   }
   await self.skipWaiting();   // la nouvelle version prend le relais sans attendre
@@ -102,6 +104,16 @@ function adressesDeLaVersion(html) {
   return html
     .replace('<meta charset="utf-8">', `$&\n  <script type="importmap">${JSON.stringify({ imports })}</script>`)
     .replace(/((?:href|src)="[\w/-]+\.(?:css|js))"/g, `$1?${VERSION}"`);
+}
+
+/**
+ * v32 : l'image du logo est rangée dans la page elle-même. Quand on ajoute l'app à l'écran d'accueil,
+ * iOS télécharge l'icône sans passer par ce fichier : si le réseau manquait à cet instant,
+ * il mettait un « F » à la place du logo.
+ */
+function logoDansLaPage(html, octets) {
+  const image = btoa(Array.from(octets, (octet) => String.fromCharCode(octet)).join(''));
+  return html.replace(`href="${LOGO}"`, `href="data:image/png;base64,${image}"`);
 }
 
 /* --------------------------------------------------------------------------

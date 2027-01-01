@@ -470,6 +470,17 @@ const TESTS = {
     egal(modules.has('vbt-video.js'), true, 'modules chargés au premier usage suivis');
     egal([...modules].filter((nom) => imports[`./js/${nom}`] !== `./js/${nom}?${VERSION}`), [], 'modules sans version');
   },
+
+  'écran d’accueil : le logo est dans la page, pas à télécharger (v32)': async () => {
+    const lire = (chemin) => fetch(new URL(`../${chemin}`, import.meta.url));
+    const { logoDansLaPage } = new Function('self', `${await (await lire('sw.js')).text()}; return { logoDansLaPage };`)({ location, addEventListener() {} });
+    const fichier = new Uint8Array(await (await lire('icons/apple-touch-icon.png')).arrayBuffer());
+    const page = new DOMParser().parseFromString(logoDansLaPage(await (await lire('index.html')).text(), fichier), 'text/html');
+
+    const adresse = page.querySelector('link[rel="apple-touch-icon"]').getAttribute('href');
+    egal(adresse.slice(0, 22), 'data:image/png;base64,', 'adresse du logo');
+    egal(Array.from(atob(adresse.slice(22)), (c) => c.charCodeAt(0)), [...fichier], 'image identique au fichier');
+  },
 };
 
 /** La même vidéo, écrite en deux tranches de cinq images, comme quand l'iPhone filme dans une page. */
